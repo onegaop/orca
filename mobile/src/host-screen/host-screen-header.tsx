@@ -248,7 +248,7 @@ export function HostScreenHeader({
             <>
               <NavBarButton
                 icon={ChevronLeft}
-                accessibilityLabel={t('hostScreen.hostScreenHeader.backToHosts', 'Back to hosts')}
+                accessibilityLabel={t('common.back', 'Back')}
                 onPress={actions.leaveHost}
               />
               {embedded && onHideSidebar ? (

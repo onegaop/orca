@@ -124,7 +124,7 @@ export function useMobileHomeController(options: {
     } catch {
       setConfirmRemove(host)
       Alert.alert(
-        t('home.screen.removeHostFailed', 'Could not remove host'),
+        t('home.screen.removeComputerFailed', 'Couldn’t remove computer'),
         t('home.screen.tryAgain', 'Please try again.')
       )
     }
@@ -182,7 +182,7 @@ export function useMobileHomeController(options: {
           // A desktop still on its first connect would make the hint flash at launch.
           hint: data.hostsConnecting
             ? undefined
-            : t('home.bottomBar.connectFirst', 'Connect a desktop to start new work.'),
+            : t('home.emptyState.connectComputer', 'Connect your computer'),
           onPress: () =>
             router.push(newWorkspaceOverlayHref(data.connectedHosts.map((host) => host.id)))
         }
@@ -246,10 +246,14 @@ export function useMobileHomeController(options: {
       />
       <ConfirmModal
         visible={confirmRemove != null}
-        title={t('home.screen.removeHostTitle', 'Remove Host')}
-        message={t('home.screen.removeHostMessage', 'Remove "{{name}}"? You can re-pair later.', {
-          name: confirmRemove?.name
-        })}
+        title={t('home.screen.removeComputerTitle', 'Remove computer')}
+        message={t(
+          'home.screen.removeComputerMessage',
+          'Remove “{{name}}”? You can pair it again later.',
+          {
+            name: confirmRemove?.name
+          }
+        )}
         confirmLabel={t('common.remove', 'Remove')}
         destructive
         onConfirm={() => void handleRemove()}
