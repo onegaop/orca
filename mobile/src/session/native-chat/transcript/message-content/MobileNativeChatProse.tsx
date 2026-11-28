@@ -6,6 +6,7 @@ import { Pressable, Text, View } from 'react-native'
 import { MobileNativeChatInlineImage } from './MobileNativeChatInlineImage'
 import { INLINE_TEXT_SELECTION } from '../../../../platform/text-selection/inline-text-selection'
 import { MobileNativeChatMarkdown } from './MobileNativeChatMarkdown'
+import { isBotStickerPath } from '../../../../../../src/shared/bots/bot-stickers'
 import {
   isImageRefBlock,
   isTextBlock,
@@ -27,8 +28,14 @@ import { scaledType, stylesSheet, TEXT_SIZE } from '../messages/mobile-native-ch
 import type { MobileNativeChatVisualRender } from '../../visual/mobile-native-chat-visual-context'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { nativeChatHostStatusCopy } from '../notices/native-chat-notice-copy'
-import { pressedStyle } from '../../../../theme/mobile-theme'
+import { pressedStyle, spacing } from '../../../../theme/mobile-theme'
 import { useThemedStyles } from '../../../../theme/themed-styles'
+
+const BOT_STICKER_FRAME = {
+  width: spacing.xl,
+  height: spacing.xl,
+  alignSelf: 'flex-start'
+} as const
 
 /** A user message's text as Prose draws it: a Slack message's drawn form in place of the readable
  *  text the message keeps for copy. */
@@ -147,6 +154,7 @@ function ImageAttachment({
   const direct = block.url ?? block.path
   const renderable = isRenderableImageUri(direct) ? direct : null
   const hostPath = !renderable && imageSource && block.path ? block.path : null
+  const isBotSticker = block.path !== undefined && isBotStickerPath(block.path)
   const [hostRead, setHostRead] = useState<{
     source: MobileNativeChatImageSource
     path: string
@@ -158,10 +166,12 @@ function ImageAttachment({
     key: sourceKey,
     aspect: null
   })
-  const frame = nativeChatMarkdownImageFrame(
-    imageSize,
-    aspectState.key === sourceKey ? aspectState.aspect : null
-  )
+  const frame = isBotSticker
+    ? BOT_STICKER_FRAME
+    : nativeChatMarkdownImageFrame(
+        imageSize,
+        aspectState.key === sourceKey ? aspectState.aspect : null
+      )
   useEffect(() => {
     if (!imageSource || !hostPath) {
       return
@@ -190,7 +200,8 @@ function ImageAttachment({
   }
   return (
     <Pressable
-      style={({ pressed }) => pressed && pressedStyle}
+      style={({ pressed }) => [isBotSticker && BOT_STICKER_FRAME, pressed && pressedStyle]}
+      hitSlop={isBotSticker ? 10 : undefined}
       onPress={() => openImage({ uri, label })}
       onLongPress={onLongPress}
       accessibilityRole="imagebutton"
@@ -199,9 +210,9 @@ function ImageAttachment({
     >
       <MobileNativeChatInlineImage
         uri={uri}
-        style={[styles.imageChrome, frame]}
+        style={[!isBotSticker && styles.imageChrome, frame]}
         onLoad={(width, height) => {
-          if (width > 0 && height > 0) {
+          if (!isBotSticker && width > 0 && height > 0) {
             setAspectState({ key: sourceKey, aspect: width / height })
           }
         }}
