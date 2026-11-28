@@ -1,0 +1,60 @@
+name: Sync Orca upstream main
+
+on:
+  schedule:
+    # 09:17 Asia/Shanghai.
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Check upstream without changing the fork'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orca-fork-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'onegaop/orca' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Sync main only through GitHub's fork API
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          upstream_repo=stablyai/orca
+          fork_repo=$GITHUB_REPOSITORY
+          upstream=$(gh api "repos/$upstream_repo/git/ref/heads/main" --jq '.object.sha')
+          before=$(gh api "repos/$fork_repo/git/ref/heads/main" --jq '.object.sha')
+          status=$(gh api "repos/$fork_repo/compare/$before...stablyai:$upstream" --jq '.status')
+          printf 'Fork before: `%s`\n\nUpstream snapshot: `%s`\n\nCompare: `%s`\n\n' "$before" "$upstream" "$status" >> "$GITHUB_STEP_SUMMARY"
+          case "$status" in
+            identical|behind)
+              echo 'Fork already includes upstream; nothing to sync.' | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0 ;;
+            ahead|diverged) ;;
+            *) echo "::error::Unexpected GitHub compare status: $status"; exit 1 ;;
+          esac
+          if [[ "$DRY_RUN" == true ]]; then
+            echo 'Dry run: fork was not changed.' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! gh api --method POST "repos/$fork_repo/merge-upstream" -f branch=main --jq '.message'; then
+            echo '::error::GitHub rejected upstream sync. Check merge conflicts or repository token permissions. No force push or retry was attempted.'
+            exit 1
+          fi
+          after=$(gh api "repos/$fork_repo/git/ref/heads/main" --jq '.object.sha')
+          kept=$(gh api "repos/$fork_repo/compare/$before...$after" --jq '.status')
+          landed=$(gh api "repos/$fork_repo/compare/$after...stablyai:$upstream" --jq '.status')
+          [[ "$kept" == ahead || "$kept" == identical ]] || { echo '::error::Fork history ancestry check failed'; exit 1; }
+          [[ "$landed" == behind || "$landed" == identical ]] || { echo '::error::Upstream snapshot ancestry check failed'; exit 1; }
+          printf 'Synced and verified fork main: `%s`\n' "$after" >> "$GITHUB_STEP_SUMMARY"
