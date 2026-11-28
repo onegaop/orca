@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { ScreenHeaderAction } from '../../components/nav-bar/screen-header-props'
 
 /** A header button; the drawn header can also spin it or mark what it opens as showing. */
@@ -11,5 +12,6 @@ export type HomeTabHeaderAction = ScreenHeaderAction & {
 export type HomeTabHeaderProps = {
   title: string
   /** At most two. */
-  actions: readonly HomeTabHeaderAction[]
+  actions?: readonly HomeTabHeaderAction[]
+  trailing?: ReactNode
 }
