@@ -8,8 +8,8 @@ import {
   GitMerge,
   GitPullRequest,
   Sparkles,
-  type LucideIcon
-} from 'lucide-react-native'
+  type AppIcon
+} from '../../components/icons/app-icons'
 import { feedback, radii, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
@@ -32,7 +32,7 @@ import type {
 import { stylesSheet } from '../mobile-source-control-styles'
 import { useMobileDictationClearance } from '../../dictation/mobile-dictation-host-context'
 
-const ICONS: Record<MobileNextStepIcon, LucideIcon> = {
+const ICONS: Record<MobileNextStepIcon, AppIcon> = {
   push: ArrowUp,
   pull: ArrowDown,
   sync: ArrowDownUp,
@@ -192,7 +192,7 @@ function BarButton({
   onPress
 }: {
   label: string
-  Icon?: LucideIcon
+  Icon?: AppIcon
   tone: MobileNextStepTone
   disabled: boolean
   loading: boolean

@@ -1,7 +1,12 @@
 import type { ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ChevronLeft } from 'lucide-react-native'
+import { ChevronLeft } from '../components/icons/app-icons'
+import {
+  ScreenHeader,
+  NATIVE_SCREEN_HEADER,
+  type ScreenHeaderProps
+} from '../components/nav-bar/ScreenHeader'
 import { NavBar } from '../components/nav-bar/NavBar'
 import { NavBarButton, NavBarButtonOnSheetContext } from '../components/nav-bar/NavBarButton'
 import { ListGroup, LIST_ROW_PADDING, SectionHeader } from '../components/list/ListGroup'
@@ -9,7 +14,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 
-type SettingsNavBarProps = {
+type SettingsNavBarProps = Pick<ScreenHeaderProps, 'actions' | 'largeTitle'> & {
   title: string
   onBack: () => void
   /** At most two NavBarButtons. */
@@ -19,9 +24,19 @@ type SettingsNavBarProps = {
 }
 
 /** A settings screen's top bar: Back, the centred title, and up to two buttons. */
-export function SettingsNavBar({ title, onBack, trailing, center }: SettingsNavBarProps) {
+export function SettingsNavBar({
+  title,
+  onBack,
+  trailing,
+  center,
+  actions,
+  largeTitle
+}: SettingsNavBarProps) {
   const t = useMobileTranslation()
   const settingsScreenStyles = useThemedStyles(settingsScreenStylesSheet)
+  if (trailing === undefined && center === undefined) {
+    return <ScreenHeader title={title} onBack={onBack} actions={actions} largeTitle={largeTitle} />
+  }
   // The bar takes the grouped page's grey, so its buttons need the fill that reads on a grey sheet.
   return (
     <NavBarButtonOnSheetContext.Provider value>
@@ -60,7 +75,10 @@ export function SettingsScreen({
   const settingsScreenStyles = useThemedStyles(settingsScreenStylesSheet)
   const insets = useSafeAreaInsets()
   return (
-    <SafeAreaView style={settingsScreenStyles.container} edges={['top']}>
+    <SafeAreaView
+      style={settingsScreenStyles.container}
+      edges={NATIVE_SCREEN_HEADER && trailing === undefined ? [] : ['top']}
+    >
       <SettingsNavBar title={title} onBack={onBack} trailing={trailing} />
       <ScrollView
         contentContainerStyle={[
@@ -141,6 +159,7 @@ export function SettingsEmptyRow({ children }: { children: ReactNode }) {
 export const settingsScreenStylesSheet = themedStyleSheet((colors) => ({
   container: { flex: 1, backgroundColor: colors.groupedPage },
   bar: { backgroundColor: colors.groupedPage },
+  groupedContainer: { flex: 1, backgroundColor: colors.groupedBackground },
   scrollContent: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   fill: { flexGrow: 1 },
   untitledGap: { marginTop: spacing.lg },

@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native'
+import type { AppIcon } from '../../components/icons/app-icons'
 import { Text, View } from 'react-native'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -6,7 +6,7 @@ import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** A Home tab with nothing to list: its glyph, a title and a line. */
 export function MobileHomeTabEmpty(props: {
-  icon: LucideIcon
+  icon: AppIcon
   title: string
   message?: string
   /** Centres in the space it is given, for a tab with nothing else on it but a foot. */

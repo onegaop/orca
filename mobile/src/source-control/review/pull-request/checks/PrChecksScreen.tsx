@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
-import { ChevronDown, CircleCheck, CircleMinus, LoaderCircle, RotateCw } from 'lucide-react-native'
+import {
+  ChevronDown,
+  CircleCheck,
+  CircleMinus,
+  LoaderCircle,
+  RotateCw
+} from '../../../../components/icons/app-icons'
 import { NavBarButton } from '../../../../components/nav-bar/NavBarButton'
 import { radii, spacing, typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'

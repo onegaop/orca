@@ -1,7 +1,13 @@
 import { useRef } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { ClipboardPaste, Image, Monitor, Paperclip, Plus } from 'lucide-react-native'
-import type { LucideIcon } from 'lucide-react-native'
+import {
+  ClipboardPaste,
+  Image,
+  Monitor,
+  Paperclip,
+  Plus
+} from '../../../components/icons/app-icons'
+import type { AppIcon } from '../../../components/icons/app-icons'
 import { BottomDrawer } from '../../../components/bottom-drawer/BottomDrawer'
 import {
   LIST_LEADING_INSET,
@@ -131,7 +137,7 @@ export function TerminalMoreKeysSheet({
   })
   const keys = sheetKeys.filter((key) => shortcutName(t, key.id) === null)
 
-  const icon = (Icon: LucideIcon) => <Icon size={16} color={colors.textSecondary} />
+  const icon = (Icon: AppIcon) => <Icon size={16} color={colors.textSecondary} />
 
   const key = (id: string, label: string, accessibilityLabel: string, onPress: () => void) => (
     <Pressable

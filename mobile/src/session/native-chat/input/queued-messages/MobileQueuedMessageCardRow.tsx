@@ -7,7 +7,7 @@ import {
   Image as ImageIcon,
   MoreHorizontal,
   Send
-} from 'lucide-react-native'
+} from '../../../../components/icons/app-icons'
 import { queuedMessageCardSteers } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queued-cards'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import type { MobileQueuedMessageCard } from './mobile-structured-queued-message-cards'

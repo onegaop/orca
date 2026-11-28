@@ -1,3 +1,4 @@
+import { ScreenHeader, type ScreenHeaderAction } from '../../components/nav-bar/ScreenHeader'
 import type { LucideIcon } from 'lucide-react-native'
 import { useState, type ReactNode, type Ref } from 'react'
 import { Pressable, Text, View, type HostInstance } from 'react-native'
@@ -7,8 +8,15 @@ import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** A Home tab's title row: the tab's name and at most two icon buttons. */
-export function MobileHomeTabHeader(props: { title: string; trailing?: ReactNode }) {
+export function MobileHomeTabHeader(props: {
+  title: string
+  trailing?: ReactNode
+  actions?: readonly (ScreenHeaderAction & { spinning?: boolean; active?: boolean })[]
+}) {
   const styles = useThemedStyles(stylesSheet)
+  if (props.trailing === undefined) {
+    return <ScreenHeader title={props.title} actions={props.actions} largeTitle />
+  }
   return (
     <View style={styles.bar}>
       <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
