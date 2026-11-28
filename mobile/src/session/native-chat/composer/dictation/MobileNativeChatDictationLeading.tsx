@@ -8,6 +8,7 @@ import {
   MobileDictationRecordingMeter
 } from '../../../../dictation/MobileDictationLiveControls'
 import { mobileNativeChatComposerStylesSheet } from '../field/mobile-native-chat-composer-styles'
+import type { ComposerUsageSource } from '../../../../composer-usage/ComposerUsageMeter'
 import { MobileNativeChatActionGap } from '../MobileNativeChatActionGap'
 import type { ChatWidthToggle } from '../use-chat-bottom-fit'
 import { useThemedStyles } from '../../../../theme/themed-styles'
@@ -25,7 +26,11 @@ export function MobileNativeChatDictationLeading({
   micStarting?: boolean
   micProcessing?: boolean
   cancelRef: RefObject<HostInstance | null>
-  gap?: { agent: string | null; ring: ReactNode; toggle: ChatWidthToggle | null } | null
+  gap?: {
+    usage: ComposerUsageSource | null
+    ring: ReactNode
+    toggle: ChatWidthToggle | null
+  } | null
   children: ReactNode
 }): React.JSX.Element {
   const styles = useThemedStyles(mobileNativeChatComposerStylesSheet)
@@ -42,9 +47,7 @@ export function MobileNativeChatDictationLeading({
     return (
       <View style={styles.leadingControls}>
         {children}
-        {gap ? (
-          <MobileNativeChatActionGap agent={gap.agent} ring={gap.ring} toggle={gap.toggle} />
-        ) : null}
+        {gap ? <MobileNativeChatActionGap {...gap} /> : null}
       </View>
     )
   }

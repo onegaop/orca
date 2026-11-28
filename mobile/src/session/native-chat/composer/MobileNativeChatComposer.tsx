@@ -24,8 +24,7 @@ import { mobileNativeChatComposerPasteHandler } from './attachments/mobile-nativ
 import { useMobileNativeChatComposerMenu } from './menus/use-mobile-native-chat-composer-menu'
 import { useMobileNativeChatMentionBots } from './menus/use-mobile-native-chat-mention-bots'
 import { shownDictationPreview } from './menus/mobile-native-chat-bot-mention-display'
-import { mobileNativeChatComposerStylesSheet as stylesSheet } from './field/mobile-native-chat-composer-styles'
-import { composerInputStylesSheet as inputStylesSheet } from '../../../components/composer-input/composer-input-styles'
+import { useMobileNativeChatComposerStyles } from './field/mobile-native-chat-composer-styles'
 import { MobileNativeChatComposerSendSlot } from './delivery/MobileNativeChatComposerSendSlot'
 import { useMobileNativeChatComposerSend } from './delivery/use-mobile-native-chat-composer-send'
 import { MobileNativeChatEditActions } from './field/MobileNativeChatEditActions'
@@ -46,19 +45,18 @@ import { useMobileNativeChatOrcaCommands } from './commands/use-mobile-native-ch
 import type { MobileNativeChatComposerProps } from './mobile-native-chat-composer-props'
 import { MobileNativeChatMcpTray } from '../mcp/MobileNativeChatMcpTray'
 import { MobileNativeChatQuoteTab } from './quotes/MobileNativeChatQuoteTab'
-import { composerCornerStyles } from './MobileNativeChatWidthToggle'
-import { ComposerUsageStrip } from '../../../composer-usage/ComposerUsageMeter'
+import { useMobileNativeChatComposerUsage } from './MobileNativeChatActionGap'
 import { tuiAgentDisplayName } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
-import { useThemedStyles } from '../../../theme/themed-styles'
 
 const NO_FILE_PATHS: string[] = []
 const NO_ATTACHMENTS: PendingNativeChatImage[] = []
 const NO_FILES: PendingNativeChatFile[] = []
 
-type Props = MobileNativeChatComposerProps
-
 /** What a chat's composer sends through, which the chat view hands down from its route. */
-export type MobileNativeChatSendProps = Pick<Props, 'onSend' | 'sendFollowUp'>
+export type MobileNativeChatSendProps = Pick<
+  MobileNativeChatComposerProps,
+  'onSend' | 'sendFollowUp'
+>
 
 export function MobileNativeChatComposer({
   roomReplies,
@@ -104,10 +102,13 @@ export function MobileNativeChatComposer({
   fitScreenCorners = false,
   widthToggle = null,
   steerHead
-}: Props): React.JSX.Element {
-  const inputStyles = useThemedStyles(inputStylesSheet)
-  const styles = composerCornerStyles(useThemedStyles(stylesSheet), fitScreenCorners)
-  const gap = { agent: editSession ? null : (agent ?? null), ring: null, toggle: widthToggle }
+}: MobileNativeChatComposerProps): React.JSX.Element {
+  const { inputStyles, styles } = useMobileNativeChatComposerStyles(fitScreenCorners)
+  const { gap, strip: usageStrip } = useMobileNativeChatComposerUsage(
+    agent,
+    !editSession,
+    widthToggle
+  )
   const colors = useMobileColors()
   const t = useMobileTranslation()
   const fallbackInputRef = useRef<TextInputInstance>(null)
@@ -119,7 +120,6 @@ export function MobileNativeChatComposer({
   const pickerState = useMobileNativeChatPickerPresentation(
     sessionOptions?.controller.optionPickerRequest
   )
-  const picker = pickerState[0]
   const files = structured?.files ?? NO_FILES
   const onWebPaste = mobileNativeChatComposerPasteHandler({
     disabled: disabled || offline || editSession?.locked === true,
@@ -190,8 +190,6 @@ export function MobileNativeChatComposer({
     getSendCompletionGeneration,
     getComposerEditGeneration
   })
-  const sending = delivery.sending
-  const sessionOptionDispatching = sessionOptions?.controller.pendingId != null
   const filesUploading = files.some((file) => file.path === null)
   const attachmentCount = attachments.length + files.length
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
@@ -199,10 +197,10 @@ export function MobileNativeChatComposer({
     (value.trim().length > 0 || attachmentCount > 0) &&
     !disabled &&
     !sendDisabled &&
-    !sending &&
+    !delivery.sending &&
     !isAttaching &&
     !filesUploading &&
-    !sessionOptionDispatching
+    sessionOptions?.controller.pendingId == null
 
   const handleSend = async (
     intent?: MobileNativeChatSendIntent,
@@ -254,16 +252,17 @@ export function MobileNativeChatComposer({
   ) : null
   const micLive = micActive || micStarting === true || micProcessing === true
   const dictationFailed = useMobileNativeChatDictationFailed()
-  // Idle and empty, the composer is one pill; focus, a draft, an attachment, an open picker or a context warning keeps it whole.
+  // The idle pill's field covers the controls row, so visible quota keeps both rows.
   const collapsed =
     !editSession &&
+    gap.usage === null &&
     !focused &&
     value === '' &&
     attachmentCount === 0 &&
     !isAttaching &&
     !micLive &&
     !dictationFailed &&
-    picker == null &&
+    pickerState[0] == null &&
     menu.rows.length === 0 &&
     !mobileNativeChatContextNearLimit(modes.context.usage)
   const collapse = useMobileNativeChatComposerCollapse(collapsed)
@@ -284,7 +283,7 @@ export function MobileNativeChatComposer({
         {goal.strip}
         {editSession ? null : <MobileNativeChatQuoteTab {...{ value, onChangeText, fieldRef }} />}
         <Animated.View style={[styles.bar, collapse.frame]} testID="native-chat-composer">
-          {editSession ? null : <ComposerUsageStrip agent={agent} spanSideStrip />}
+          {usageStrip}
           <View
             style={[styles.barContent, collapsed && styles.barContentPill]}
             onLayout={collapse.onContentLayout}
@@ -360,7 +359,7 @@ export function MobileNativeChatComposer({
                     sessionOptions={sessionOptions}
                     title={tuiAgentDisplayName(agent ?? '') ?? undefined}
                     context={modes.context}
-                    sendInFlight={sending || isAttaching}
+                    sendInFlight={delivery.sending || isAttaching}
                     picker={pickerState}
                     focused={focused}
                     fieldRef={fieldRef}
@@ -372,7 +371,7 @@ export function MobileNativeChatComposer({
               {editSession ? (
                 <MobileNativeChatEditActions
                   canSave={canSend}
-                  saving={sending}
+                  saving={delivery.sending}
                   onCancel={editSession.cancel}
                   onSave={() => void handleSend()}
                 />
@@ -387,7 +386,7 @@ export function MobileNativeChatComposer({
                     agent,
                     followUp,
                     canSend,
-                    sending,
+                    sending: delivery.sending,
                     stop,
                     mic
                   }}

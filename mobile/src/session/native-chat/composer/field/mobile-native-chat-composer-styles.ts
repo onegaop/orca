@@ -1,5 +1,5 @@
 import { spacing } from '../../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../../theme/themed-styles'
+import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import {
   COMPOSER_CONTROL_SIZE,
   COMPOSER_LINE_HEIGHT,
@@ -72,3 +72,14 @@ export const mobileNativeChatComposerStylesSheet = themedStyleSheet((_colors, sc
     flexWrap: 'nowrap'
   }
 }))
+
+export function useMobileNativeChatComposerStyles(fitScreenCorners: boolean) {
+  const inputStyles = useThemedStyles(composerInputStylesSheet)
+  const styles = useThemedStyles(mobileNativeChatComposerStylesSheet)
+  return {
+    inputStyles,
+    styles: fitScreenCorners
+      ? { ...styles, composerInset: styles.composerInsetCornerFit, bar: styles.barCornerFit }
+      : styles
+  }
+}
