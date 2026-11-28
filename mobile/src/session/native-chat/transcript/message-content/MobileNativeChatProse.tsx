@@ -28,12 +28,13 @@ import { scaledType, stylesSheet, TEXT_SIZE } from '../messages/mobile-native-ch
 import type { MobileNativeChatVisualRender } from '../../visual/mobile-native-chat-visual-context'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import { nativeChatHostStatusCopy } from '../notices/native-chat-notice-copy'
-import { pressedStyle, spacing } from '../../../../theme/mobile-theme'
+import { pressedStyle } from '../../../../theme/mobile-theme'
 import { useThemedStyles } from '../../../../theme/themed-styles'
 
 const BOT_STICKER_FRAME = {
-  width: spacing.xl,
-  height: spacing.xl,
+  width: 120,
+  maxWidth: '100%',
+  aspectRatio: 1,
   alignSelf: 'flex-start'
 } as const
 
@@ -201,7 +202,6 @@ function ImageAttachment({
   return (
     <Pressable
       style={({ pressed }) => [isBotSticker && BOT_STICKER_FRAME, pressed && pressedStyle]}
-      hitSlop={isBotSticker ? 10 : undefined}
       onPress={() => openImage({ uri, label })}
       onLongPress={onLongPress}
       accessibilityRole="imagebutton"
