@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { X } from 'lucide-react-native'
+import { X } from '../../components/icons/app-icons'
 import { TailClippedText } from '../../components/list/TailClippedText'
 import { AgentStateDot } from '../../agents/presentation/AgentStateDot'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'

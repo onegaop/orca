@@ -1,4 +1,10 @@
-import { CheckCheck, Ellipsis, SquareTerminal, Trash2, WifiOff } from 'lucide-react-native'
+import {
+  CheckCheck,
+  Ellipsis,
+  SquareTerminal,
+  Trash2,
+  WifiOff
+} from '../../components/icons/app-icons'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,

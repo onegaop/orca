@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Pressable, Text, View } from 'react-native'
-import { Copy, Plus, Send } from 'lucide-react-native'
+import { Copy, Plus, Send } from '../../../components/icons/app-icons'
 import { getRuntimePathBasename } from '../../../../../src/shared/file-access/cross-platform-path'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { sendSheetMessage } from './mobile-diff-review-send-copy'

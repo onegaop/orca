@@ -1,5 +1,13 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Copy, CopyPlus, Edit3, FilePlus2, FolderPlus, Share, Trash2 } from 'lucide-react-native'
+import {
+  Copy,
+  CopyPlus,
+  Edit3,
+  FilePlus2,
+  FolderPlus,
+  Share,
+  Trash2
+} from '../../components/icons/app-icons'
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
 import {
   ActionSheetContent,

@@ -34,7 +34,7 @@ vi.mock('react-native', () => ({
 }))
 // Every icon as a host element named after it.
 vi.mock(
-  'lucide-react-native',
+  '../../../../components/icons/app-icons',
   () => new Proxy({}, { get: (_, name) => String(name), has: () => true })
 )
 

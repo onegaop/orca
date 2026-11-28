@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import type { HostInstance } from 'react-native'
-import { ALargeSmall, Columns2, SquareChevronRight } from 'lucide-react-native'
+import { ALargeSmall, Columns2, SquareChevronRight } from '../components/icons/app-icons'
 import { MobileAgentSessionHistoryIcon } from '../agent-history/MobileAgentSessionHistoryIcon'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { PullDownMenu } from '../components/nav-bar/PullDownMenu'

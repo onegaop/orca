@@ -5,7 +5,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { terminalPaneDirection } from '../terminal/session/pane-layout/mobile-terminal-pane-layout'
 import { SessionTerminalPane } from './session-terminal-pane'
 import { useWindowDimensions, View, StyleSheet } from 'react-native'
-import { CircleAlert } from 'lucide-react-native'
+import { CircleAlert } from '../components/icons/app-icons'
 import {
   sideStripMargin,
   sideStripOffset,

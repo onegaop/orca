@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { getMobileTerminalActionSheetActions } from './mobile-terminal-action-sheet-actions'
 
-vi.mock('lucide-react-native', () => ({
+vi.mock('../../../components/icons/app-icons', () => ({
   Eraser: vi.fn(),
   MessageSquare: vi.fn(),
   Monitor: vi.fn(),

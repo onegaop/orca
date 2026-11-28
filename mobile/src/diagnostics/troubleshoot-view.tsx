@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { View, ScrollView, ActivityIndicator, type HostInstance } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { CheckCircle2, RefreshCw, XCircle, AlertTriangle } from 'lucide-react-native'
+import { NATIVE_SCREEN_HEADER } from '../components/nav-bar/ScreenHeader'
+import { CheckCircle2, RefreshCw, XCircle, AlertTriangle } from '../components/icons/app-icons'
 import { spacing } from '../theme/mobile-theme'
 import { useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
@@ -75,7 +76,13 @@ export function TroubleshootView({
             })
   const running = diagnosticStatus === 'running'
   return (
-    <View ref={rootRef} style={[settingsScreenStyles.container, { paddingTop: insets.top }]}>
+    <View
+      ref={rootRef}
+      style={[
+        settingsScreenStyles.groupedContainer,
+        { paddingTop: NATIVE_SCREEN_HEADER ? 0 : insets.top }
+      ]}
+    >
       <SettingsNavBar
         title={t('diagnostics.troubleshootView.title', 'Troubleshooting')}
         onBack={onBack}
@@ -83,6 +90,7 @@ export function TroubleshootView({
 
       <ScrollView
         style={styles.scroll}
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           settingsScreenStyles.scrollContent,
           { paddingBottom: insets.bottom + spacing.xl }

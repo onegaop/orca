@@ -1,6 +1,6 @@
 import { useMobileRegisteredAgent } from '../native-chat/agent-session/use-mobile-registered-agent'
 import { isTuiAgent } from '../../../../src/shared/agent-launch/catalog/tui-agent-config'
-import { GitFork } from 'lucide-react-native'
+import { GitFork } from '../../components/icons/app-icons'
 import { forkMobileStructuredChat } from '../mobile-structured-chat-fork'
 import { AGENT_SESSION_CREATE_CURRENT_FORK_RUNTIME_CAPABILITY } from '../../../../src/shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import { ActionSheetModal } from '../../components/sheets/ActionSheetModal'

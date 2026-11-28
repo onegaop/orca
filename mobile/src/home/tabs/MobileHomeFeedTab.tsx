@@ -1,4 +1,4 @@
-import { Settings } from 'lucide-react-native'
+import { Settings } from '../../components/icons/app-icons'
 import { useState } from 'react'
 import { RefreshControl, ScrollView } from 'react-native'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -16,7 +16,8 @@ import { MobileHomeBots } from '../MobileHomeBots'
 import type { HomeBotRow } from '../bots/home-bot-rows'
 import { MobileHomeTasksSection } from '../MobileHomeTasksSection'
 import type { MobileHomeData } from '../use-mobile-home-data'
-import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabHeader'
+import type { ScreenHeaderAction } from '../../components/nav-bar/ScreenHeader'
+import { MobileHomeTabHeader } from './MobileHomeTabHeader'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** Home's first tab: bots, agents that need you or are working, the computers, and Tasks. */
@@ -24,6 +25,8 @@ export function MobileHomeFeedTab(props: {
   data: MobileHomeData
   bottomInset: number
   agentHandlers: AgentListRowHandlers
+  /** New workspace, when the header carries it. */
+  createAction?: ScreenHeaderAction
   onSeeAllAgents: () => void
   onOpenBot: (row: HomeBotRow) => void
   onSeeAllBots: () => void
@@ -44,13 +47,15 @@ export function MobileHomeFeedTab(props: {
   const title = (
     <MobileHomeTabHeader
       title={t('home.tabs.feed', 'Feed')}
-      trailing={
-        <MobileHomeTabHeaderButton
-          icon={Settings}
-          accessibilityLabel={t('common.settings', 'Settings')}
-          onPress={props.onOpenSettings}
-        />
-      }
+      actions={[
+        ...(props.createAction ? [props.createAction] : []),
+        {
+          id: 'settings',
+          icon: Settings,
+          label: t('common.settings', 'Settings'),
+          onPress: props.onOpenSettings
+        }
+      ]}
     />
   )
   // Keychain reads can outlast the splash; show the title instead of a blank frame.
@@ -81,6 +86,7 @@ export function MobileHomeFeedTab(props: {
     <>
       {title}
       <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[
           styles.content,
           { paddingBottom: props.bottomInset },

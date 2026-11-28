@@ -1,5 +1,5 @@
 import { Pressable } from 'react-native'
-import { Maximize2, Minimize2 } from 'lucide-react-native'
+import { Maximize2, Minimize2 } from '../../../components/icons/app-icons'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { composerInputStylesSheet as inputStylesSheet } from '../../../components/composer-input/composer-input-styles'

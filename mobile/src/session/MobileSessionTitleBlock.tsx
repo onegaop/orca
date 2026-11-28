@@ -21,7 +21,8 @@ export function MobileSessionTitleBlock({
   accessibilityLabel,
   onPress,
   showConnectionRetry,
-  onRetry
+  onRetry,
+  statusOnly = false
 }: {
   title: string
   /** The title names a forked chat, drawn after the fork mark. */
@@ -37,6 +38,8 @@ export function MobileSessionTitleBlock({
   onPress?: () => void
   showConnectionRetry: boolean
   onRetry: () => void
+  /** Under the shell's native bar, which already shows the title. */
+  statusOnly?: boolean
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
@@ -66,7 +69,7 @@ export function MobileSessionTitleBlock({
         }
       >
         <View style={styles.titleRow}>
-          {leading ? <View style={styles.leading}>{leading}</View> : null}
+          {statusOnly ? null : leading ? <View style={styles.leading}>{leading}</View> : null}
           {forked ? (
             <Text style={styles.title} numberOfLines={1}>
               <MobileForkMarkedName name={title} sideChat={sideChat} />

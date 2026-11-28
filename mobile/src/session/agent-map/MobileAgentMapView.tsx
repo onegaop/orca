@@ -7,7 +7,7 @@ import {
   View,
   type GestureResponderEvent
 } from 'react-native'
-import { X } from 'lucide-react-native'
+import { X } from '../../components/icons/app-icons'
 import { buildAgentSessionMap } from '../../../../src/shared/agent-session-map/build-agent-session-map'
 import type {
   AgentMap,
