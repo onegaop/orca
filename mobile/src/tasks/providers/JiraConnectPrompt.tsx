@@ -1,4 +1,5 @@
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
 import { TaskProviderLogo } from '../../components/icons/TaskProviderLogo'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
@@ -21,17 +22,21 @@ export function JiraConnectPrompt({
 }: Props) {
   const colors = useMobileColors()
   const t = useMobileTranslation()
+  if (unavailableReason) {
+    return (
+      <HostUpdateNotice
+        variant="screen"
+        feature={t('components.jiraConnectPrompt.needsNewerOrca', 'Jira needs a newer version.')}
+        {...(bottomInset !== undefined ? { bottomInset } : {})}
+      />
+    )
+  }
   return (
     <MobileStateView
       iconElement={<TaskProviderLogo provider="jira" size={24} color={colors.textMuted} />}
-      title={
-        unavailableReason
-          ? t('components.jiraConnectPrompt.updateDesktop', 'Update Orca on this host')
-          : t('components.jiraConnectPrompt.connectOnDesktop', 'Connect Jira on your desktop')
-      }
+      title={t('components.jiraConnectPrompt.connectOnDesktop', 'Connect Jira on your desktop')}
       message={
-        unavailableReason ??
-        (credentialError
+        credentialError
           ? t(
               'components.jiraConnectPrompt.credentialUnreadable',
               'Jira is saved but unreadable: {{credentialError}}',
@@ -40,7 +45,7 @@ export function JiraConnectPrompt({
           : t(
               'components.jiraConnectPrompt.connectHint',
               'Add your Jira site in Orca desktop under Settings → Integrations, then check again.'
-            ))
+            )
       }
       action={
         disabled
