@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { MoreHorizontal } from '../../../components/icons/app-icons'
 import { pageHeaderPayload } from '../../../platform/page-header/page-header-payload'
 import { createBridgeClientPageHeader } from './bridge-client-page-header'
 
@@ -9,7 +10,7 @@ describe('createBridgeClientPageHeader', () => {
     const request = (items: { label: string; onPress: () => void }[]) =>
       pageHeaderPayload({
         title: 'Host',
-        actions: [{ id: 'more', label: 'More', menu: [items] }]
+        actions: [{ id: 'more', icon: MoreHorizontal, label: 'More', menu: [items] }]
       })
     const before = request([
       { label: 'Edit', onPress: removed },
