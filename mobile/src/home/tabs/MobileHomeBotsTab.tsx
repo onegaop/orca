@@ -47,60 +47,57 @@ export function MobileHomeBotsTab(props: {
   )
   const notice = useMemo(() => homeBotsNotice(data.bots, t), [data.bots, t])
   const computers = useMemo(() => homeBotRowsByComputer(data.bots.rows), [data.bots.rows])
-  if (!data.hostCatalogLoaded) {
-    return header
-  }
-  if (data.hostCatalog.length === 0) {
-    return (
-      <>
-        {header}
-        <MobileHomeTabEmpty
-          icon={Bot}
-          title={t('home.bots.noBotsTitle', 'No bots yet')}
-          message={t('home.bots.pairComputer', 'Pair a computer to see its bots here.')}
-        />
-      </>
-    )
-  }
+  const empty =
+    data.hostCatalog.length === 0
+      ? {
+          title: t('home.bots.noBotsTitle', 'No bots yet'),
+          message: t('home.bots.pairComputer', 'Pair a computer to see its bots here.')
+        }
+      : notice.kind === 'empty'
+        ? notice
+        : null
   const { rows } = data.bots
   return (
     <>
       {header}
-      {notice.kind === 'empty' ? (
-        <MobileHomeTabEmpty icon={Bot} title={notice.title} message={notice.message} />
-      ) : (
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={[
-            { paddingBottom: props.bottomInset },
-            isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
-          ]}
-        >
-          {computers.length > 1 ? (
-            computers.map((computer, index) => (
-              <View key={computer.placeKey}>
-                <View style={styles.computer}>
-                  <MobileHomeSectionHeading
-                    title={computer.label}
-                    count={computer.rows.length}
-                    first={index === 0}
-                  />
-                </View>
-                <MobileHomeBotRows rows={computer.rows} onOpen={props.onOpenBot} />
-              </View>
-            ))
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          { paddingBottom: props.bottomInset },
+          isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
+        ]}
+      >
+        {data.hostCatalogLoaded &&
+          (empty ? (
+            <MobileHomeTabEmpty icon={Bot} title={empty.title} message={empty.message} />
           ) : (
-            <MobileHomeBotRows rows={rows} onOpen={props.onOpenBot} />
-          )}
-          {notice.kind === 'waiting' ? (
-            <View style={styles.connecting}>
-              <ActivityIndicator size="small" color={colors.textSecondary} />
-            </View>
-          ) : notice.lines.length > 0 ? (
-            <MobileBotsListEnd lines={notice.lines} underRows={rows.length > 0} />
-          ) : null}
-        </ScrollView>
-      )}
+            <>
+              {computers.length > 1 ? (
+                computers.map((computer, index) => (
+                  <View key={computer.placeKey}>
+                    <View style={styles.computer}>
+                      <MobileHomeSectionHeading
+                        title={computer.label}
+                        count={computer.rows.length}
+                        first={index === 0}
+                      />
+                    </View>
+                    <MobileHomeBotRows rows={computer.rows} onOpen={props.onOpenBot} />
+                  </View>
+                ))
+              ) : (
+                <MobileHomeBotRows rows={rows} onOpen={props.onOpenBot} />
+              )}
+              {notice.kind === 'waiting' ? (
+                <View style={styles.connecting}>
+                  <ActivityIndicator size="small" color={colors.textSecondary} />
+                </View>
+              ) : notice.kind === 'lines' && notice.lines.length > 0 ? (
+                <MobileBotsListEnd lines={notice.lines} underRows={rows.length > 0} />
+              ) : null}
+            </>
+          ))}
+      </ScrollView>
     </>
   )
 }
