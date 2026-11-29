@@ -208,6 +208,19 @@ export function countActiveWorkspaceFilters(
       // Disabling the exemption narrows only an active sleeping sweep.
       (key !== 'alwaysShowDefaultBranchWorkspace' || filters.hideSleepingWorkspaces)
   )
-  const selectedRepoCount = knownRepoIds.filter((id) => filters.filterRepoIds.includes(id)).length
+  const selected = filters.filterRepoIds
+  if (selected.length === 0 || knownRepoIds.length === 0) {
+    return counted.length
+  }
+  if (selected.length < 32 || knownRepoIds.length < 32) {
+    return counted.length + knownRepoIds.filter((id) => selected.includes(id)).length
+  }
+  const selectedRepoIds = new Set(selected)
+  let selectedRepoCount = 0
+  for (const id of knownRepoIds) {
+    if (selectedRepoIds.has(id)) {
+      selectedRepoCount++
+    }
+  }
   return counted.length + selectedRepoCount
 }
