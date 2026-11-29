@@ -1,5 +1,5 @@
 import { acpEffortOption, acpInteractionModeValue, acpSelectChoices } from './acp-select-choices'
-import { acpModelMenuModels, withFastModeOption } from './acp-model-menu'
+import { acpChatModel, acpModelMenuModels, withFastModeOption } from './acp-model-menu'
 import { acpInitializeForkSupport } from '../capabilities/acp-fork-support'
 import { acpSessionSlashCommand } from './acp-session-slash-command'
 import type { AgentSessionSlashCommand } from '../../../shared/agent-session/agent-session-wire'
@@ -39,6 +39,7 @@ export class AcpStructuredOptions {
       | 'familyEfforts'
       | 'withheldCommands'
       | 'chatModelIds'
+      | 'chatModelSplitsVariant'
       | 'effortChangesModel'
       | 'clampsUnlistedEffort'
       | 'builtinCommands'
@@ -232,7 +233,7 @@ export class AcpStructuredOptions {
     }
     if (key === 'model') {
       const option = this.select('model')
-      const model = this.dialect.chatModelIds?.get(value) ?? value
+      const model = acpChatModel(this.dialect, value, option)
       if (option) {
         return { method: 'config', configId: option.id, value: model }
       }
