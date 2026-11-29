@@ -45,43 +45,63 @@ export class SessionSearchPostings {
     if (window.complete || this.exhausted) {
       return
     }
-    const statement = this.db.prepare(
-      `SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?
-       ${window.after === null ? '' : 'AND rowid < CAST(? AS INTEGER)'} ORDER BY rowid DESC`
-    )
-    const values = window.after === null ? [expression] : [expression, window.after]
-    const message = this.db.prepare(
-      `SELECT m.id AS rowid, m.session_row_id, m.role, m.ts FROM messages m
-       JOIN sessions s ON s.id = m.session_row_id WHERE m.id = ? AND m.role != 'tool'`
-    )
-    const scoped = this.db.prepare(
-      'SELECT rowid FROM messages_fts WHERE messages_fts MATCH ? AND rowid IN (SELECT ?)'
-    )
-    for (const posting of statement.iterate(...values)) {
-      if (!this.examinePosting()) {
+    const bound = window.after === null ? [] : [window.after]
+    const from = `FROM messages_fts WHERE messages_fts MATCH ?${bound.length ? ' AND rowid < CAST(? AS INTEGER)' : ''}`
+    const scoped =
+      this.scope === 'conversation'
+        ? this.db
+            .prepare(`SELECT rowid AS scoped_rowid ${from} ORDER BY rowid DESC`)
+            .iterate(scopedExpression(this.scope, expression), ...bound)
+        : null
+    try {
+      let scopedPosting = scoped?.next()
+      if (scopedPosting?.done) {
+        // Charge the unscoped postings budget even when none of its rows can be accepted.
+        const row = this.db
+          .prepare(`SELECT count(*) AS examined FROM (SELECT rowid ${from} LIMIT ?)`)
+          .get(expression, ...bound, this.remaining + 1)
+        const count = Number(row?.examined)
+        window.complete = count <= this.remaining
+        this.exhausted = !window.complete
+        this.remaining = Math.max(0, this.remaining - count)
         return
       }
-      window.after = Number(posting.rowid)
-      const row = message.get(window.after)
-      if (!row || !this.acceptsSession(Number(row.session_row_id))) {
-        continue
+
+      const statement = this.db.prepare(`SELECT rowid ${from} ORDER BY rowid DESC`)
+      const message = this.db.prepare(
+        `SELECT m.id AS rowid, m.session_row_id, m.role, m.ts FROM messages m
+         JOIN sessions s ON s.id = m.session_row_id WHERE m.id = ? AND m.role != 'tool'`
+      )
+      for (const posting of statement.iterate(expression, ...bound)) {
+        if (!this.examinePosting()) {
+          return
+        }
+        window.after = Number(posting.rowid)
+        // Scoped matches form a descending subset of the unscoped stream.
+        if (
+          scopedPosting &&
+          (scopedPosting.done || Number(scopedPosting.value.scoped_rowid) !== window.after)
+        ) {
+          continue
+        }
+        scopedPosting = scoped?.next()
+        const row = message.get(window.after)
+        if (!row || !this.acceptsSession(Number(row.session_row_id))) {
+          continue
+        }
+        const match: MessageRow = {
+          rowid: window.after,
+          session_row_id: Number(row.session_row_id),
+          role: String(row.role),
+          ts: typeof row.ts === 'string' ? row.ts : null,
+          score: 0
+        }
+        window.rows.push(match)
+        yield match
       }
-      if (
-        this.scope === 'conversation' &&
-        !scoped.get(scopedExpression(this.scope, expression), window.after)
-      ) {
-        continue
-      }
-      const match: MessageRow = {
-        rowid: window.after,
-        session_row_id: Number(row.session_row_id),
-        role: String(row.role),
-        ts: typeof row.ts === 'string' ? row.ts : null,
-        score: 0
-      }
-      window.rows.push(match)
-      yield match
+      window.complete = true
+    } finally {
+      scoped?.return?.()
     }
-    window.complete = true
   }
 }
