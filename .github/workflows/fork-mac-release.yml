@@ -30,6 +30,10 @@ on:
         required: false
         default: false
         type: boolean
+      source_sha:
+        description: 'Expected main SHA for an automatic release'
+        required: false
+        type: string
   push:
     tags:
       - 'v*.*.*'
@@ -38,7 +42,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: fork-mac-release-${{ inputs.version || github.ref_name }}
+  group: fork-mac-release${{ inputs.dry_run && '-preview' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -69,9 +73,27 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           DRY_RUN: ${{ inputs.dry_run }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           prev_tag="$(git tag -l 'v1.4.*' --sort=-v:refname | head -n 1 || true)"
+          if [[ -n "$EXPECTED_SOURCE_SHA" ]]; then
+            [[ "$REF_NAME" == main && "$EXPECTED_SOURCE_SHA" =~ ^[a-f0-9]{40}$ && "$(git rev-parse HEAD)" == "$EXPECTED_SOURCE_SHA" ]] || {
+              echo '::error::Main changed after upstream sync; rerun sync before releasing.'
+              exit 1
+            }
+            latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+            latest_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$latest_tag" --jq .sha)"
+            if [[ "$latest_sha" == "$EXPECTED_SOURCE_SHA" ]]; then
+              echo 'skip=true' >> "$GITHUB_OUTPUT"
+              echo "No new source since $latest_tag; skipping the release." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git merge-base --is-ancestor "$latest_sha" "$EXPECTED_SOURCE_SHA" || {
+              echo "::error::Main does not descend from $latest_tag; refusing to replace Latest."
+              exit 1
+            }
+          fi
 
           if [[ "$EVENT_NAME" == "push" ]]; then
             tag="$REF_NAME"
@@ -287,8 +309,13 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
           INBOX_VERSION: ${{ steps.inbox.outputs.version }}
           SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
+          if [[ "$DRY_RUN" != true && -z "$SIGNING_FINGERPRINT" ]]; then
+            echo '::error::Formal releases require the configured macOS signing certificate.'
+            exit 1
+          fi
           codesign --verify --deep --strict "$OUT/mac-arm64/Orca.app"
           codesign --verify --deep --strict "$OUT/mac-arm64/Orca.app/Contents/Resources/Orca Inbox.app"
           if [[ -n "$SIGNING_FINGERPRINT" ]]; then
@@ -383,7 +410,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            git tag -f "$TAG" HEAD
+            git tag "$TAG" HEAD
             git push origin "refs/tags/${TAG}"
           fi
 
