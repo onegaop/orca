@@ -10,6 +10,10 @@ on:
         description: 'Check upstream without changing the fork'
         type: boolean
         default: true
+      upstream_sha:
+        description: 'Optional already-merged upstream snapshot after local conflict resolution'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -30,11 +34,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
+          PINNED_UPSTREAM_SHA: ${{ inputs.upstream_sha }}
         run: |
           set -euo pipefail
           upstream_repo=stablyai/orca
           fork_repo=$GITHUB_REPOSITORY
-          upstream=$(gh api "repos/$upstream_repo/git/ref/heads/main" --jq '.object.sha')
+          if [[ -n "$PINNED_UPSTREAM_SHA" ]]; then
+            [[ "$PINNED_UPSTREAM_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
+            pinned_status=$(gh api "repos/$upstream_repo/compare/$PINNED_UPSTREAM_SHA...main" --jq '.status')
+            [[ "$pinned_status" == ahead || "$pinned_status" == identical ]] || {
+              echo '::error::Pinned SHA is not an ancestor of official main.'
+              exit 1
+            }
+            upstream=$PINNED_UPSTREAM_SHA
+          else
+            upstream=$(gh api "repos/$upstream_repo/git/ref/heads/main" --jq '.object.sha')
+          fi
           before=$(gh api "repos/$fork_repo/git/ref/heads/main" --jq '.object.sha')
           status=$(gh api "repos/$fork_repo/compare/$before...stablyai:$upstream" --jq '.status')
           printf 'Fork before: `%s`\n\nUpstream snapshot: `%s`\n\nCompare: `%s`\n\n' "$before" "$upstream" "$status" >> "$GITHUB_STEP_SUMMARY"
@@ -47,6 +62,10 @@ jobs:
             exit 0
           fi
           if [[ "$status" == ahead || "$status" == diverged ]]; then
+            if [[ -n "$PINNED_UPSTREAM_SHA" ]]; then
+              echo '::error::Fork main must already contain the repaired upstream snapshot.'
+              exit 1
+            fi
             gh api --method POST "repos/$fork_repo/merge-upstream" -f branch=main --jq '.message' || {
               echo '::error::Upstream sync failed. Resolve conflicts and validate before rerunning; no release was dispatched.'
               exit 1
