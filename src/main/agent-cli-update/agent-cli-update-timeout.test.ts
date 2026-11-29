@@ -41,8 +41,8 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-/** Runs the update through a fake `claude` whose update is `body`; returns the result and fake seconds it took. */
-async function runFakeUpdater(body: string) {
+/** Run the real child process with real or accelerated timeout timers. */
+async function runFakeUpdater(body: string, clock: 'fake' | 'real' = 'fake') {
   dir = mkdtempSync(join(tmpdir(), 'agent-cli-update-timeout-'))
   const program = join(dir, 'claude')
   writeFileSync(
@@ -63,23 +63,31 @@ async function runFakeUpdater(body: string) {
     command: 'claude',
     version: { prefixArgs: [], env: { PATH: process.env.PATH ?? '' } }
   })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  if (clock === 'fake') {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  }
+  const started = performance.now()
   let settled = false
   let seconds = 0
   const run = runAgentCliUpdate('claude', {}).finally(() => {
     settled = true
   })
-  // Steps the fake clock while the real processes answer in between.
-  await vi.waitFor(
-    async () => {
-      await vi.advanceTimersByTimeAsync(1_000)
-      seconds += 1
-      expect(settled).toBe(true)
-    },
-    { timeout: 25_000, interval: 5 }
-  )
+  if (clock === 'fake') {
+    await vi.waitFor(
+      async () => {
+        await vi.advanceTimersByTimeAsync(1_000)
+        seconds += 1
+        expect(settled).toBe(true)
+      },
+      { timeout: 25_000, interval: 5 }
+    )
+  }
+  const result = await run
+  if (clock === 'real') {
+    seconds = (performance.now() - started) / 1000
+  }
   const [updater, child] = readFileSync(join(dir, 'pids'), 'utf8').trim().split(' ').map(Number)
-  return { result: await run, seconds, updater, child }
+  return { result, seconds, updater, child }
 }
 
 describe('runAgentCliUpdate', () => {
@@ -99,7 +107,7 @@ describe('runAgentCliUpdate', () => {
   it.skipIf(process.platform === 'win32')(
     'settles soon after the updater exits even when a child it left holds its output',
     async () => {
-      const { result, seconds, child } = await runFakeUpdater('exit 0')
+      const { result, seconds, child } = await runFakeUpdater('exit 0', 'real')
       expect(seconds).toBeLessThan(30)
       expect(result.ok ? '' : result.output).toContain('left a process holding its output')
       expect(alive(child)).toBe(false)
