@@ -12,7 +12,7 @@ import { homeBotRowsByComputer, MobileHomeBotRows } from '../bots/MobileHomeBotR
 import { MobileHomeSectionHeading } from '../MobileHomeSectionHeading'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
-import { MobileHomeTabHeader, MobileHomeTabHeaderButton } from './MobileHomeTabHeader'
+import { MobileHomeTabHeader } from './MobileHomeTabHeader'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** Every bot on every paired computer and the servers they relay, needs-you first. */
@@ -31,14 +31,17 @@ export function MobileHomeBotsTab(props: {
   const header = (
     <MobileHomeTabHeader
       title={t('home.tabs.bots', 'Bots')}
-      trailing={
-        props.onNewBot ? (
-          <MobileHomeTabHeaderButton
-            icon={Plus}
-            accessibilityLabel={t('bots.new.title', 'New bot')}
-            onPress={props.onNewBot}
-          />
-        ) : undefined
+      actions={
+        props.onNewBot
+          ? [
+              {
+                id: 'new-bot',
+                icon: Plus,
+                label: t('bots.new.title', 'New bot'),
+                onPress: props.onNewBot
+              }
+            ]
+          : []
       }
     />
   )
@@ -67,6 +70,7 @@ export function MobileHomeBotsTab(props: {
         <MobileHomeTabEmpty icon={Bot} title={notice.title} message={notice.message} />
       ) : (
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={[
             { paddingBottom: props.bottomInset },
             isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
