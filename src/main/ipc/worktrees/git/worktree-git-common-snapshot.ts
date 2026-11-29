@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { forEachWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
+import { BACKGROUND_WORKTREE_FS_CONCURRENCY } from '../../../lib/worktree-background-fs-semaphore'
 import { PRIMARY_CHECKOUT_METADATA_FILES } from './worktree-git-common-metadata-files'
 import {
   gitCommonDirectoryIdentity,
@@ -14,8 +15,8 @@ import {
   type GitCommonEntrySnapshot
 } from './worktree-git-common-entry-snapshot'
 
-// Match existing probe pools to bound fleet stat fanout without flooding libuv (#17828).
-const GIT_COMMON_SNAPSHOT_CONCURRENCY = 8
+// Share the background FS limit to leave capacity for foreground work.
+const GIT_COMMON_SNAPSHOT_CONCURRENCY = BACKGROUND_WORKTREE_FS_CONCURRENCY
 
 async function snapshotStatusRefSignatures(
   paths: ReadonlySet<string>

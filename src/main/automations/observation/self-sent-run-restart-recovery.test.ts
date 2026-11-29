@@ -9,6 +9,7 @@ import {
   QUEUED_RIG_CALLER,
   type QueuedMessageTestRig
 } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
+import { eventually } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import { setStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { agentSessionMessagePayload } from '../../../shared/agent-session/requests/structured-agent-session-send-mutation'
@@ -133,6 +134,9 @@ it('never sends a kept prompt its agent refused', async () => {
   const chat = await quitBeforeTheAgentGotIt()
   chat.holdNextStart()
   await sendRunPromptKeptAtRestart(runtimeOf(chat), run, live)
+  await eventually(async () =>
+    expect((await chat.handoff(messageId))?.clientMessageId).toBeDefined()
+  )
   await chat.settleRejected(await chat.handoffId(messageId), 'refused')
   expect(await chat.drafts()).toEqual([expect.objectContaining({ messageId, state: 'returned' })])
   await restartAgain(chat)

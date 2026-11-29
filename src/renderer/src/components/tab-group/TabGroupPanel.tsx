@@ -347,7 +347,9 @@ export default function TabGroupPanel({
           // Why: the pane overlays paint terminals and chats above this body; only they show the backdrop.
           data-translucent-tab-body={
             activeTab?.contentType === 'terminal' ||
-            (activeTab && isStructuredTab(activeTab) && backdropActive)
+            (activeTab &&
+              (isStructuredTab(activeTab) || activeTab.contentType === 'room') &&
+              backdropActive)
               ? ''
               : undefined
           }
