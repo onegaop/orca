@@ -197,6 +197,8 @@ type ListRowProps = {
   disabled?: boolean
   /** Working on a press: stops taking taps without the disabled dimming. */
   busy?: boolean
+  /** Groups a non-pressable row into one accessible element with `accessibilityLabel`; omit when children carry independent content or controls. */
+  accessible?: boolean
   accessibilityLabel?: string
   accessibilityRole?: 'button' | 'link' | 'radio' | 'checkbox' | 'switch'
   testID?: string
@@ -231,6 +233,7 @@ export function ListRow({
   onLongPress,
   disabled = false,
   busy = false,
+  accessible,
   accessibilityLabel,
   accessibilityRole,
   testID
@@ -319,7 +322,13 @@ export function ListRow({
   )
   if (onPress === undefined) {
     return (
-      <View style={rowStyle} testID={testID}>
+      <View
+        style={rowStyle}
+        accessible={accessible}
+        accessibilityLabel={accessible ? accessibilityLabel : undefined}
+        accessibilityState={accessible && disabled ? { disabled: true } : undefined}
+        testID={testID}
+      >
         {content}
       </View>
     )

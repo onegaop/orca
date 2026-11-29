@@ -76,7 +76,8 @@ export function NativeChatWorkingStatus({
   verdict,
   expanded = false,
   onToggleExpanded,
-  actions
+  actions,
+  compactionBelow = false
 }: {
   bot?: BotChatIdentity | null
   pendingLabel?: string
@@ -87,6 +88,9 @@ export function NativeChatWorkingStatus({
   onToggleExpanded?: () => void
   /** Controls at the line's end; the rule under the status spans them too. */
   actions?: ReactNode
+  /** A compaction row sits right below: it draws its own short rules, so the line leaves out its
+   *  rule, and it closes this turn, so the line draws it close (`-mb-2`; the slot estimate agrees). */
+  compactionBelow?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const elapsedSeconds = useNativeChatElapsedSeconds(
@@ -117,7 +121,7 @@ export function NativeChatWorkingStatus({
   // `tabular-nums`: the live clock reflows its own label every second otherwise.
   const className = cn(
     'flex min-h-8 items-center gap-1 text-sm text-chat-foreground-faint tabular-nums',
-    !actions && 'border-b border-border'
+    !actions && (compactionBelow ? '-mb-2' : 'border-b border-border')
   )
   const caret =
     workedSeconds != null && onToggleExpanded ? (
@@ -176,7 +180,12 @@ export function NativeChatWorkingStatus({
       </div>
     )
   return actions ? (
-    <div className="flex min-h-8 items-center gap-2 border-b border-border">
+    <div
+      className={cn(
+        'flex min-h-8 items-center gap-2',
+        compactionBelow ? '-mb-2' : 'border-b border-border'
+      )}
+    >
       <div className="min-w-0 flex-1">{line}</div>
       {actions}
     </div>

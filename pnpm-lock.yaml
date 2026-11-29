@@ -184,6 +184,7 @@ patchedDependencies:
   '@xterm/addon-serialize@0.15.0-beta.334': 17ca66ab9c7f52fc2fee94053b3b587c1210da468f3ddc7c4f5dba50b521c93e
   '@xterm/addon-webgl@0.20.0-beta.333': f5265774206229b0e1bd16b0d14a1d366c74ef8026c80744ef288ccf6e33dcf4
   '@xterm/xterm@6.1.0-beta.340': 8fbe8cc368d7206a3bcc2dc4a7c45923dae1ee4817193bc2bbcb53b7904db583
+  electron-updater@6.8.12: 5e01677b17eecf18d8b3153551a3293e1c8768490b29078b1bd20540467a1a6b
   glob@13.0.6: 163edae2cab27bf7a8cf791c9a0ee368b596bfef898e490b3b77e7e44a8f0223
   i18next-cli@1.74.2: 2ee32eef742615cd133e1a6940f027deb3723a8430bb7953bba3a6769b0aac47
   lint-staged@16.4.0: b3b398fa76585526ea579cbb07949ce69c2456afb5ab0b49e10de2de4ea76f6d
@@ -237,7 +238,7 @@ importers:
         version: 0.43.0
       electron-updater:
         specifier: ^6.8.12
-        version: 6.8.12(electron@45.4.1(supports-color@7.2.0))(supports-color@7.2.0)
+        version: 6.8.12(patch_hash=5e01677b17eecf18d8b3153551a3293e1c8768490b29078b1bd20540467a1a6b)(electron@45.4.1(supports-color@7.2.0))(supports-color@7.2.0)
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -12757,7 +12758,7 @@ snapshots:
 
   electron-to-chromium@1.5.422: {}
 
-  electron-updater@6.8.12(electron@45.4.1(supports-color@7.2.0))(supports-color@7.2.0):
+  electron-updater@6.8.12(patch_hash=5e01677b17eecf18d8b3153551a3293e1c8768490b29078b1bd20540467a1a6b)(electron@45.4.1(supports-color@7.2.0))(supports-color@7.2.0):
     dependencies:
       builder-util-runtime: 9.7.1(supports-color@7.2.0)
       fs-extra: 10.1.0

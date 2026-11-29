@@ -1,3 +1,4 @@
+import { enforceStartupPermissionMode } from './acp-startup-permission-write'
 import { withStructuredHistoryInvocation } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-history-invocation'
 import { retryAcpRequest } from '../../protocol/acp-request-retry'
 import { assertAntigravityAutoOffered } from '../../launch/acp-launch-permission-modes'
@@ -249,14 +250,14 @@ export async function initializeAcpStructuredSession(
     if (spec.agent === 'antigravity' && wanted === 'auto') {
       assertAntigravityAutoOffered(options.configOptions, configId, requested)
     }
-    await connection.setConfigOption(configId, requested, undefined, ({ configOptions }) => {
-      assertStarting()
-      if (configOptions.find((option) => option.id === configId)?.currentValue !== requested) {
-        throw new Error('Permission mode could not be confirmed')
-      }
-      options.adoptConfigOptions(configOptions)
-    })
-    assertStarting()
+    await enforceStartupPermissionMode(
+      connection,
+      options,
+      configId,
+      requested,
+      started.kind !== 'new' && mode.reopenReportsEnforcedMode === true,
+      assertStarting
+    )
   }
   // A load restores the conversation's own model, so only a new session runs the launch choice.
   if (started.kind === 'new' && launch.launchModel) {

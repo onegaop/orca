@@ -1,3 +1,4 @@
+import { reconcileActivityCenterSettings } from './activity-center-settings-write'
 import { publishSettingsUpdate } from './settings-update-effects'
 import { normalizeMacWindowCloseBehavior } from '../../../shared/app-lifecycle/windows/macos-window-close-behavior'
 import { legacyChatPermissionWrite } from './legacy-chat-permission-write'
@@ -100,9 +101,7 @@ export function updateSettings(
   if ('tabStripPosition' in updates) {
     sanitizedUpdates.tabStripPosition = normalizeTabStripPosition(updates.tabStripPosition)
   }
-  if ('experimentalAppRail' in updates) {
-    sanitizedUpdates.experimentalAppRail = updates.experimentalAppRail === true
-  }
+  reconcileActivityCenterSettings(sanitizedUpdates, updates, operations.state.settings)
   if ('nestedWorkerMaxDepth' in updates) {
     sanitizedUpdates.nestedWorkerMaxDepth = resolveNestedWorkerMaxDepth({
       nestedWorkerMaxDepth: updates.nestedWorkerMaxDepth

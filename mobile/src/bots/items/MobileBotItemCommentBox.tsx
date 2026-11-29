@@ -48,6 +48,11 @@ import {
   MobileBotItemCommentBoxRow,
   MobileBotItemCommentBoxSlot
 } from './MobileBotItemCommentBoxRow'
+import {
+  clearCompactTextHeight,
+  isCommentBoxExpanded,
+  ZERO_COMPACT_TEXT_MEASUREMENT
+} from './bot-item-comment-box-expansion'
 import { useBotDraftImages } from '../use-bot-draft-images'
 import {
   botItemCommentDraftKey,
@@ -116,11 +121,15 @@ export function MobileBotItemCommentBox({
   const [error, setError] = useState<string | null>(null)
   const cancelRef = useRef<HostInstance>(null)
   const { uid } = item
+  const [compactMeasure, setCompactMeasure] = useState(ZERO_COMPACT_TEXT_MEASUREMENT)
   const setText = useCallback(
     (next: string) => {
       setTextState(next)
       setError(null)
       writeBotItemCommentDraft(key, next)
+      if (next === '') {
+        setCompactMeasure(clearCompactTextHeight)
+      }
     },
     [key]
   )
@@ -195,15 +204,10 @@ export function MobileBotItemCommentBox({
     showToast
   })
   const micActive = mic?.micActive ?? false
-  const [focused, setFocused] = useState(false)
-  // As chat's composer: idle and empty it is one line; focus, words, photos or dictation open it out.
-  const open =
-    focused ||
-    text !== '' ||
-    photos.images.length > 0 ||
-    micActive ||
-    mic?.micStarting === true ||
-    mic?.micProcessing === true
+  const displayedText = menu.display.text
+  const forceOpen =
+    photos.images.length > 0 || micActive || Boolean(mic?.micStarting || mic?.micProcessing)
+  const open = isCommentBoxExpanded({ forceOpen, text: displayedText, ...compactMeasure })
   // Send waits for every photo's upload, as on the desktop.
   const canSend =
     online &&
@@ -293,19 +297,18 @@ export function MobileBotItemCommentBox({
       ) : null}
       <MobileBotItemCommentBoxRow
         open={open}
+        inputRef={input}
+        text={displayedText}
+        onCompactMeasure={setCompactMeasure}
         field={
           <MobileNativeChatComposerField
             ref={input}
-            value={menu.display.text}
+            value={displayedText}
             skillToken={menu.skillToken}
             dictationPreview={shownDictationPreview(dictation.preview)}
             maxHeight={MESSAGE_MAX_HEIGHT}
             onChangeText={menu.onFieldChange}
-            onFocus={() => {
-              setFocused(true)
-              focusMobileNativeChatTextDestination(scope)
-            }}
-            onBlur={() => setFocused(false)}
+            onFocus={() => focusMobileNativeChatTextDestination(scope)}
             // Controlled only transiently right after an autocomplete insert.
             selection={menu.pendingSelection ?? undefined}
             onSelectionChange={(event) => {
@@ -408,13 +411,10 @@ const stylesSheet = themedStyleSheet((colors) => ({
   pill: {
     minHeight: PILL_HEIGHT,
     paddingVertical: PILL_INSET,
-    borderRadius: radii.pill
+    borderRadius: radii.pill,
+    backgroundColor: colors.translucentFill
   },
-  card: {
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    borderRadius: radii.surface
-  },
+  card: { paddingVertical: spacing.sm, borderRadius: radii.surface },
   quote: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   quoteText: { flex: 1, minWidth: 0 },
   dictation: { flexDirection: 'row', alignItems: 'center' },

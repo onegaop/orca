@@ -75,11 +75,12 @@ export function DrawnSegmentedControl<Value extends string>(
   // Not on every render: a re-render must not undo the user's own scroll.
   useEffect(revealSelected, [props.selected, trackWidth, segmentValues])
 
-  // Equal shares that exactly fill the track while every label fits.
-  const equalShare = props.scrollWhenCrowded &&
-    trackWidth > 0 && {
-      minWidth: Math.floor((trackWidth - 2 * TRACK_INSET) / props.segments.length)
-    }
+  // Fill the track without squeezing a segment below its accessible target.
+  const equalShare =
+    props.scrollWhenCrowded && trackWidth > 0 && props.segments.length > 0
+      ? Math.floor((trackWidth - 2 * TRACK_INSET) / props.segments.length)
+      : 0
+  const minWidth = Math.max(equalShare, props.largeTargets ? 44 : 0)
   const accessibilityRole = props.tabs ? 'tablist' : 'radiogroup'
   const segments = props.segments.map((segment) => {
     const active = segment.value === props.selected
@@ -116,8 +117,8 @@ export function DrawnSegmentedControl<Value extends string>(
           styles.segment,
           props.fill && !props.scrollWhenCrowded && styles.segmentFill,
           props.scrollWhenCrowded && styles.segmentCrowdable,
-          equalShare,
           props.largeTargets && styles.largeTarget,
+          minWidth > 0 && { minWidth },
           segment.icon !== undefined && segment.label === '' && styles.segmentIconOnly,
           active && (props.onSheet ? styles.segmentActiveOnSheet : styles.segmentActive),
           pressed && !active && styles.segmentPressed
@@ -219,7 +220,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   segmentRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   segmentFill: { flex: 1, alignItems: 'center', paddingHorizontal: spacing.xs },
   segmentCrowdable: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.xs },
-  largeTarget: { minHeight: 44, minWidth: 44 },
+  largeTarget: { minHeight: 44 },
   // The inset sits on the content, so segments scroll out under the track's rounded edge.
   scrollTrack: { flexGrow: 0, backgroundColor: colors.bgBase, borderRadius: radii.control },
   scrollContent: { flexGrow: 1, alignItems: 'center', padding: TRACK_INSET },
