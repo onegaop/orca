@@ -193,7 +193,6 @@ export function buildDefaultSettings(args: {
     linuxTilingWindowMode: false,
     tabStripPosition: 'top',
     showTasksButton: true,
-    showStatusBarMemory: true,
     showAutomationsButton: true,
     artifactsEnabled: true,
     // New profiles only; stored profiles without the key load as false (normalizeLoadedGlobalSettings).

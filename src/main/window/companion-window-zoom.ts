@@ -17,7 +17,7 @@ export function zoomCompanionWindow(window: BrowserWindow, direction: UIZoomDire
   contents.setZoomLevel(stepUIZoomLevel(contents.getZoomLevel(), direction))
 }
 
-/** A popout has a single panel and owns its zoom independently of the main window. */
+/** A companion window has a single panel and owns its zoom independently of the main window. */
 export function installCompanionWindowZoom(
   window: BrowserWindow,
   getKeybindings?: () => KeybindingOverrides | undefined
@@ -25,7 +25,7 @@ export function installCompanionWindowZoom(
   const doubleTap = new ModifierDoubleTapDetector()
   window.on('blur', () => doubleTap.reset())
   window.webContents.on('before-input-event', (event, input) => {
-    if (textInputOwnsComposition(input)) {
+    if (event.defaultPrevented || textInputOwnsComposition(input)) {
       doubleTap.reset()
       return
     }
@@ -49,6 +49,7 @@ export function installCompanionWindowZoom(
     }
   })
   window.webContents.on('zoom-changed', (event, direction) => {
+    // Ctrl/Cmd+wheel arrives outside keyboard input routing.
     if (
       (direction === 'in' || direction === 'out') &&
       nativeZoomCommandMatchesKeybindings(direction, process.platform, getKeybindings?.(), {

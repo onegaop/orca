@@ -62,12 +62,12 @@ export function createOrFocusWorkspaceSpaceWindow(
     }
   })
   spaceWindow = window
-  installCompanionWindowZoom(window, getKeybindings)
   installPrivilegedWindowNavigationPolicy(window.webContents)
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) =>
     callback(false)
   )
   window.webContents.session.setPermissionCheckHandler(() => false)
+  installCompanionWindowZoom(window, getKeybindings)
   window.webContents.on('dom-ready', () => {
     if (!window.isDestroyed()) {
       window.webContents.setZoomLevel(nativeSettings.getUI().uiZoomLevel ?? 0)

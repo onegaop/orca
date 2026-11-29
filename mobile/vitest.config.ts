@@ -49,8 +49,7 @@ export default defineConfig({
     // Web renderer tests must resolve the SVG library through the same host aliases.
     server: {
       deps: {
-        inline: ['react-native-svg'],
-        external: [/\/config\/scripts\/build-mobile-web-app-bundle\.mjs$/]
+        inline: ['react-native-svg']
       }
     },
     pool: 'threads',

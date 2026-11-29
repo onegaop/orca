@@ -47,9 +47,11 @@ on:
 permissions:
   contents: read
 
+# Why queue max: the default single pending slot lets a third request cancel a waiting release.
 concurrency:
   group: mobile-ios-${{ inputs.compile_only && 'compile' || inputs.release_version || github.ref_name }}
   cancel-in-progress: false
+  queue: max
 
 env:
   IOS_BUNDLE_IDENTIFIER: ${{ github.repository == 'onegaop/orca' && 'io.github.onegaop.orca' || '' }}

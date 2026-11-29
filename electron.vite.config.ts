@@ -15,6 +15,7 @@ import {
 import { createMainLocaleSubsetPlugin } from './config/build-plugins/main-locale-subset'
 import { createSucraseUnusedTransformersPlugin } from './config/build-plugins/sucrase-unused-transformers'
 import { createKatexWoff2OnlyPlugin } from './config/build-plugins/katex-woff2-only'
+import { createMinifyLocaleJsonPlugin } from './config/build-plugins/minify-locale-json'
 import { createPdfjsViewerAssetsPlugin } from './config/build-plugins/pdfjs-viewer-assets'
 import { createProcessHostDevRebuildPlugin } from './config/build-plugins/process-host-dev-rebuild'
 import { createViteCacheRetentionPlugin } from './config/build-plugins/vite-cache-retention'
@@ -54,24 +55,16 @@ const darkBuildSwitches: {
 const DARK_BUILD_DEFINES = darkBuildSwitches.darkBuildDefines()
 const WEEKLY_RELEASE_BUILD = process.env.ORCA_WEEKLY_RELEASE === '1'
 
-function createReleaseChannelMarkerPlugin(): Plugin {
+/** Emit the markers the packager uses to validate the build. */
+function createBuildMarkersPlugin(): Plugin {
   return {
-    name: 'orca-release-channel-marker',
+    name: 'orca-build-markers',
     generateBundle() {
       this.emitFile({
         type: 'asset',
         fileName: 'release-channel.marker',
         source: WEEKLY_RELEASE_BUILD ? 'fork\n' : 'upstream\n'
       })
-    }
-  }
-}
-
-/** Marks a dark switched-on main build so packaging refuses it. */
-function createDarkBuildMarkerPlugin(): Plugin {
-  return {
-    name: 'orca-dark-build-marker',
-    generateBundle() {
       for (const marker of darkBuildSwitches.darkBuildMarkers()) {
         this.emitFile({ type: 'asset', fileName: marker.fileName, source: marker.text })
       }
@@ -235,8 +228,7 @@ export const electronViteConfig: UserConfig = {
           createInheritedOrcaIdentityFirstGuardPlugin(),
           createMainCjsEntryShimPlugin(),
           createProcessHostDevRebuildPlugin(),
-          createDarkBuildMarkerPlugin(),
-          createReleaseChannelMarkerPlugin(),
+          createBuildMarkersPlugin(),
           createSandboxedScriptBundlesPlugin(),
           createMainLocaleSubsetPlugin()
         ]
@@ -289,6 +281,7 @@ export const electronViteConfig: UserConfig = {
       react(reactPluginOptions()),
       tailwindcss(),
       createKatexWoff2OnlyPlugin(),
+      createMinifyLocaleJsonPlugin(),
       createPdfjsViewerAssetsPlugin(),
       createViteCacheRetentionPlugin()
     ],

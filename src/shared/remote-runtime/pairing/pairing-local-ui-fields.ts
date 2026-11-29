@@ -11,6 +11,7 @@ export const PAIRING_LOCAL_UI_FIELDS = [
   'workspaceHostOrder',
   // A phone-width browser and a desktop window each choose their own left sidebar, and old hosts reject the unknown key.
   'sidebarOpen',
+  // Keep the paired browser's panel and sidebar zoom separate from the host's windows.
   'uiZoomLevel',
   'sidebarZoomLevel',
   // Activity bar placement is a per-viewport layout choice like sidebarOpen; older hosts reject the new key.
