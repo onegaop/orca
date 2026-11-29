@@ -36,7 +36,6 @@ import type {
   UpdateInstallMode,
   UpdateInstallTrigger
 } from './updater-state'
-import { getGenericUpdateFeedOptions } from '../updater-generic-feed-options'
 
 export type UpdaterSetupOptions = {
   getMainWindow?: () => BrowserWindow | null

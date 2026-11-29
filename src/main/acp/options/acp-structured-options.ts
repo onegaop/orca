@@ -31,24 +31,7 @@ function isSelect(option: SessionConfigOption): option is SelectOption {
 }
 
 export class AcpStructuredOptions {
-  constructor(
-    private readonly dialect: Pick<
-      AcpDialect,
-      | 'includeModelInCatalog'
-      | 'modelEfforts'
-      | 'familyEfforts'
-      | 'withheldCommands'
-      | 'chatModelIds'
-      | 'chatModelSplitsVariant'
-      | 'effortChangesModel'
-      | 'clampsUnlistedEffort'
-      | 'builtinCommands'
-      | 'skillDescription'
-      | 'fastConfigId'
-      | 'thinkingConfigId'
-      | 'interactionModes'
-    > = {}
-  ) {}
+  constructor(private readonly dialect: AcpDialect = {}) {}
 
   private forkSupport: AgentSessionOptionsResult['forkSupport'] = 'unknown'
   /** As the agent last reported them; replace through `adoptConfigOptions`. */
