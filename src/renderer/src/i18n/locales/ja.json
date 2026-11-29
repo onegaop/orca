@@ -21794,7 +21794,15 @@
         "workersKeepRunning": "ワーカーは実行を続けます",
         "clearFailedWorkers": "失敗したワーカーをクリア",
         "mixedCount": "{{workers}} · {{commands}}",
-        "mixedCountSpoken": "{{workers}}、{{commands}}"
+        "mixedCountSpoken": "{{workers}}、{{commands}}",
+        "elsewhereChip_other": "他で {{count}} 件",
+        "elsewhereSpoken_other": "他のチャットで {{count}} 件のワーカーが実行中",
+        "elsewhereMoreSpoken_other": "他のチャットでさらに {{count}} 件が実行中",
+        "elsewhereRow_other": "{{chat}}、実行中 {{count}} 件、チャットを開く",
+        "elsewhereRowStatic_other": "{{chat}}、実行中 {{count}} 件",
+        "moreChats_other": "他 {{count}} 件のチャット",
+        "otherChats": "他のチャット",
+        "untitledChat": "無題のチャット"
       },
       "webhookSetup": {
         "heading": "Webhook を設定",
@@ -25222,8 +25230,6 @@
       "refresh": "アカウントを更新",
       "upgrade": "アカウントが表示されない場合はOrcaホストを更新または再起動してください。",
       "system": "システムの既定",
-      "active": "使用中",
-      "select": "選択",
       "remove": "削除",
       "removeTitle": "管理アカウントを削除しますか？",
       "removeDescription": "まずこのプロファイルを使う Agent を停止してください。削除すると保存済みの認証情報と会話データが消去されます。システムのログインには影響しません。",

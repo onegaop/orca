@@ -22842,7 +22842,8 @@
         "unavailable": "No preview for this page."
       },
       "workers": {
-        "stopUnconfirmed": "Orca couldn’t confirm the worker stopped."
+        "stopUnconfirmed": "Orca couldn’t confirm the worker stopped.",
+        "stopHelperUnconfirmed": "Orca couldn’t confirm a helper of {{agent}} stopped."
       },
       "connectorAsker": {
         "anApp": "An app",
@@ -23499,7 +23500,21 @@
         "workersKeepRunning": "Workers keep running",
         "clearFailedWorkers": "Clear failed workers",
         "mixedCount": "{{workers}} · {{commands}}",
-        "mixedCountSpoken": "{{workers}}, {{commands}}"
+        "mixedCountSpoken": "{{workers}}, {{commands}}",
+        "elsewhereChip_one": "{{count}} elsewhere",
+        "elsewhereChip_other": "{{count}} elsewhere",
+        "elsewhereSpoken_one": "{{count}} worker running in other chats",
+        "elsewhereSpoken_other": "{{count}} workers running in other chats",
+        "elsewhereMoreSpoken_one": "{{count}} more running in other chats",
+        "elsewhereMoreSpoken_other": "{{count}} more running in other chats",
+        "elsewhereRow_one": "{{chat}}, {{count}} running, opens chat",
+        "elsewhereRowStatic_one": "{{chat}}, {{count}} running",
+        "elsewhereRow_other": "{{chat}}, {{count}} running, opens chat",
+        "elsewhereRowStatic_other": "{{chat}}, {{count}} running",
+        "moreChats_one": "+{{count}} more chat",
+        "moreChats_other": "+{{count}} more chats",
+        "otherChats": "Other chats",
+        "untitledChat": "Untitled chat"
       },
       "webhookSetup": {
         "heading": "Set up a webhook",
@@ -26367,8 +26382,6 @@
       "refresh": "Refresh accounts",
       "upgrade": "If accounts do not appear, update or restart the Orca host.",
       "system": "System default",
-      "active": "Active",
-      "select": "Select",
       "remove": "Remove",
       "removeTitle": "Remove managed account?",
       "removeDescription": "Stop agents using this profile first. Removal deletes its saved credentials and conversation data. Your system login stays unchanged.",
@@ -26411,6 +26424,16 @@
       "cancel": "Cancel",
       "save": "Save",
       "unsupportedHost": "Update Orca on {{host}} to change this setting there."
+    },
+    "lastSignedInTooltip": "Last signed in: {{value0}}",
+    "search": {
+      "placeholder": "Search accounts…",
+      "ariaLabel": "Search accounts",
+      "noMatches": "No accounts match “{{value0}}”",
+      "resultsStatus": "{{value0}} of {{value1}} accounts",
+      "matchCount": "{{value0}} of {{value1}}",
+      "clear": "Clear search",
+      "clearButton": "Clear"
     }
   },
   "fileSearch": {

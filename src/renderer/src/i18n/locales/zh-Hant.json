@@ -22769,7 +22769,15 @@
         "workersKeepRunning": "工作者會繼續執行",
         "clearFailedWorkers": "清除失敗的工作者",
         "mixedCount": "{{workers}} · {{commands}}",
-        "mixedCountSpoken": "{{workers}}，{{commands}}"
+        "mixedCountSpoken": "{{workers}}，{{commands}}",
+        "elsewhereChip_other": "其他聊天 {{count}} 個工作者",
+        "elsewhereSpoken_other": "其他聊天中有 {{count}} 個工作者正在執行",
+        "elsewhereMoreSpoken_other": "其他聊天中還有 {{count}} 個正在執行",
+        "elsewhereRow_other": "{{chat}}，{{count}} 個執行中，開啟聊天",
+        "elsewhereRowStatic_other": "{{chat}}，{{count}} 個執行中",
+        "moreChats_other": "還有 {{count}} 個聊天",
+        "otherChats": "其他聊天",
+        "untitledChat": "未命名聊天"
       },
       "webhookSetup": {
         "heading": "設定 Webhook",
@@ -25614,8 +25622,6 @@
       "refresh": "重新整理帳戶",
       "upgrade": "如果帳戶未顯示，請更新或重新啟動 Orca 主機。",
       "system": "系統預設",
-      "active": "目前使用中",
-      "select": "選擇",
       "remove": "移除",
       "removeTitle": "移除受管理的帳戶？",
       "removeDescription": "請先停止使用此設定檔的代理程式。移除將刪除其儲存的憑證和對話資料。系統登入不受影響。",
