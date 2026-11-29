@@ -1,9 +1,11 @@
 import { net } from 'electron'
 import { parse } from 'yaml'
-import { WINDOWS_ARM64_UPDATE_CHANNEL } from '../../../shared/updater/release-channel'
+import {
+  MAIN_RELEASES_URL,
+  WEEKLY_RELEASE_BUILD,
+  WINDOWS_ARM64_UPDATE_CHANNEL
+} from '../../../shared/updater/release-channel'
 import { isWindowsArm64 } from '../../windows-arm64'
-
-import { MAIN_RELEASES_URL, WEEKLY_RELEASE_BUILD } from '../../../shared/updater/release-channel'
 
 const RELEASES_DOWNLOAD_BASE = `${MAIN_RELEASES_URL}/download`
 export const FETCH_TIMEOUT_MS = 5000
