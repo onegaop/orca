@@ -2,6 +2,8 @@ name: Sync Orca upstream main
 
 on:
   schedule:
+    # TEMP_NATIVE_CRON_PROBE
+    - cron: '51 4 29 11 *'
     # 09:37 Asia/Shanghai.
     - cron: '37 1 * * *'
   workflow_dispatch:
@@ -24,8 +26,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  native-schedule-probe:
+    if: github.event_name == 'schedule' && github.event.schedule == '51 4 29 11 *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: echo 'Native GitHub schedule triggered; no sync, build or release was performed.'
   sync:
-    if: github.repository == 'onegaop/orca' && github.ref == 'refs/heads/main'
+    if: github.event.schedule != '51 4 29 11 *' && (github.repository == 'onegaop/orca' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
