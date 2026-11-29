@@ -3,7 +3,7 @@ name: Sync Orca upstream main
 on:
   schedule:
     # TEMP_NATIVE_CRON_PROBE
-    - cron: '51 4 29 11 *'
+    - cron: '58 4 29 11 *'
     # 09:37 Asia/Shanghai.
     - cron: '37 1 * * *'
   workflow_dispatch:
