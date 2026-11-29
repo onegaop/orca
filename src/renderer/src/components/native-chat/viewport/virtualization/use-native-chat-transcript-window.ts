@@ -19,6 +19,7 @@ import {
 } from './use-native-chat-viewport-align'
 import { UNSEEN_SCROLL_PX, useNativeChatScrollMargin } from './use-native-chat-scroll-margin'
 import { useNativeChatRetiredMeasurements } from './use-native-chat-retired-measurements'
+import { useNativeChatScrollResync } from '../scroll/native-chat-scroll-resync'
 
 /** Overscan by row because chat rows vary widely in height and rendering cost. */
 export const NATIVE_CHAT_WINDOW_OVERSCAN = 6
@@ -239,6 +240,22 @@ export function useNativeChatTranscriptWindow({
     [programmaticScrollMarks, scrollRef]
   )
 
+  const readVirtualizerScrollOffset = useCallback(() => virtualizer.scrollOffset, [virtualizer])
+
+  const hasPendingProgrammaticScroll = useCallback(
+    (offset: number): boolean => {
+      const container = scrollRef.current
+      if (!container) {
+        return false
+      }
+      return programmaticScrollMarks.hasPendingScrollOffset(
+        offset,
+        Math.max(0, container.scrollHeight - container.clientHeight)
+      )
+    },
+    [programmaticScrollMarks, scrollRef]
+  )
+
   const reconcileReaderScroll = useCallback(
     (isTakingOver: boolean) => {
       const container = scrollRef.current
@@ -261,6 +278,35 @@ export function useNativeChatTranscriptWindow({
     },
     [endAlign, scrollRef, virtualizer]
   )
+
+  const resyncLostScrollOffset = useNativeChatScrollResync({
+    scrollRef,
+    isVisible,
+    isAlignPending,
+    readVirtualOffset: readVirtualizerScrollOffset,
+    hasPendingProgrammaticScroll,
+    restoreScrollOffset
+  })
+
+  // A layout change can drop the scroller's offset without a scroll event; the virtualizer still
+  // holds the reader's place, so the transcript puts the scroller back where it belongs.
+  useLayoutEffect(() => {
+    resyncLostScrollOffset()
+  })
+
+  useEffect(() => {
+    const element = scrollRef.current
+    if (!element || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    // Moving a pane's DOM leaves the scroller with no offset and no scroll event; its size settles
+    // a frame later, which is when the transcript can tell that the offset is gone.
+    const observer = new ResizeObserver(() => {
+      resyncLostScrollOffset()
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [resyncLostScrollOffset, scrollRef])
 
   // Release the virtualizer’s held jump target so later measurements cannot undo reader movement.
   const cancelAlign = useCallback(() => {
