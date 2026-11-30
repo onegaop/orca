@@ -55,12 +55,14 @@ export function abortPluginGitForShutdown(): void {
 export async function runPluginGit(
   args: string[],
   cwd: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  stdin?: string
 ): Promise<string> {
   const { stdout } = await gitExecFileAsync(args, {
     cwd,
     env: { ...process.env, GIT_ALLOW_PROTOCOL: pluginGitAllowedProtocols() },
     timeout: PLUGIN_GIT_TIMEOUT_MS,
+    stdin,
     signal: signal ? AbortSignal.any([signal, pluginGitShutdown.signal]) : pluginGitShutdown.signal,
     // Why: abort must stop remote-https and index-pack too, and settle only once they exit.
     terminationBarrier: true
@@ -88,7 +90,8 @@ async function runBoundedDownload(
   args: string[],
   cwd: string,
   repository: string,
-  maxBytes: number
+  maxBytes: number,
+  stdin?: string
 ): Promise<void> {
   const controller = new AbortController()
   let exceeded = false
@@ -110,7 +113,7 @@ async function runBoundedDownload(
       })
   }, DOWNLOAD_POLL_MS)
   try {
-    await runPluginGit(args, cwd, controller.signal)
+    await runPluginGit(args, cwd, controller.signal, stdin)
   } catch (error) {
     if (exceeded) {
       throw new Error('plugin repository exceeds the download size limit')
@@ -124,10 +127,44 @@ async function runBoundedDownload(
   }
 }
 
+export type PluginGitBlobFetcher = (objects: readonly string[], maxBytes: number) => Promise<void>
+
+export class PluginGitBlobRequestUnsupportedError extends Error {
+  constructor(
+    readonly commit: string,
+    cause: unknown
+  ) {
+    super('plugin Git server does not allow fetching individual blobs', { cause })
+  }
+}
+
+async function disableImplicitPluginGitFetch(config: string[], repository: string): Promise<void> {
+  // Older Git does not honor GIT_NO_LAZY_FETCH.
+  for (const key of [
+    'remote.origin.promisor',
+    'remote.origin.partialclonefilter',
+    'extensions.partialclone'
+  ]) {
+    await runPluginGit([...config, 'config', '--local', '--unset-all', key], repository).catch(
+      (error: unknown) => {
+        if (!(error instanceof Error && 'code' in error && error.code === 5)) {
+          throw error
+        }
+      }
+    )
+  }
+}
+
 /** Downloads one ref without a checkout, hands the exact commit to `read`, then deletes it. */
 export async function readPluginGitCommit<T>(
-  input: { url: string; ref: string; workingDirectory: string; maxDownloadBytes: number },
-  read: (repository: string, commit: string) => Promise<T>
+  input: {
+    url: string
+    ref: string
+    workingDirectory: string
+    maxDownloadBytes: number
+    filterBlobs?: boolean
+  },
+  read: (repository: string, commit: string, fetchBlobs?: PluginGitBlobFetcher) => Promise<T>
 ): Promise<{ commit: string; value: T }> {
   if (!isAllowedPluginGitUrl(input.url)) {
     throw new Error('plugin Git URL must use HTTPS or SSH')
@@ -147,15 +184,38 @@ export async function readPluginGitCommit<T>(
     if (exactCommit) {
       await runPluginGit([...config, 'init', '--quiet', '--template=', repository], temporaryRoot)
       await runPluginGit([...config, 'remote', 'add', 'origin', input.url], repository)
-      await runBoundedDownload(
-        [...config, ...pluginGitFetchCommitArgs(ref)],
-        repository,
+    }
+    const download = (filterBlobs: boolean): Promise<void> =>
+      runBoundedDownload(
+        [
+          ...config,
+          ...(exactCommit
+            ? pluginGitFetchCommitArgs(ref, filterBlobs)
+            : pluginGitCloneArgs(input.url, ref, repository, filterBlobs))
+        ],
+        exactCommit ? repository : input.workingDirectory,
         repository,
         input.maxDownloadBytes
       )
-    } else {
-      const args = [...config, ...pluginGitCloneArgs(input.url, ref, repository)]
-      await runBoundedDownload(args, input.workingDirectory, repository, input.maxDownloadBytes)
+    // Git 2.29 is the first version with both noop negotiation and --no-write-fetch-head.
+    const version = input.filterBlobs
+      ? /^git version (\d+)\.(\d+)/.exec(await runPluginGit(['version'], input.workingDirectory))
+      : null
+    let filtered =
+      version !== null &&
+      (Number(version[1]) > 2 || (Number(version[1]) === 2 && Number(version[2]) >= 29))
+    try {
+      await download(filtered)
+    } catch (error) {
+      // Older Git rejects the filter option with a usage exit before downloading.
+      if (!filtered || !(error instanceof Error && 'code' in error && error.code === 129)) {
+        throw error
+      }
+      filtered = false
+      await download(false)
+    }
+    if (filtered) {
+      await disableImplicitPluginGitFetch(config, repository)
     }
     const commit = await runPluginGit(
       ['rev-parse', '--verify', `${exactCommit ? 'FETCH_HEAD' : 'HEAD'}^{commit}`],
@@ -171,7 +231,54 @@ export async function readPluginGitCommit<T>(
     if (exactCommit && commit !== ref) {
       throw new Error('Git fetched a different commit than requested')
     }
-    return { commit, value: await read(repository, commit) }
+    let fetchFailed = false
+    const fetchBlobs: PluginGitBlobFetcher = async (objects, maxBytes) => {
+      if (fetchFailed || objects.length === 0) {
+        return
+      }
+      if (!objects.every((object) => SHA1_COMMIT_PATTERN.test(object))) {
+        throw new Error('invalid plugin Git blob identity')
+      }
+      try {
+        const maxRepositoryBytes = Math.min(
+          input.maxDownloadBytes,
+          (await directoryBytes(repository)) + maxBytes
+        )
+        await runBoundedDownload(
+          [
+            ...config,
+            // The server must not infer that blobs reachable from our shallow tip are present.
+            '-c',
+            'fetch.negotiationAlgorithm=noop',
+            '-c',
+            'fetch.writeCommitGraph=false',
+            'fetch',
+            '--quiet',
+            '--no-tags',
+            '--no-write-fetch-head',
+            '--no-filter',
+            '--stdin',
+            'origin'
+          ],
+          repository,
+          repository,
+          maxRepositoryBytes,
+          `${objects.join('\n')}\n`
+        )
+      } catch (error) {
+        fetchFailed = true
+        if (
+          error instanceof Error &&
+          'stderr' in error &&
+          typeof error.stderr === 'string' &&
+          /unadvertised object|not our ref/i.test(error.stderr)
+        ) {
+          throw new PluginGitBlobRequestUnsupportedError(commit, error)
+        }
+        throw error
+      }
+    }
+    return { commit, value: await read(repository, commit, filtered ? fetchBlobs : undefined) }
   } finally {
     await rm(temporaryRoot, { recursive: true, force: true })
   }

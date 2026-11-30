@@ -25,7 +25,12 @@ export function pluginGitConfigArgs(emptyHooksPath: string): string[] {
   ])
 }
 
-export function pluginGitCloneArgs(url: string, ref: string, repository: string): string[] {
+export function pluginGitCloneArgs(
+  url: string,
+  ref: string,
+  repository: string,
+  filterBlobs = false
+): string[] {
   return [
     'clone',
     '--quiet',
@@ -34,6 +39,7 @@ export function pluginGitCloneArgs(url: string, ref: string, repository: string)
     '--template=',
     '--depth',
     '1',
+    ...(filterBlobs ? ['--origin', 'origin', '--filter=blob:none'] : []),
     ...(ref.length > 0 ? ['--branch', ref] : []),
     '--',
     url,
@@ -50,8 +56,17 @@ export function pluginGitRemoteHeadArgs(url: string): string[] {
   return ['ls-remote', '--', url, 'HEAD']
 }
 
-export function pluginGitFetchCommitArgs(commit: string): string[] {
-  return ['fetch', '--quiet', '--no-tags', '--depth', '1', 'origin', commit]
+export function pluginGitFetchCommitArgs(commit: string, filterBlobs = false): string[] {
+  return [
+    'fetch',
+    '--quiet',
+    '--no-tags',
+    '--depth',
+    '1',
+    ...(filterBlobs ? ['--filter=blob:none'] : []),
+    'origin',
+    commit
+  ]
 }
 
 /** `path` lists only that directory, with entries relative to it (`<commit>:<path>` tree-ish). */
