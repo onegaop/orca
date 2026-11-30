@@ -13,6 +13,13 @@ export function isAntigravityStopFailed(hookPayload: Record<string, unknown>): b
   )
 }
 
+export function isAntigravityStopCanceled(hookPayload: Record<string, unknown>): boolean {
+  return (
+    readFirstString(hookPayload, ['terminationReason', 'termination_reason'])?.toLowerCase() ===
+    'user_canceled'
+  )
+}
+
 export function isAntigravityFeedbackTool(toolName: string | undefined): boolean {
   return toolName === 'ask_question' || toolName === 'ask_permission'
 }
@@ -27,6 +34,7 @@ export function isAntigravitySubagentTool(toolName: string | undefined): boolean
     toolName === 'send_message' ||
     toolName === 'manage_subagents' ||
     toolName === 'swarm_wait' ||
+    toolName === 'post_message' ||
     toolName === 'read_board'
   )
 }

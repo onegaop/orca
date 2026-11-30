@@ -9,6 +9,7 @@ import {
   foldAgentLeadStatus
 } from '../../../agent-status/lifecycle/agent-lead-status-fold'
 import { readFirstString } from '../../interactive-tool'
+import type { AntigravityTranscriptOrigin } from './antigravity-brain-metadata'
 import type { HookListenerState } from '../../listener-state'
 import { resolvePrompt, resolveToolState } from '../../prompt-fields'
 import { extractToolFields, isNewTurnEvent } from '../../provider-event-routing'
@@ -16,6 +17,7 @@ import { readLastUserPromptFromTranscript } from '../../transcript-lines'
 import {
   isAntigravityFeedbackTool,
   isAntigravityHelperSpawnTool,
+  isAntigravityStopCanceled,
   isAntigravityStopFailed,
   isAntigravityStopStillBusy,
   isAntigravitySubagentTool,
@@ -42,15 +44,25 @@ export { isAntigravityFeedbackTool }
 export function isAntigravityInSessionChildHook(
   state: HookListenerState,
   paneKey: string,
-  hookPayload: Record<string, unknown>
+  hookPayload: Record<string, unknown>,
+  transcriptOrigin?: AntigravityTranscriptOrigin
 ): boolean {
   const rootConversationId = state.antigravityChildWorkByPaneKey.get(paneKey)?.rootConversationId
   const conversationId = readFirstString(hookPayload, ['conversationId', 'conversation_id'])
+  const reportedParent = readFirstString(hookPayload, [
+    'parentConversationId',
+    'parent_conversation_id',
+    'rootConversationId',
+    'root_conversation_id'
+  ])
+  if (reportedParent && conversationId && reportedParent !== conversationId) {
+    return true
+  }
   if (!rootConversationId || !conversationId || conversationId === rootConversationId) {
     return false
   }
   const transcriptPath = readFirstString(hookPayload, ['transcriptPath', 'transcript_path'])
-  return classifyAntigravityTranscriptOrigin(transcriptPath) !== 'root'
+  return (transcriptOrigin ?? classifyAntigravityTranscriptOrigin(transcriptPath)) !== 'root'
 }
 
 export function buildAntigravityFoldedStatusPayload(
@@ -67,7 +79,8 @@ export function buildAntigravityFoldedStatusPayload(
   const hasCommands = (paneState.commands?.size ?? 0) > 0
   const liveness: AgentChildWorkLiveness = hasWaitingSubagent
     ? 'waiting'
-    : subagents.length > 0 ||
+    : paneState.swarmWaitParked === true ||
+        subagents.length > 0 ||
         (leadState === 'done' && paneState.awaitingInitialHelperDiscovery === true)
       ? 'working'
       : hasCommands
@@ -155,7 +168,8 @@ export function normalizeAntigravityEvent(
   eventName: unknown,
   promptText: string,
   paneKey: string,
-  hookPayload: Record<string, unknown>
+  hookPayload: Record<string, unknown>,
+  transcriptOrigin?: AntigravityTranscriptOrigin
 ): ParsedAgentStatusPayload | null {
   if (!isRecognizedAntigravityEvent(eventName)) {
     return null
@@ -163,11 +177,16 @@ export function normalizeAntigravityEvent(
   const now = Date.now()
   const transcriptPath = readFirstString(hookPayload, ['transcriptPath', 'transcript_path'])
   const conversationId = readFirstString(hookPayload, ['conversationId', 'conversation_id'])
-  const origin = classifyAntigravityTranscriptOrigin(transcriptPath)
+  const origin = transcriptOrigin ?? classifyAntigravityTranscriptOrigin(transcriptPath)
   const existingPaneState = state.antigravityChildWorkByPaneKey.get(paneKey)
 
   // Cold child hooks after a restart must carry no root resume/child ownership.
-  if (!existingPaneState?.rootConversationId && origin === 'child') {
+  const childHook = isAntigravityInSessionChildHook(state, paneKey, hookPayload, origin)
+  if (!existingPaneState?.rootConversationId && (origin === 'child' || childHook)) {
+    // A finished local root still owns the pane after its live roster has been removed.
+    if (state.antigravityCompletedTranscriptByPaneKey.has(paneKey)) {
+      return null
+    }
     return normalizeColdChildAntigravityEvent(
       state,
       eventName,
@@ -178,12 +197,16 @@ export function normalizeAntigravityEvent(
     )
   }
 
-  if (
-    existingPaneState?.rootConversationId &&
-    conversationId &&
-    conversationId !== existingPaneState.rootConversationId &&
-    origin !== 'root'
-  ) {
+  if (existingPaneState?.rootConversationId && conversationId && childHook) {
+    // A monitor that first appears after the coordinator finished must not reopen the pane.
+    if (
+      existingPaneState.leadState === 'done' &&
+      !existingPaneState.swarmWaitParked &&
+      !existingPaneState.awaitingInitialHelperDiscovery &&
+      !existingPaneState.children.has(conversationId)
+    ) {
+      return null
+    }
     trackAntigravityBackgroundCommand(existingPaneState, eventName, conversationId, hookPayload)
     recordAntigravityChildHook(
       existingPaneState,
@@ -241,8 +264,25 @@ export function normalizeAntigravityEvent(
   }
 
   const resetsTurn = isNewTurnEvent('antigravity', eventName)
+  if (resetsTurn) {
+    delete paneState.swarmWaitParked
+  } else if (toolName === 'swarm_wait') {
+    if (eventName === 'PreToolUse') {
+      paneState.swarmWaitParked = true
+    } else if (eventName === 'PostToolUse') {
+      paneState.swarmWaitParked = !readFirstString(hookPayload, ['error'])
+    }
+  }
+  const stopParkedBySwarmWait =
+    eventName === 'Stop' &&
+    paneState.swarmWaitParked === true &&
+    !isAntigravityStopFailed(hookPayload) &&
+    !isAntigravityStopCanceled(hookPayload)
+  if (eventName === 'Stop' && !stopParkedBySwarmWait) {
+    delete paneState.swarmWaitParked
+  }
   const stopStillBusy = eventName === 'Stop' && isAntigravityStopStillBusy(hookPayload)
-  if (resetsTurn || (eventName === 'Stop' && !stopStillBusy)) {
+  if (resetsTurn || (eventName === 'Stop' && !stopStillBusy && !stopParkedBySwarmWait)) {
     paneState.awaitingInitialHelperDiscovery = false
   }
   if (eventName === 'PreToolUse' && isAntigravityHelperSpawnTool(toolName)) {
@@ -274,7 +314,7 @@ export function normalizeAntigravityEvent(
     : eventName === 'PreToolUse' && isAntigravityFeedbackTool(toolName)
       ? 'waiting'
       : eventName === 'Stop'
-        ? stopStillBusy && !hasBackgroundHold
+        ? stopStillBusy && !hasBackgroundHold && !stopParkedBySwarmWait
           ? 'working'
           : 'done'
         : 'working'
@@ -301,7 +341,7 @@ export function normalizeAntigravityEvent(
     failed
   })
   if (
-    ((eventName === 'Stop' && !stopStillBusy) || preservesDoneLead) &&
+    ((eventName === 'Stop' && !stopStillBusy && !stopParkedBySwarmWait) || preservesDoneLead) &&
     subagents.length === 0 &&
     (paneState.commands?.size ?? 0) === 0
   ) {

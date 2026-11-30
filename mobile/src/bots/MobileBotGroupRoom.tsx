@@ -135,6 +135,7 @@ export function MobileBotGroupRoom({
     title: anyRoomGroup?.name ?? '',
     draft: composerDraft
   })
+  const dockComposer = { draftKey: composerDraft.key, photos, mic: dictation.mic }
   const selectedMember = group?.members.find((member) => member.botId === recipientId)
   const stop = async (botId?: string) => {
     try {
@@ -250,7 +251,7 @@ export function MobileBotGroupRoom({
           ))}
         </MobileBotGroupTranscript>
         {group ? (
-          <MobileBotGroupApprovalDock group={group} bots={bots} sessions={sessions} />
+          <MobileBotGroupApprovalDock {...{ group, bots, sessions }} composer={dockComposer} />
         ) : null}
         <MobileNativeChatInputLockStatus
           lockReason="disconnected"

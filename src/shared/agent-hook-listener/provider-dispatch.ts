@@ -13,6 +13,7 @@ import type { ExtractedPromptText } from './prompt-fields'
 import { isNewTurnEvent } from './provider-event-routing'
 import { readLastUserPromptFromTranscript } from './transcript-lines'
 import { readJcodeTurnPrompt } from './providers/jcode/jcode-turn-prompt'
+import type { AntigravityTranscriptOrigin } from './pane-provider-session'
 import {
   isAntigravityInSessionChildHook,
   normalizeAntigravityEvent
@@ -64,6 +65,8 @@ export function normalizeProviderEvent(input: {
   previousOpenCodeMainAgent?: AgentMainAgentStatus
   /** A new Claude prompt_id opened the turn on this event. */
   opensTurn?: boolean
+  /** First-record transcript classification from readPaneSessionContext for Antigravity hooks. */
+  antigravityTranscriptOrigin?: AntigravityTranscriptOrigin
 }): ProviderDispatchResult {
   const { state, source, promptText, paneKey, hookPayload, envelope, extractedPrompt } = input
   // Ephemeral side chats share the pane but must not replace its recorded main turn.
@@ -115,7 +118,12 @@ export function normalizeProviderEvent(input: {
       )
       break
     case 'antigravity': {
-      const childHook = isAntigravityInSessionChildHook(state, paneKey, hookPayload)
+      const childHook = isAntigravityInSessionChildHook(
+        state,
+        paneKey,
+        hookPayload,
+        input.antigravityTranscriptOrigin
+      )
       if (!childHook && isNewTurnEvent('antigravity', eventName)) {
         resolvedPromptText =
           promptText ||
@@ -124,7 +132,14 @@ export function normalizeProviderEvent(input: {
           ) ||
           ''
       }
-      payload = normalizeAntigravityEvent(state, eventName, promptText, paneKey, hookPayload)
+      payload = normalizeAntigravityEvent(
+        state,
+        eventName,
+        promptText,
+        paneKey,
+        hookPayload,
+        input.antigravityTranscriptOrigin
+      )
       if (childHook) {
         eventName = undefined
       }

@@ -1,3 +1,4 @@
+import { readFirstTranscriptRecord } from './transcript-reader'
 import type { AgentHookSource } from './transport/agent-hook-relay'
 import { readAgentEffortLevel } from '../agent-launch/choices/agent-effort-level'
 import { readClaudePermissionMode } from '../agent-session/lifecycle/resume/provider-session-live-settings'
@@ -17,13 +18,15 @@ import {
 import { isGrokSubagentEvent } from './providers/grok/grok-tool-fields'
 import { isHermesRootSessionEvent, withHermesPaneSessionId } from './providers/hermes/hermes-events'
 import { readString } from './tool-input-preview'
-import { readFirstTranscriptRecord } from './transcript-reader'
+import { classifyAntigravityTranscriptOrigin } from './providers/antigravity/antigravity-brain-metadata'
 
 export function hasSeparateHookSessionAdmission(
   source: string | undefined
 ): source is 'hermes' | 'antigravity' {
   return source === 'hermes' || source === 'antigravity'
 }
+
+export type AntigravityTranscriptOrigin = 'root' | 'child' | 'unknown'
 
 export function readPaneSessionContext(
   state: HookListenerState,
@@ -32,12 +35,19 @@ export function readPaneSessionContext(
   eventName: unknown
 ) {
   const { paneKey, hookPayloadRecord } = envelope
+  const antigravityTranscriptOrigin =
+    source === 'antigravity'
+      ? classifyAntigravityTranscriptOrigin(
+          readPathFromKeys(hookPayloadRecord, ['transcriptPath', 'transcript_path'])
+        )
+      : 'unknown'
   const providerSession = readPaneProviderSession(
     state,
     source,
     paneKey,
     hookPayloadRecord,
-    eventName
+    eventName,
+    antigravityTranscriptOrigin
   )
   const activeAntigravityRoot =
     source === 'antigravity' && providerSession === null
@@ -53,7 +63,8 @@ export function readPaneSessionContext(
             ? withHermesPaneSessionId(state, paneKey, hookPayloadRecord)
             : hookPayloadRecord
         )?.id)
-      : undefined
+      : undefined,
+    antigravityTranscriptOrigin
   }
 }
 
@@ -63,7 +74,8 @@ function readPaneProviderSession(
   source: AgentHookSource,
   paneKey: string,
   hookPayload: Record<string, unknown>,
-  eventName: unknown
+  eventName: unknown,
+  antigravityTranscriptOrigin: AntigravityTranscriptOrigin = 'unknown'
 ): AgentProviderSessionMetadata | null {
   if (
     source === 'copilot' &&
@@ -108,19 +120,8 @@ function readPaneProviderSession(
       openDroidRootTurn(state, paneKey)
     }
   }
-  if (source === 'antigravity') {
-    const transcriptPath = readPathFromKeys(hookPayload, ['transcriptPath', 'transcript_path'])
-    const origin = transcriptPath ? readFirstTranscriptRecord(transcriptPath) : undefined
-    if (
-      typeof origin !== 'object' ||
-      origin === null ||
-      !('source' in origin) ||
-      origin.source !== 'USER_EXPLICIT' ||
-      !('type' in origin) ||
-      origin.type !== 'USER_INPUT'
-    ) {
-      return null
-    }
+  if (source === 'antigravity' && antigravityTranscriptOrigin !== 'root') {
+    return null
   }
   const continued = continuedProviderSession(
     state,

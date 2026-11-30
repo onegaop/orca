@@ -38,6 +38,7 @@ export type AntigravityPaneChildState = {
   leadModel?: string
   commands?: Set<string>
   helpersIdleAt?: number
+  swarmWaitParked?: boolean
   children: Map<string, TrackedAntigravityChild>
   brainCache: AntigravityBrainCache
 }
