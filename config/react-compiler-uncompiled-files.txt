@@ -5,6 +5,9 @@
 # structuredSessionSelectionAuthority/Controller read module state the selection lifetime replaces (live-read-in-memo-block).
 src/renderer/src/components/native-chat/session/options/structured/use-structured-agent-session-option-state.ts
 
+# Resume guidance reads live module state; do not cache stale toast guidance.
+src/renderer/src/components/native-chat-recovery/toast/NativeChatResumeToastRow.tsx
+
 # applyTerminalColdActivation mutates controller refs during render on the terminal hot path.
 src/renderer/src/components/terminal/workbench/use-terminal-controller.ts
 
