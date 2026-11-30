@@ -26,7 +26,11 @@ vi.mock('../../../components/icons/app-icons', () => ({
   ClipboardPaste: 'ClipboardPaste',
   Eraser: 'Delete',
   Ellipsis: 'Ellipsis',
-  Lock: 'Lock'
+  Lock: 'Lock',
+  Plus: 'Plus',
+  Image: 'Image',
+  Monitor: 'Monitor',
+  Paperclip: 'Paperclip'
 }))
 vi.mock('expo-haptics', () => ({}))
 vi.mock('../../../i18n/use-mobile-translation', () => ({
