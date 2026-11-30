@@ -1,5 +1,8 @@
 import { gitExecFileAsyncBuffer } from '../../git/command-runner/git-exec-file'
-import type { PluginGitBlobFetcher } from '../installation/plugin-git-repository'
+import {
+  PluginGitDownloadLimitError,
+  type PluginGitBlobFetcher
+} from '../installation/plugin-git-repository'
 
 const MARKETPLACE_GIT_TIMEOUT_MS = 120_000
 // A pack can be larger than its blobs due to compression and object metadata.
@@ -70,12 +73,20 @@ async function catalogBlobSizes(git: CatalogGit, objects: string[]): Promise<Map
 export async function prepareCatalogBlobs(
   git: CatalogGit,
   objects: string[],
-  maxBytes: number
+  maxBytes: number,
+  onDownloadLimit?: () => void
 ): Promise<Map<string, number>> {
   const sizes = await catalogBlobSizes(git, objects)
   const missing = objects.filter((object) => !sizes.has(object))
   if (git.fetchBlobs && missing.length > 0) {
-    await git.fetchBlobs(missing, maxBytes + CATALOG_PACK_OVERHEAD_BYTES)
+    try {
+      await git.fetchBlobs(missing, maxBytes + CATALOG_PACK_OVERHEAD_BYTES)
+    } catch (error) {
+      if (!(error instanceof PluginGitDownloadLimitError) || !onDownloadLimit) {
+        throw error
+      }
+      onDownloadLimit()
+    }
     for (const [object, size] of await catalogBlobSizes(git, missing)) {
       sizes.set(object, size)
     }

@@ -59,6 +59,7 @@ export function usePluginCatalog({
   const [loading, setLoading] = useState(true)
   const [refreshBusy, setRefreshBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const backgroundPending = useRef(false)
   const mountedRef = useRef(false)
   const requestRef = useRef(0)
   const [previewCache] = useState(createPluginPagePreviewCache)
@@ -83,15 +84,21 @@ export function usePluginCatalog({
     const requestId = ++requestRef.current
     requestPluginInstallCounts()
     try {
-      const [nextSources, nextListings] = await Promise.all([
-        window.api.plugins.listMarketplaces({ waitForRefresh: true }),
-        window.api.plugins.listMarketplacePlugins({ waitForRefresh: true })
-      ])
+      const api = window.api.plugins
+      const { sources: nextSources, listings: nextListings } = api.readCatalogBrowser
+        ? await api.readCatalogBrowser()
+        : await Promise.all([
+            api.listMarketplaces({ waitForRefresh: true }),
+            api.listMarketplacePlugins({ waitForRefresh: true })
+          ]).then(([sources, listings]) => ({ sources, listings }))
       if (mountedRef.current && requestId === requestRef.current) {
         setSources(nextSources)
         setListings(nextListings)
         previewCache.retainListed(nextListings)
         setError(null)
+        if (nextListings.length > 0 || nextSources.some(({ marketplace }) => marketplace)) {
+          setLoading(false)
+        }
       }
     } catch (cause) {
       if (mountedRef.current && requestId === requestRef.current) {
@@ -106,7 +113,7 @@ export function usePluginCatalog({
         )
       }
     } finally {
-      if (mountedRef.current && requestId === requestRef.current) {
+      if (mountedRef.current && requestId === requestRef.current && !backgroundPending.current) {
         setLoading(false)
       }
     }
@@ -114,8 +121,25 @@ export function usePluginCatalog({
 
   useEffect(() => {
     mountedRef.current = true
+    const api = window.api.plugins
+    let active = true
+    backgroundPending.current = Boolean(api.refreshCatalogBrowser)
+    const unsubscribe = api.onCatalogBrowserChanged?.(() => void loadMarketplaceData())
     void loadMarketplaceData()
+    void api
+      .refreshCatalogBrowser?.()
+      .catch((error: unknown) => {
+        console.warn('[plugins] background catalog refresh failed:', error)
+      })
+      .finally(() => {
+        if (active) {
+          backgroundPending.current = false
+          void loadMarketplaceData()
+        }
+      })
     return () => {
+      active = false
+      unsubscribe?.()
       mountedRef.current = false
       requestRef.current += 1
     }
@@ -125,7 +149,11 @@ export function usePluginCatalog({
     setRefreshBusy(true)
     setError(null)
     try {
-      await Promise.all([window.api.plugins.refreshMarketplaces({}), onRefreshInstalled?.()])
+      const api = window.api.plugins
+      await Promise.all([
+        api.refreshCatalogBrowser ? api.refreshCatalogBrowser(true) : api.refreshMarketplaces({}),
+        onRefreshInstalled?.()
+      ])
       await loadMarketplaceData()
     } catch (cause) {
       if (mountedRef.current) {

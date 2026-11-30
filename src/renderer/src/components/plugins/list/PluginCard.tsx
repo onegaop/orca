@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { useCatalogImages } from '../state/use-catalog-images'
 import { BadgeCheck, Check } from 'lucide-react'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { pluginOfficialLabel } from '../presentation/plugin-official-label'
@@ -25,8 +27,6 @@ type PluginCardProps = {
   metaDetail?: string
   action: React.ReactNode
   onOpen: () => void
-  onIntent?: () => void
-  onIntentEnd?: () => void
 }
 
 /**
@@ -41,29 +41,36 @@ export function PluginCard({
   chips,
   metaDetail,
   action,
-  onOpen,
-  onIntent,
-  onIntentEnd
+  onOpen
 }: PluginCardProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const publisher = pluginDisplayPublisher(entry, t)
   const installCount = usePluginInstallCount(entry)
-  const cover =
+  const { ref, images, retried, retryImage } = useCatalogImages(entry.listing, 'card', true)
+  const [failedCover, setFailedCover] = useState<{ url: string; retried: boolean }>()
+  const candidateCover =
     servedPluginHostImages(entry.installed?.images)?.cover ??
-    servedPluginHostImages(entry.listing?.images)?.cover
+    servedPluginHostImages(images ?? entry.listing?.images)?.cover
+  const cover =
+    candidateCover?.url === failedCover?.url && retried === failedCover?.retried
+      ? undefined
+      : candidateCover
   return (
     <li
+      ref={ref}
       data-plugin-key={entry.pluginKey}
       className="group/plugin-card relative flex flex-col overflow-hidden rounded-xl border border-border/70 bg-card shadow-xs transition-colors hover:border-foreground/20 has-[[data-plugin-row-name]:focus-visible]:ring-2 has-[[data-plugin-row-name]:focus-visible]:ring-ring"
-      onPointerEnter={onIntent}
-      onPointerLeave={onIntentEnd}
     >
       <div className="relative border-b border-border/70">
         {cover ? (
           // Why alt="": the name link says what this is; the cover is decoration here.
           <img
             src={cover.url}
+            onError={() => {
+              setFailedCover({ url: cover.url, retried })
+              retryImage()
+            }}
             alt=""
             width={cover.width}
             height={cover.height}

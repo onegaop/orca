@@ -56,7 +56,14 @@ export function PluginScreenshots({
   const thumbs = useRef<(HTMLButtonElement | null)[]>([])
   const returnTo = useRef<number | null>(null)
   // Why the URL: it names the verified bytes by hash, so equal URLs are the same picture.
-  const shots = (images?.screenshots ?? []).filter((shot) => shot.url !== images?.cover?.url)
+  const seen = new Set([images?.cover?.url])
+  const shots = (images?.screenshots ?? []).filter((shot) => {
+    if (seen.has(shot.url)) {
+      return false
+    }
+    seen.add(shot.url)
+    return true
+  })
   if (shots.length === 0) {
     return null
   }

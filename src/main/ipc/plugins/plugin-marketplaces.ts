@@ -29,6 +29,8 @@ import { pluginFileTypeSchema } from '../../../shared/plugins/contributions/plug
 import { findPluginFileTypeSuggestion } from '../../plugins/catalog/plugin-file-type-suggestion'
 import { refreshInstalledPluginCatalog } from '../../plugins/catalog/plugin-marketplace-shared-refresh'
 
+import { registerPluginCatalogBrowserHandlers } from './plugin-catalog-browser-ipc'
+
 export type PluginMarketplaceHandlerServices = {
   marketplace: PluginMarketplaceService
   installer: PluginMarketplaceInstaller
@@ -96,7 +98,11 @@ export function registerPluginMarketplaceHandlers(
       installed: pluginService.getDiscovered()
     })
   })
-  const refreshStaleCatalogs = createStaleMarketplaceRefresh(services.marketplace)
+  registerPluginCatalogBrowserHandlers(ipc, services.marketplace, getSettings)
+  const refreshStaleCatalogs = createStaleMarketplaceRefresh({
+    listSources: () => services.marketplace.listSources(),
+    refreshSource: (id) => services.marketplace.refreshListingSource(id)
+  })
   // Startup defers the official seed; a marketplace view must not wait for that timer.
   const ensureOfficialSeed = async (waitForRefresh: boolean): Promise<void> => {
     if (getSettings().pluginSystemEnabled !== true) {
@@ -129,7 +135,7 @@ export function registerPluginMarketplaceHandlers(
   })
   ipc.handle('plugins:addMarketplace', async (_event, args: unknown) => {
     const source = pluginMarketplaceGitSourceSchema.parse(args)
-    return services.marketplace.addSource(source)
+    return services.marketplace.addSource(source, 'listing')
   })
   ipc.handle('plugins:removeMarketplace', async (_event, args: unknown) => {
     const { sourceId } = removeMarketplaceSchema.parse(args)
@@ -139,7 +145,7 @@ export function registerPluginMarketplaceHandlers(
   ipc.handle('plugins:refreshMarketplaces', async (_event, args: unknown) => {
     const { sourceId } = refreshMarketplaceSchema.parse(args ?? {})
     return sourceId
-      ? [await services.marketplace.refreshSource(sourceId)]
+      ? [await services.marketplace.refreshListingSource(sourceId)]
       : services.marketplace.refreshAll()
   })
   ipc.handle('plugins:listMarketplacePlugins', async (_event, args: unknown) => {

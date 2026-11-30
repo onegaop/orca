@@ -83,6 +83,7 @@ export function resolvePluginGitRefFromRemote(
 export async function resolvePluginGitSource(input: {
   url: string
   ref: string
+  branchFirst?: boolean
 }): Promise<PluginGitSourceResolution> {
   const ref = input.ref.trim()
   if (!isAllowedPluginGitUrl(input.url) || (ref && !isSafePluginGitRef(ref))) {
@@ -97,7 +98,10 @@ export async function resolvePluginGitSource(input: {
     runPluginGit([...pluginGitConfigArgs(join(temporaryRoot, 'no-hooks')), ...args], temporaryRoot)
   try {
     const refs = parsePluginGitRemoteRefs(await listRemote(pluginGitListRefsArgs(input.url)))
-    const resolved = resolvePluginGitRefFromRemote(refs, ref)
+    const branch = input.branchFirst ? refs.branches.get(ref) : undefined
+    const resolved = branch
+      ? { kind: 'branch' as const, ref, commit: branch }
+      : resolvePluginGitRefFromRemote(refs, ref)
     if (resolved) {
       return { ok: true, url: input.url, ...resolved }
     }

@@ -39,6 +39,7 @@ export async function catalogImagesFromManifest(input: {
   sha256: (bytes: Uint8Array) => string
   readHeader?: (bytes: Uint8Array) => PluginImageInfo | string
   maxTotalBytes?: number
+  slots?: ReadonlySet<PluginImageKind>
 }): Promise<PluginCatalogImages | null> {
   const parsed = manifestImagesSchema.safeParse(input.manifest)
   if (!parsed.success) {
@@ -52,6 +53,9 @@ export async function catalogImagesFromManifest(input: {
     relative: string,
     alt: string
   ): Promise<CatalogImage | null> => {
+    if (input.slots && !input.slots.has(kind)) {
+      return null
+    }
     const maxBytes = Math.min(PLUGIN_IMAGE_RULES[kind].maxBytes, remaining)
     if (maxBytes <= 0) {
       return null

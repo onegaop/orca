@@ -1,3 +1,7 @@
+import type {
+  PluginCatalogImageRequest,
+  PluginCatalogImageResults
+} from '../../../shared/plugins/catalog/plugin-catalog-image-request'
 import type { PluginBlockNotice } from '../../../shared/plugins/catalog/plugin-kill-list'
 import type { PluginHostImages } from '../../../shared/plugins/images/plugin-image-url'
 import type { EditorSaveHookDecision } from '../../../shared/plugins/events/plugin-editor-save-hook'
@@ -221,6 +225,13 @@ export type PluginsApi = {
   listMarketplacePlugins: (args?: {
     waitForRefresh?: true
   }) => Promise<PluginMarketplaceHostListing[]>
+  readCatalogBrowser?: () => Promise<{
+    sources: PluginMarketplaceHostSourceState[]
+    listings: PluginMarketplaceHostListing[]
+  }>
+  refreshCatalogBrowser?: (force?: boolean) => Promise<void>
+  onCatalogBrowserChanged?: (listener: () => void) => () => void
+  loadCatalogImages?: (request: PluginCatalogImageRequest) => Promise<PluginCatalogImageResults>
   /** A catalog plugin that opens this file type, from cached catalogs only; never installs. */
   /** `editor` for a file Orca already opens as text: only custom editors are suggested. */
   suggestForFileType: (

@@ -1,3 +1,6 @@
+import type { PluginMarketplaceTeamPolicy } from './plugin-marketplace-team-policy'
+import { pluginMarketplaceErrorMessage } from './plugin-marketplace-error-message'
+import { pluginMarketplaceSourceState } from './plugin-marketplace-projection'
 import {
   OFFICIAL_MARKETPLACE_OWNER,
   isOfficialMarketplaceGitSource,
@@ -54,7 +57,7 @@ export async function pruneMarketplaceImageCache(
   for (const source of sources) {
     // Abort pruning if any snapshot cannot be read so live catalog images are never evicted.
     const snapshot = await store.readSnapshot(source.id)
-    if (snapshot?.schemaVersion !== 2) {
+    if (!snapshot || snapshot.schemaVersion === 1) {
       continue
     }
     for (const plugin of snapshot.marketplace.plugins) {
@@ -120,4 +123,22 @@ export function validateMarketplaceProvenance(
       )
     }
   }
+}
+
+export async function readMarketplaceSourceStates(
+  store: PluginMarketplaceStore,
+  teamPolicy: PluginMarketplaceTeamPolicy,
+  sourceErrors: ReadonlyMap<string, string>
+) {
+  const sources = await teamPolicy.list(store)
+  return Promise.all(
+    sources.map(async (source) => {
+      let error = sourceErrors.get(source.id)
+      const snapshot = await store.readSnapshot(source.id).catch((cause: unknown) => {
+        error = pluginMarketplaceErrorMessage(cause)
+        return null
+      })
+      return pluginMarketplaceSourceState(source, snapshot, error, teamPolicy)
+    })
+  )
 }

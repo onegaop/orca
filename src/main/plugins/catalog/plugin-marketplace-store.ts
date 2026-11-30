@@ -46,11 +46,16 @@ const legacySnapshotSchema = lazyZodSchema(() =>
     marketplace: pluginMarketplaceSchema
   })
 )
+const listingSnapshotFields = { ...snapshotFields, marketplace: pluginMarketplaceListingSchema }
 const cachedSnapshotSchema = lazyZodSchema(() =>
+  z.strictObject({ schemaVersion: z.literal(2), ...listingSnapshotFields })
+)
+const reusableSnapshotSchema = lazyZodSchema(() =>
   z.strictObject({
-    schemaVersion: z.literal(2),
-    ...snapshotFields,
-    marketplace: pluginMarketplaceListingSchema
+    schemaVersion: z.literal(3),
+    ...listingSnapshotFields,
+    reusable: z.boolean(),
+    previewsDeferred: z.boolean().optional()
   })
 )
 
@@ -58,6 +63,7 @@ export type PluginMarketplaceRegisteredSource = z.infer<typeof registeredSourceS
 export type PluginMarketplaceCachedSnapshot =
   | z.infer<typeof cachedSnapshotSchema>
   | z.infer<typeof legacySnapshotSchema>
+  | z.infer<typeof reusableSnapshotSchema>
 
 // Why a separate file: sources.json is parsed strictly by older builds, so it can't gain fields.
 const seededDefaultsSchema = lazyZodSchema(() =>
@@ -132,6 +138,7 @@ export class PluginMarketplaceStore {
     if (removed) {
       this.snapshots.delete(parsedId)
       await rm(this.snapshotPath(parsedId), { force: true })
+      await rm(this.snapshotPath(parsedId, 2), { force: true })
       await rm(this.legacySnapshotPath(parsedId), { force: true })
     }
     return removed
@@ -170,10 +177,14 @@ export class PluginMarketplaceStore {
     source: PluginMarketplaceRegisteredSource
     marketplaceCommit: string
     fetchedAt?: number
+    reusable?: boolean
+    previewsDeferred?: boolean
     marketplace: PluginMarketplace
   }): Promise<PluginMarketplaceCachedSnapshot> {
-    const snapshot = cachedSnapshotSchema.parse({
-      schemaVersion: 2,
+    const snapshot = reusableSnapshotSchema.parse({
+      schemaVersion: 3,
+      reusable: input.reusable ?? false,
+      previewsDeferred: input.previewsDeferred,
       sourceId: input.source.id,
       source: input.source.source,
       marketplaceCommit: input.marketplaceCommit,
@@ -202,7 +213,16 @@ export class PluginMarketplaceStore {
     sourceId: string
   ): Promise<PluginMarketplaceCachedSnapshot | null> {
     return (
-      (await this.readSnapshotFile(this.snapshotPath(sourceId), sourceId, cachedSnapshotSchema)) ??
+      (await this.readSnapshotFile(
+        this.snapshotPath(sourceId),
+        sourceId,
+        reusableSnapshotSchema
+      )) ??
+      (await this.readSnapshotFile(
+        this.snapshotPath(sourceId, 2),
+        sourceId,
+        cachedSnapshotSchema
+      )) ??
       (await this.readSnapshotFile(
         this.legacySnapshotPath(sourceId),
         sourceId,
@@ -279,8 +299,8 @@ export class PluginMarketplaceStore {
     await update
   }
 
-  private snapshotPath(sourceId: string): string {
-    return join(this.snapshotDirectory, `${sourceId}.v2.json`)
+  private snapshotPath(sourceId: string, version = 3): string {
+    return join(this.snapshotDirectory, `${sourceId}.v${version}.json`)
   }
 
   private legacySnapshotPath(sourceId: string): string {

@@ -1,3 +1,4 @@
+import type { PluginImageKind } from '../../../shared/plugins/images/plugin-image-fields'
 import {
   isSameGitRepository,
   type PluginMarketplaceEntry
@@ -22,7 +23,8 @@ export async function fillMonorepoReleaseImages(
   catalogUrl: string,
   readBlob: CatalogBlobReader,
   memo?: CatalogBufferMemo,
-  remainingBudget?: number
+  remainingBudget?: number,
+  slots?: ReadonlySet<PluginImageKind>
 ): Promise<{ entry: PluginMarketplaceEntry; readBlob: CatalogBlobReader }> {
   const [newest, ...older] = entry.releases ?? []
   const prefix = entry.source.path
@@ -42,6 +44,7 @@ export async function fillMonorepoReleaseImages(
   const read = new Map<string, Buffer>()
   const images = await catalogImagesFromManifest({
     manifest,
+    slots,
     prefix,
     read: async (path, maxBytes) => {
       const bytes = await readBlob(path, maxBytes)

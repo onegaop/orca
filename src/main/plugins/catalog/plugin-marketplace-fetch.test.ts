@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -15,6 +15,8 @@ const png = Buffer.from(
 const iconHash = createHash('sha256').update(png).digest('hex')
 const invalidHash = 'd'.repeat(64)
 const source = { kind: 'git', url: 'ssh://git@catalog.test/catalog', ref: 'main' } as const
+
+// Real fetches spawn Git repeatedly, including on slower Windows CI workers.
 
 it('refreshes a pinned catalog with verified preview bytes and leaves unrelated blobs on the server', async () => {
   const root = await mkdtemp(join(tmpdir(), 'orca-catalog-selective-fetch-'))
@@ -96,6 +98,133 @@ it('refreshes a pinned catalog with verified preview bytes and leaves unrelated 
     expect((await imageCache.get(iconHash))?.bytes).toEqual(png)
     expect((await catalog.findPlugin(initial.id, 'sample.invalid'))?.images).toBeUndefined()
 
+    const browserImagesDir = join(root, 'browser-images')
+    const browserCache = new PluginImageCache(browserImagesDir)
+    const browser = new PluginMarketplaceService({
+      pluginsDataDir: join(root, 'browser-data'),
+      imageCache: browserCache
+    })
+    const browserInitial = await browser.addSource(source, 'listing')
+    expect(browserInitial.marketplace?.resolvedCommit).toBe(firstCommit)
+    expect(await browserCache.get(iconHash)).toBeNull()
+    expect((await browser.findPlugin(browserInitial.id, 'sample.valid'))?.images).toBeUndefined()
+    const cardRequest = {
+      sourceId: browserInitial.id,
+      commit: firstCommit,
+      pluginKeys: ['sample.valid', 'sample.invalid'],
+      scope: 'card' as const
+    }
+    const browserCards = await browser.loadCatalogImages(cardRequest)
+    expect(browserCards['sample.valid']?.icon?.url).toBe(`orca-plugin-image://sha/${iconHash}`)
+    expect(browserCards['sample.invalid']).toBeUndefined()
+    expect(await browser.loadCatalogImages({ ...cardRequest, scope: 'screenshots' })).toEqual({})
+    expect(await browser.loadCatalogImages({ ...cardRequest, commit: 'f'.repeat(40) })).toEqual({})
+    await writeFile(join(browserImagesDir, iconHash), 'corrupt')
+    await browser.loadCatalogImages(cardRequest)
+    expect((await browserCache.get(iconHash))?.bytes).toEqual(png)
+
+    vi.stubEnv('ORCA_TEST_SSH_REPOSITORIES', '{}')
+    try {
+      const fallback = await browser.refreshListingSource(browserInitial.id)
+      expect(fallback).toMatchObject({ stale: true, marketplace: browserInitial.marketplace })
+      expect((await browser.listPlugins(false)).map((row) => row.pluginKey)).toEqual([
+        'sample.invalid',
+        'sample.valid'
+      ])
+    } finally {
+      vi.stubEnv('ORCA_TEST_SSH_REPOSITORIES', JSON.stringify({ '/catalog': repository }))
+    }
+
+    const snapshots = join(root, 'data', 'marketplaces', 'snapshots')
+    const reusablePath = join(snapshots, `${initial.id}.v3.json`)
+    const legacy = JSON.parse(await readFile(reusablePath, 'utf8'))
+    delete legacy.reusable
+    await writeFile(
+      join(snapshots, `${initial.id}.v2.json`),
+      JSON.stringify({ ...legacy, schemaVersion: 2 })
+    )
+    await rm(reusablePath)
+    const migrated = new PluginMarketplaceService({
+      pluginsDataDir: join(root, 'data'),
+      imageCache
+    })
+    expect(await migrated.refreshSource(initial.id)).toMatchObject({
+      stale: false,
+      marketplace: { resolvedCommit: firstCommit }
+    })
+    expect(await readFile(reusablePath, 'utf8')).toContain('"reusable": true')
+
+    const trace = join(root, 'refresh.trace')
+    vi.stubEnv('GIT_TRACE2_EVENT', trace)
+    const restarted = new PluginMarketplaceService({
+      pluginsDataDir: join(root, 'data'),
+      imageCache
+    })
+    expect(await restarted.refreshSource(initial.id)).toMatchObject({
+      stale: false,
+      marketplace: { resolvedCommit: firstCommit }
+    })
+    const gitOperations = async (): Promise<string[][]> =>
+      (await readFile(trace, 'utf8'))
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+        .filter(({ event }) => event === 'start')
+        .map(({ argv }) => argv)
+    expect((await gitOperations()).some((argv) => argv.includes('ls-remote'))).toBe(true)
+    expect(
+      (await gitOperations()).some((argv) => argv.includes('clone') || argv.includes('fetch'))
+    ).toBe(false)
+
+    const imagePath = join(root, 'images', iconHash)
+    await rm(imagePath)
+    expect(await catalog.refreshSource(initial.id)).toMatchObject({ stale: false })
+    expect((await imageCache.get(iconHash))?.bytes).toEqual(png)
+    await writeFile(imagePath, 'corrupt')
+    expect(await catalog.refreshSource(initial.id)).toMatchObject({ stale: false })
+    expect((await imageCache.get(iconHash))?.bytes).toEqual(png)
+
+    await rm(trace)
+    await writeFile(
+      catalogPath,
+      JSON.stringify({ catalogVersion: 2, name: 'Changed', owner: 'sample', plugins })
+    )
+    git('add', 'orca-catalog.json')
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-m', 'new catalog')
+    const changed = await catalog.refreshSource(initial.id)
+    expect(changed).toMatchObject({
+      stale: false,
+      marketplace: { resolvedCommit: git('rev-parse', 'HEAD'), name: 'Changed' }
+    })
+    expect(await catalog.findPlugin(initial.id, 'sample.valid')).toMatchObject({
+      images: { icon: { width: 128, height: 128 } }
+    })
+    if (supportsFiltering) {
+      expect(
+        (await gitOperations()).filter((argv) => argv.includes('--stdin') && argv.includes('fetch'))
+      ).toHaveLength(1)
+    }
+
+    const newImage = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAAIXRFWHREZXNjcmlwdGlvbgBEaWZmZXJlbnQgaW1hZ2UgYnl0ZXNaSaxPAAAARElEQVR4nO3BAQEAAACAkP6v7ggKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYwIAAAWMWdQAAAAAASUVORK5CYII=',
+      'base64'
+    )
+    const newHash = createHash('sha256').update(newImage).digest('hex')
+    await writeFile(join(repository, 'preview.png'), newImage)
+    plugins[0]!.releases[0]!.images.icon.sha256 = newHash
+    await writeFile(
+      catalogPath,
+      JSON.stringify({ catalogVersion: 2, name: 'Changed image', owner: 'sample', plugins })
+    )
+    git('add', 'orca-catalog.json', 'preview.png')
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-m', 'new image')
+    const changedImage = await catalog.refreshSource(initial.id)
+    expect(changedImage).toMatchObject({
+      stale: false,
+      marketplace: { resolvedCommit: git('rev-parse', 'HEAD') }
+    })
+    expect((await imageCache.get(newHash))?.bytes).toEqual(newImage)
+
     await writeFile(catalogPath, 'invalid catalog')
     git('add', 'orca-catalog.json')
     git(
@@ -108,7 +237,7 @@ it('refreshes a pinned catalog with verified preview bytes and leaves unrelated 
       'broken catalog'
     )
     const failed = await catalog.refreshSource(initial.id)
-    expect(failed).toMatchObject({ stale: true, marketplace: initial.marketplace })
+    expect(failed).toMatchObject({ stale: true, marketplace: changedImage.marketplace })
     expect(await catalog.addSource({ ...source, ref: firstCommit })).toMatchObject({
       stale: false,
       marketplace: { resolvedCommit: firstCommit }

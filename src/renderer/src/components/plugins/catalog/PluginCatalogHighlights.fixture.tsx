@@ -143,7 +143,6 @@ const entries = [
 
 const handlers: CatalogCardHandlers = {
   install: { phaseOf: () => null, install: async () => undefined, dismiss: () => undefined },
-  prefetch: { intend: () => undefined, cancel: () => undefined },
   openEntry: () => undefined,
   installedHandlers: {
     onOpen: () => undefined,

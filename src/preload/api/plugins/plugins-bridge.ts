@@ -73,6 +73,16 @@ export const pluginsApi = {
   addMarketplace: (source) => ipcRenderer.invoke('plugins:addMarketplace', source),
   removeMarketplace: (args) => ipcRenderer.invoke('plugins:removeMarketplace', args),
   refreshMarketplaces: (args = {}) => ipcRenderer.invoke('plugins:refreshMarketplaces', args),
+  readCatalogBrowser: () => ipcRenderer.invoke('plugins:readCatalogBrowser'),
+  refreshCatalogBrowser: (force) => ipcRenderer.invoke('plugins:refreshCatalogBrowser', force),
+  onCatalogBrowserChanged: (callback): (() => void) => {
+    const listener = (): void => callback()
+    ipcRenderer.on('plugins:catalogBrowserChanged', listener)
+    return () => {
+      ipcRenderer.removeListener('plugins:catalogBrowserChanged', listener)
+    }
+  },
+  loadCatalogImages: (request) => ipcRenderer.invoke('plugins:loadCatalogImages', request),
   listMarketplacePlugins: (args) => ipcRenderer.invoke('plugins:listMarketplacePlugins', args),
   suggestForFileType: (fileType, purpose) =>
     ipcRenderer.invoke('plugins:suggestForFileType', fileType, purpose),

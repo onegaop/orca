@@ -84,6 +84,12 @@ async function directoryBytes(path: string): Promise<number> {
   return total
 }
 
+export class PluginGitDownloadLimitError extends Error {
+  constructor() {
+    super('plugin repository exceeds the download size limit')
+  }
+}
+
 /** Git has no client-side fetch size limit, so poll the pack landing on disk and stop it.
  *  The cap is approximate: a fast link can overshoot by one poll interval of transfer. */
 async function runBoundedDownload(
@@ -116,14 +122,14 @@ async function runBoundedDownload(
     await runPluginGit(args, cwd, controller.signal, stdin)
   } catch (error) {
     if (exceeded) {
-      throw new Error('plugin repository exceeds the download size limit')
+      throw new PluginGitDownloadLimitError()
     }
     throw error
   } finally {
     clearInterval(timer)
   }
   if ((await directoryBytes(repository)) > maxBytes) {
-    throw new Error('plugin repository exceeds the download size limit')
+    throw new PluginGitDownloadLimitError()
   }
 }
 
@@ -231,9 +237,12 @@ export async function readPluginGitCommit<T>(
     if (exactCommit && commit !== ref) {
       throw new Error('Git fetched a different commit than requested')
     }
-    let fetchFailed = false
+    let fetchFailure: { error: unknown } | undefined
     const fetchBlobs: PluginGitBlobFetcher = async (objects, maxBytes) => {
-      if (fetchFailed || objects.length === 0) {
+      if (fetchFailure) {
+        throw fetchFailure.error
+      }
+      if (objects.length === 0) {
         return
       }
       if (!objects.every((object) => SHA1_COMMIT_PATTERN.test(object))) {
@@ -266,7 +275,7 @@ export async function readPluginGitCommit<T>(
           `${objects.join('\n')}\n`
         )
       } catch (error) {
-        fetchFailed = true
+        fetchFailure = { error }
         if (
           error instanceof Error &&
           'stderr' in error &&

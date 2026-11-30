@@ -16,7 +16,7 @@ import type {
 import { sha256Hex } from '../media/plugin-image-cache'
 
 // Why a catalog-wide cap: a large catalog must not turn one refresh into an unbounded download.
-const CATALOG_IMAGES_MAX_BYTES = 64 * 1024 * 1024
+export const CATALOG_IMAGES_MAX_BYTES = 64 * 1024 * 1024
 
 type CatalogImage = NonNullable<PluginCatalogImages['cover']>
 
@@ -57,27 +57,29 @@ export async function extractCatalogImages(
     kind: PluginImageKind,
     read: CatalogBlobReader
   ): Promise<boolean> => {
-    if (verified.has(image.sha256)) {
-      return true
-    }
-    if (rejected.has(image.sha256)) {
+    const known = verified.get(image.sha256)
+    const request = `${kind}\0${image.path}\0${image.sha256}\0${image.width}\0${image.height}`
+    if (!known && rejected.has(request)) {
       return false
     }
     const maxBytes = Math.min(PLUGIN_IMAGE_RULES[kind].maxBytes, budget)
-    const bytes = maxBytes > 0 ? await read(image.path, maxBytes).catch(() => null) : null
+    const bytes =
+      known ?? (maxBytes > 0 ? await read(image.path, maxBytes).catch(() => null) : null)
     const info = bytes ? catalogImageHeader(bytes, memo) : 'missing'
     const ok =
       bytes !== null &&
       typeof info !== 'string' &&
-      catalogImageDigest(bytes, memo) === image.sha256 &&
+      (known !== undefined || catalogImageDigest(bytes, memo) === image.sha256) &&
       info.width === image.width &&
       info.height === image.height &&
       pluginImageRuleError(kind, info, bytes.byteLength) === null
     if (ok && bytes) {
-      budget -= bytes.byteLength
-      verified.set(image.sha256, bytes)
+      if (!known) {
+        budget -= bytes.byteLength
+        verified.set(image.sha256, bytes)
+      }
     } else {
-      rejected.add(image.sha256)
+      rejected.add(request)
     }
     return ok
   }

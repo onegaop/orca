@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, open, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   PLUGIN_IMAGE_MIME,
@@ -47,7 +47,7 @@ export class PluginImageCache {
     const sha256 = sha256Hex(bytes)
     await mkdir(this.directory, { recursive: true })
     const target = join(this.directory, sha256)
-    if (await this.holds(target, sha256)) {
+    if (await this.get(sha256)) {
       const now = new Date()
       await utimes(target, now, now).catch(() => undefined)
       return sha256
@@ -60,7 +60,7 @@ export class PluginImageCache {
     } catch (error) {
       // Content-addressed: a concurrent writer that already produced the file is a success
       // (Windows rejects renaming over a file another handle has open).
-      if (!(await this.holds(target, sha256))) {
+      if (!(await this.get(sha256))) {
         throw error
       }
     } finally {
@@ -198,17 +198,29 @@ export class PluginImageCache {
     }
   }
 
-  private async holds(target: string, sha256: string): Promise<boolean> {
-    const existing = await readFile(target).catch(() => null)
-    return existing !== null && sha256Hex(existing) === sha256
-  }
-
   /** The bytes and MIME type for a hash, re-verified on every read. */
-  async get(sha256: string): Promise<{ bytes: Buffer; mimeType: string } | null> {
+  async get(
+    sha256: string,
+    maxBytes = MAX_CACHED_IMAGE_BYTES
+  ): Promise<{ bytes: Buffer; mimeType: string } | null> {
     if (!SHA256_HEX_PATTERN.test(sha256)) {
       return null
     }
-    const bytes = await readFile(join(this.directory, sha256)).catch(() => null)
+    const file = await open(join(this.directory, sha256), 'r').catch(() => null)
+    if (!file) {
+      return null
+    }
+    const bytes = await (async () => {
+      const info = await file.stat()
+      if (!info.isFile() || info.size > Math.min(maxBytes, MAX_CACHED_IMAGE_BYTES)) {
+        return null
+      }
+      const buffer = Buffer.alloc(info.size + 1)
+      const { bytesRead } = await file.read({ buffer })
+      return bytesRead === info.size ? buffer.subarray(0, bytesRead) : null
+    })()
+      .finally(() => file.close())
+      .catch(() => null)
     if (!bytes || sha256Hex(bytes) !== sha256) {
       return null
     }

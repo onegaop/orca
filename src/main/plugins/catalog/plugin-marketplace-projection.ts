@@ -180,7 +180,9 @@ export function pluginMarketplaceListing(input: {
     bundled: false,
     ...(release ? { release, releases } : {}),
     ...pluginCatalogListingDetails(release),
-    ...pluginCatalogListingImages(release),
+    ...(snapshot.schemaVersion === 3 && snapshot.previewsDeferred
+      ? {}
+      : pluginCatalogListingImages(release)),
     ...(blocked
       ? {
           blockedByKillList: {

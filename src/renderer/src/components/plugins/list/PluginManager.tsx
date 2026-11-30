@@ -13,7 +13,6 @@ import { PluginCatalogLinkDialog } from '../dialogs/PluginCatalogLinkDialog'
 import { usePluginInstallLink } from '../state/use-plugin-install-link'
 import { usePluginBrowseRequest } from '../state/use-plugin-browse-request'
 import { usePluginCatalog } from '../state/use-plugin-catalog'
-import { usePluginHoverPrefetch } from '../state/use-plugin-hover-prefetch'
 import { usePluginInstallAction } from '../state/use-plugin-install-action'
 import { usePluginUpdateDialog } from '../state/use-plugin-update-dialog'
 import { PluginCatalogHighlights } from '../catalog/PluginCatalogHighlights'
@@ -131,7 +130,6 @@ export function PluginManager({
     onInstalled,
     isFromInstallLink
   })
-  const prefetch = usePluginHoverPrefetch(catalog.fetchPreview)
   const orcaVersion = useOrcaVersion()
   const entries = usePluginManagerEntries(
     plugins,
@@ -170,7 +168,6 @@ export function PluginManager({
   }
   const cardHandlers: CatalogCardHandlers = {
     install,
-    prefetch,
     openEntry,
     orcaVersion,
     refreshing: catalog.refreshBusy,

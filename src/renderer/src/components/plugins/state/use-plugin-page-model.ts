@@ -1,3 +1,4 @@
+import { useCatalogImages } from './use-catalog-images'
 import { useEffect, useState } from 'react'
 import type {
   PluginMarketplaceHostInstallPreview,
@@ -182,8 +183,15 @@ export function usePluginPageModel({
         ?.filter((item) => item.kind === 'customEditors')
         .flatMap((item) => (item.detail ? item.detail.split(', ') : [])) ?? null)
 
+  const cards = useCatalogImages(plugin ? null : listing, 'card')
+  const screenshots = useCatalogImages(plugin ? null : listing, 'screenshots')
   const images: PluginHostImages | undefined = servedPluginHostImages(
-    plugin?.images ?? listing?.images ?? shownPreview?.images
+    plugin?.images ?? {
+      ...shownPreview?.images,
+      ...listing?.images,
+      ...cards.images,
+      ...screenshots.images
+    }
   )
   return {
     entry: shownEntry,
