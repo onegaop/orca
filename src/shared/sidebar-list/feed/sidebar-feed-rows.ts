@@ -309,14 +309,14 @@ export function buildSidebarFeedRows(
     extras
   )
   const { rows, sectionRows } = renderSidebarFeedRows(planned, view, view.collapsedGroups)
-  const active = {
-    worktreeId: domains.desktop?.desktopActive.worktreeId ?? null,
-    hostId: parseExecutionHostId(domains.desktop?.desktopActive.hostId)?.id ?? null
-  }
+
   return {
     visibleWorktrees: planned.visibleWorktrees,
     rows,
     sectionRows,
-    activeRowKeys: collectActiveRowKeys(sectionRows, active)
+    activeRowKeys: collectActiveRowKeys(sectionRows, {
+      worktreeId: domains.desktop?.desktopActive.worktreeId ?? null,
+      hostId: parseExecutionHostId(domains.desktop?.desktopActive.hostId)?.id ?? null
+    })
   }
 }

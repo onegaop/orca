@@ -328,11 +328,8 @@ export function resolveNativeChatAsk(args: {
   transcriptSettled: boolean
   transcriptAsk?: AskPrompt | null
 }): AskPrompt | null {
-  if (args.liveAsk) {
+  if (!args.transcriptSettled || args.liveAsk) {
     return args.liveAsk
   }
-  return args.transcriptSettled
-    ? (args.transcriptAsk ??
-        (args.transcriptAsk === null ? null : extractPendingAsk(args.messages)))
-    : null
+  return args.transcriptAsk === undefined ? extractPendingAsk(args.messages) : args.transcriptAsk
 }
