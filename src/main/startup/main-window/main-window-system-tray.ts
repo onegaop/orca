@@ -1,10 +1,11 @@
-import type { BrowserWindow, Tray } from 'electron'
+import type { BrowserWindow } from 'electron'
 import {
   createSystemTray,
   setMacMenuBarIconVisible,
   type SystemTrayOptions
 } from '../../tray/system-tray'
 import { macWindowsHiddenToMenuBar } from '../../window/main-window/macos-menu-bar-hidden-window'
+import { loadCachedRolloutConfig } from '../../updater/rollout/rollout-flags'
 import { mainProcessState as state } from '../main-process-state'
 import {
   openSettingsFromSystemMenu,
@@ -23,6 +24,7 @@ function getSystemTrayOptions(): SystemTrayOptions | null {
     appIcon: store.getSettings().appIcon,
     isDevInstance: state.devInstanceIdentity?.isDev ?? false,
     devInstanceLabel: state.devInstanceIdentity?.devLabel ?? null,
+    installId: store.getSettings().telemetry?.installId ?? null,
     onOpen: showMainWindowFromTray,
     ...(store.getSettings().macWindowCloseBehavior === 'hide-to-menu-bar' && {
       shouldRestoreOnClick: () =>
@@ -40,18 +42,19 @@ function getSystemTrayOptions(): SystemTrayOptions | null {
   }
 }
 
-export function syncMacMenuBarIcon(): Tray | null {
+export async function syncMacMenuBarIcon(onCreated?: () => void): Promise<void> {
   if (process.platform !== 'darwin' || state.isServeMode || state.isQuitting) {
-    return null
+    return
   }
+  await loadCachedRolloutConfig()
   const options = getSystemTrayOptions()
-  return options
-    ? setMacMenuBarIconVisible(
-        state.store?.getSettings().showMenuBarIcon !== false ||
-          Boolean(options.shouldRestoreOnClick),
-        options
-      )
-    : null
+  if (!options || state.isQuitting) {
+    return
+  }
+  setMacMenuBarIconVisible(
+    state.store?.getSettings().showMenuBarIcon !== false || Boolean(options.shouldRestoreOnClick),
+    { ...options, onCreated }
+  )
 }
 
 export function createSystemTrayDeferred(
@@ -65,9 +68,7 @@ export function createSystemTrayDeferred(
     }
     trayCreated = true
     if (process.platform === 'darwin') {
-      if (syncMacMenuBarIcon()) {
-        onCreated?.()
-      }
+      void syncMacMenuBarIcon(onCreated)
       return
     }
     const options = getSystemTrayOptions()

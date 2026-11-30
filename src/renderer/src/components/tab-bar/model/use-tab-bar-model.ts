@@ -10,7 +10,11 @@ import { useTabBarItemProjection, type TabBarItemProjection } from './use-tab-ba
 import { useTabBarItemActions, type TabBarItemActions } from './use-tab-bar-item-actions'
 import { useActiveClientHostedBrowserRowId } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { useEditorGroupFileDropOwner } from '../../editor/file-drop/use-editor-group-file-drop-owner'
-import { findBotByWorkspace, useBotGroupForWorkspace } from '../../bots/bot-workspace'
+import {
+  findBotByWorkspace,
+  useBotGroupForWorkspace,
+  useHostlessChatsAreLocal
+} from '../../bots/bot-workspace'
 import { homeBotLookupFor } from '../../bots/bot-home-tab-order'
 import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
 import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
@@ -120,7 +124,11 @@ export function useTabBarModel(props: TabBarProps, runtime: TabBarRuntimeModel):
   const bot = findBotByWorkspace(bots, worktreeId)
   // Each chat asks for the bot on its own host, as its row does, so a mixed-host group never borrows another's Home.
   // Null on a strip no bot calls home (any Git worktree, bots off), which then skips the walk over its tabs.
-  const homeBotFor = useMemo(() => homeBotLookupFor(bots, worktreeId), [bots, worktreeId])
+  const hostlessLocal = useHostlessChatsAreLocal(bots, worktreeId)
+  const homeBotFor = useMemo(
+    () => homeBotLookupFor(bots, worktreeId, () => hostlessLocal),
+    [bots, worktreeId, hostlessLocal]
+  )
   const pinnedHomeId = useMemo(
     () => findPinnedHomeTabId(projectedItems.orderedItems, homeBotFor),
     [projectedItems.orderedItems, homeBotFor]

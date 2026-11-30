@@ -11,20 +11,21 @@ export type { PickerListDrawerProps, PickerListItem } from './DrawnPickerListDra
 export function PickerListDrawer<T extends PickerListItem>(props: PickerListDrawerProps<T>) {
   const native = useShellDialog({
     visible: props.visible,
-    request: props.renderIcon
-      ? null
-      : {
-          action: 'pick',
-          title: props.title,
-          options: props.items.map((item) => ({
-            value: item.id,
-            label: item.label,
-            subtitle: item.detail || undefined,
-            disabled: false
-          })),
-          selected: props.selectedId,
-          searchable: false
-        },
+    request:
+      props.renderIcon || props.action
+        ? null
+        : {
+            action: 'pick',
+            title: props.title,
+            options: props.items.map((item) => ({
+              value: item.id,
+              label: item.label,
+              subtitle: item.detail || undefined,
+              disabled: false
+            })),
+            selected: props.selectedId,
+            searchable: false
+          },
     // The shell answers once its sheet has gone, the moment the drawn one hands over the item.
     onAnswer: ({ outcome, value }) => {
       const item = props.items.find((candidate) => candidate.id === value)

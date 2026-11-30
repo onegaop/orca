@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import {
   ClipboardPaste,
@@ -81,6 +81,10 @@ function shortcutName(t: Translate, id: string): string | null {
 type TerminalMoreKeysSheetProps = {
   /** Keys the current row already shows, which the sheet leaves out. */
   readonly rowKeyIds: ReadonlySet<string>
+  /** The phone's scrolling key row, shown first; null where the dock shows it. */
+  readonly keyRow: ReactNode
+  /** A ✕ in the header, for the phone's fixed bar. */
+  readonly showClose: boolean
   readonly visible: boolean
   readonly onClose: () => void
   readonly canSend: boolean
@@ -109,6 +113,8 @@ export function TerminalMoreKeysSheet({
   isAttaching,
   phoneDisplay,
   rowKeyIds,
+  keyRow,
+  showClose,
   builtInKeys,
   customKeys,
   onPaste,
@@ -173,8 +179,12 @@ export function TerminalMoreKeysSheet({
       }}
       dragContentToDismiss
     >
-      <SheetHeader title={t('session.terminalMoreKeys.title', 'More keys')} />
+      <SheetHeader
+        title={t('session.terminalMoreKeys.title', 'More keys')}
+        onClose={showClose ? onClose : undefined}
+      />
       <View style={styles.sheetContent}>
+        {keyRow}
         <ListGroup separatorInset={LIST_LEADING_INSET}>
           {canPaste ? (
             <ListRow

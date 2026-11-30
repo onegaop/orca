@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { Check, ChevronDown, ChevronRight } from '../icons/app-icons'
 import { DisclosureChevron } from './DisclosureChevron'
 import { listStyleMetrics as metrics } from './list-style-metrics'
+import { MiddleClippedText } from './MiddleClippedText'
 import { triggerSelection } from '../../platform/haptics/haptics'
 import { feedback, spacing, typography } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -78,6 +79,8 @@ type SectionHeaderProps = {
   onToggle?: () => void
   /** Less space above, for the first section under a header. */
   first?: boolean
+  /** Cut a long title in the middle, for a path whose end is the part that differs. */
+  clipMiddle?: boolean
 }
 
 /** A section's label above a ListGroup, in sentence case and lined up with the row text. */
@@ -87,16 +90,21 @@ export function SectionHeader({
   trailing,
   expanded,
   onToggle,
-  first = false
+  first = false,
+  clipMiddle = false
 }: SectionHeaderProps) {
   const colors = useMobileColors()
   const sectionHeaderStyles = useThemedStyles(sectionHeaderStylesSheet)
   const label = (
     <>
       {icon}
-      <Text style={sectionHeaderStyles.title} numberOfLines={1}>
-        {title}
-      </Text>
+      {clipMiddle ? (
+        <MiddleClippedText style={sectionHeaderStyles.title}>{title}</MiddleClippedText>
+      ) : (
+        <Text style={sectionHeaderStyles.title} numberOfLines={1}>
+          {title}
+        </Text>
+      )}
       <View style={sectionHeaderStyles.spacer} />
       {typeof trailing === 'string' ? (
         <Text style={sectionHeaderStyles.title}>{trailing}</Text>
