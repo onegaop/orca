@@ -205,7 +205,8 @@ export function buildDefaultSettings(args: {
     showArtifactsButton: false,
     showSkillsButton: false,
     showPluginsButton: false,
-    showMobileButton: true,
+    // Existing profiles keep their saved layout through the cohort migration.
+    showMobileButton: false,
     showPinnedWorktreesInGroups: false,
     showAgentStateAccents: false,
     keepRightSidebarTabAcrossWorkspaces: false,
