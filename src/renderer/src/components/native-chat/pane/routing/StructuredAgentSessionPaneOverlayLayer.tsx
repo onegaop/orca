@@ -1,4 +1,12 @@
-import { Activity, memo, Suspense, useCallback, useId, useLayoutEffect, useMemo } from 'react'
+import {
+  Activity,
+  memo,
+  Suspense,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo
+} from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import type { Tab, TabGroup } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
@@ -15,8 +23,9 @@ import { NativeChatHostOutageOwner } from '../../host-access/native-chat-host-ou
 import { NativeChatPaneLifetime } from '../ownership/native-chat-pane-lifetime'
 import { isStructuredTab } from '../../../../../../shared/agent-session/view/structured-agent-session-tab'
 import { NativeChatViewTabContext } from '../ownership/native-chat-view-memory'
-import { chatViewRetention, useRetainedChatViewKey } from './native-chat-view-retention'
 import { forgetChatLayer, reportChatLayerTabs } from './native-chat-closed-tab-release'
+
+import { chatViewRetention, useRetainedChatViewKey } from './native-chat-view-retention'
 
 const NativeChatView = lazy(() => import('../../NativeChatView'))
 const BotGroupChat = lazy(() =>

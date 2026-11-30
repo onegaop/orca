@@ -42,11 +42,11 @@ import { workspaceDraftRowKey } from '../drafts/durable-draft-rows'
 import { loadMarkdownPreviewImage } from '../files/markdown/mobile-markdown-image-source'
 import { MobileAgentMapOverlay } from './agent-map/MobileAgentMapOverlay'
 
-export function MobileSessionActiveContent({
-  controller
-}: {
+export function MobileSessionActiveContent(props: {
   controller: MobileSessionController
+  onTerminalHeightChange: (height: number) => void
 }) {
+  const { controller, onTerminalHeightChange } = props
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const executionHost = useWorkspaceExecutionHost()
@@ -347,6 +347,7 @@ export function MobileSessionActiveContent({
         const { height } = e.nativeEvent.layout
         const width = e.nativeEvent.layout.width - (stripInset?.width ?? 0)
         notifyTerminalFrame({ width, height })
+        onTerminalHeightChange(Math.floor(height))
         setPaneFrame((previous) =>
           previous.width === width && previous.height === height ? previous : { width, height }
         )

@@ -1,5 +1,4 @@
-import { Suspense, useCallback, useMemo, useRef } from 'react'
-import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { useCallback, useMemo, useRef } from 'react'
 import { useAppStore } from '../../store/index'
 import TabBar from '../tab-bar/TabBar'
 
@@ -13,7 +12,6 @@ import { tabGroupBodyAnchorName } from './retained-pane/tab-group-body-anchor'
 import { useTabGroupBodyRef } from './panel/use-tab-group-body-ref'
 import { TabStripPositionMenu, useTabStripPosition } from '../tab-bar/vertical/TabStripPositionMenu'
 import { TabGroupBodyRow } from './panel/TabGroupBodyRow'
-import { useTranslate } from '@/i18n/use-translate'
 import {
   toVisibleTabType,
   type TabGroup
@@ -28,12 +26,11 @@ import { UNFOCUSED_SPLIT_GROUP_OPACITY } from './panel/split-group-dim'
 import { useBotForWorkspace } from '../bots/bot-workspace'
 import { BotPausedBanner } from '../bots/BotPausedBanner'
 import { useWindowBackdropActive } from '@/app-shell/appearance/window-backdrop'
-import { EditorRevealFlash } from './editor-reveal/EditorRevealFlash'
 import { SplitPaneLanding } from './landing/SplitPaneLanding'
 import { isSplitLandingGroup } from '@/store/slices/tabs/split-landing-groups'
 import { holdTabStripPointerGestureUntilRelease } from '../tab-bar/strip/tab-strip-pointer-gesture'
+import { TabGroupEditorSlot } from './TabGroupEditorSlot'
 
-const EditorPanel = lazy(() => import('../editor/EditorPanel'))
 const EMPTY_GROUPS: readonly TabGroup[] = []
 const EMPTY_CLIENT_HOSTED_ROWS: readonly ClientHostedBrowserRow[] = []
 /** The panel draws attached strips; external hosts provide their single strip in shell chrome. */
@@ -73,7 +70,6 @@ export default function TabGroupPanel({
   isTabDragActive?: boolean
   hoveredTabInsertion?: HoveredTabInsertion | null
 }): React.JSX.Element {
-  const t = useTranslate()
   const rightSidebarOpen = useAppStore((state) => state.rightSidebarOpen)
   const sidebarOpen = useAppStore((state) => state.sidebarOpen)
   const reserveRightTitlebarSpace = reserveClosedExplorerToggleSpace && !rightSidebarOpen
@@ -344,7 +340,6 @@ export default function TabGroupPanel({
         <div
           ref={setBodyRef}
           data-tab-group-body-id={groupId}
-          // Why: the pane overlays paint terminals and chats above this body; only they show the backdrop.
           data-translucent-tab-body={
             activeTab?.contentType === 'terminal' ||
             (activeTab &&
@@ -357,36 +352,23 @@ export default function TabGroupPanel({
           className="relative flex-1 min-h-0 overflow-hidden"
           style={bodyAnchorStyle}
         >
-          {/* Why: empty anchor so the agent-sessions tour reads as a terminal-area tip, not toolbar chrome. */}
+          {/* Why: the empty anchor places the agent-sessions tip in terminal-area content. */}
           {isFocused ? (
             <div
               className="pointer-events-none absolute inset-x-0 top-1/4 h-px"
               data-contextual-tour-target="workspace-agent-terminal-tip"
-              // Picks the chat or terminal split step of the agent-sessions tour.
               data-active-content-type={activeTab?.contentType}
             />
           ) : null}
           {activeTab && toVisibleTabType(activeTab.contentType) === 'editor' && (
-            // Why: a capture-phase owner, so Monaco never sees the drop and the file opens as a tab here.
-            <div ref={attachEditorFileDropOwner} className="absolute inset-0 flex min-h-0 min-w-0">
-              {/* Why: split groups render editor content in a plain relative pane body, not the legacy Terminal.tsx flex column. */}
-              <Suspense
-                fallback={
-                  <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-                    {t('auto.components.tab.group.TabGroupPanel.814fb04c43', 'Loading editor...')}
-                  </div>
-                }
-              >
-                <EditorPanel
-                  activeFileId={activeTab.entityId}
-                  activeViewStateId={activeTab.id}
-                  isVisible={isVisible}
-                  isCmdSaveOwner={isFocused}
-                  markdownAnnotationsEnabled={markdownAnnotationsEnabled}
-                />
-              </Suspense>
-              <EditorRevealFlash viewStateId={activeTab.id} />
-            </div>
+            <TabGroupEditorSlot
+              activeFileId={activeTab.entityId}
+              activeViewStateId={activeTab.id}
+              isVisible={isVisible}
+              isFocused={isFocused}
+              markdownAnnotationsEnabled={markdownAnnotationsEnabled}
+              attachEditorFileDropOwner={attachEditorFileDropOwner}
+            />
           )}
 
           {showsSplitLanding ? (

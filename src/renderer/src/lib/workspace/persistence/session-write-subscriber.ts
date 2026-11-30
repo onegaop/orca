@@ -19,6 +19,11 @@ import { createBrowserSessionHandlesProjection } from './browser-session-handles
 import { createUnifiedTabSessionCache } from './workspace-session-unified-tabs'
 import { endUnifiedTabSave } from './workspace-session-launch-slots'
 import { SESSION_ROUTING_FIELDS } from './workspace-session-host-routing'
+import {
+  createReposSessionOwnershipProjection,
+  createWorktreesSessionOwnershipProjection
+} from '../ownership/worktree-catalog-ownership-equality'
+import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
 type TabsByWorktree = AppState['tabsByWorktree']
 type UnifiedTabsByWorktree = AppState['unifiedTabsByWorktree']
@@ -67,6 +72,8 @@ export function createSessionWriteSubscriber({
   let prevTabsSource: TabsByWorktree | null = null
   let prevUnifiedTabsSource: UnifiedTabsByWorktree | null = null
   let prevBrowserHandlesSource: AppState['remoteBrowserPageHandlesByPageId'] | null = null
+  let prevReposSource: AppState['repos'] | null = null
+  let prevWorktreesSource: AppState['worktreesByRepo'] | null = null
   // Pending fields are the only owed-write ledger after prev advances: per field, the workspaces whose
   // titles changed, or 'whole'. In-flight writes own their fields until ACK; failures merge them back
   // as 'whole' without replacing newer same-field edits.
@@ -87,6 +94,9 @@ export function createSessionWriteSubscriber({
   const terminalTabsProjection = createTerminalTitleScopedProjection()
   const unifiedTabsProjection = createUnifiedTitleScopedProjection()
   const browserHandlesProjection = createBrowserSessionHandlesProjection()
+  const reposOwnershipProjection = createReposSessionOwnershipProjection<AppState['repos']>()
+  const worktreesOwnershipProjection =
+    createWorktreesSessionOwnershipProjection<AppState['worktreesByRepo']>()
   const unifiedTabSessionCache = createUnifiedTabSessionCache()
   const flushPendingWrite = (): void => {
     timer = null
@@ -203,6 +213,7 @@ export function createSessionWriteSubscriber({
     if (prev === null) {
       return true
     }
+    const worktreesByRepo = selectWorktreesByRepo(state)
     for (const key of SESSION_RELEVANT_FIELDS) {
       const unchanged =
         key === 'tabsByWorktree'
@@ -211,7 +222,11 @@ export function createSessionWriteSubscriber({
             ? state.unifiedTabsByWorktree === prevUnifiedTabsSource
             : key === 'remoteBrowserPageHandlesByPageId'
               ? state.remoteBrowserPageHandlesByPageId === prevBrowserHandlesSource
-              : prev[key] === state[key]
+              : key === 'repos'
+                ? state.repos === prevReposSource
+                : key === 'worktreesByRepo'
+                  ? worktreesByRepo === prevWorktreesSource
+                  : prev[key] === state[key]
       if (!unchanged) {
         return true
       }
@@ -245,6 +260,7 @@ export function createSessionWriteSubscriber({
       armFlushTimer()
       return
     }
+    const worktreesByRepo = selectWorktreesByRepo(state)
     const next: Record<string, unknown> = {}
     for (const key of SESSION_RELEVANT_FIELDS) {
       const value = state[key]
@@ -255,7 +271,11 @@ export function createSessionWriteSubscriber({
             ? unifiedTabsProjection.project(value as UnifiedTabsByWorktree)
             : key === 'remoteBrowserPageHandlesByPageId'
               ? browserHandlesProjection(state.remoteBrowserPageHandlesByPageId)
-              : value
+              : key === 'repos'
+                ? reposOwnershipProjection(state.repos)
+                : key === 'worktreesByRepo'
+                  ? worktreesOwnershipProjection(worktreesByRepo)
+                  : value
     }
     const changedFields =
       prev === null
@@ -270,6 +290,8 @@ export function createSessionWriteSubscriber({
     prevTabsSource = state.tabsByWorktree
     prevUnifiedTabsSource = state.unifiedTabsByWorktree
     prevBrowserHandlesSource = state.remoteBrowserPageHandlesByPageId
+    prevReposSource = state.repos
+    prevWorktreesSource = worktreesByRepo
     if (changedFields.length === 0 && pendingChangedFields.size === 0) {
       return
     }

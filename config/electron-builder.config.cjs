@@ -187,11 +187,17 @@ const emojiShortcodeDatasetResource = {
 }
 // The native dependency rebuild runs after beforePack and replaces node-pty/build.
 const journalFileLockBuildDir = 'native/journal-file-lock/.build'
+const orcaSidecarBuildDir = 'native/orca-sidecar/.build'
 const commonExtraResources = [
   {
     from: `${journalFileLockBuildDir}/\${arch}`,
     to: 'bin',
     filter: ['journal-file-lock', 'journal-file-lock.exe']
+  },
+  {
+    from: `${orcaSidecarBuildDir}/\${arch}`,
+    to: 'bin',
+    filter: ['orca-sidecar', 'orca-sidecar.exe']
   },
   relayExtraResource,
   orcadTemplateExtraResource,
@@ -487,16 +493,31 @@ module.exports = {
     if (context.electronPlatformName !== 'win32') {
       ensureProviderExec(context.electronPlatformName, context.arch)
     }
-    return import('./scripts/native-build/build-journal-file-lock.mjs').then(
-      ({ buildJournalFileLock }) => {
-        const lockName =
-          context.electronPlatformName === 'win32' ? 'journal-file-lock.exe' : 'journal-file-lock'
+    return Promise.all([
+      import('./scripts/native-build/build-journal-file-lock.mjs').then(
+        ({ buildJournalFileLock }) => {
+          const lockName =
+            context.electronPlatformName === 'win32' ? 'journal-file-lock.exe' : 'journal-file-lock'
+          const arch = normalizeElectronArchitecture(context.arch)
+          buildJournalFileLock(
+            join(__dirname, '..', journalFileLockBuildDir, arch, lockName),
+            arch,
+            {
+              glibcFloor: context.electronPlatformName === 'linux' ? 'desktop' : false
+            }
+          )
+        }
+      ),
+      import('./scripts/native-build/build-orca-sidecar.mjs').then(({ buildOrcaSidecar }) => {
+        const sidecarName =
+          context.electronPlatformName === 'win32' ? 'orca-sidecar.exe' : 'orca-sidecar'
         const arch = normalizeElectronArchitecture(context.arch)
-        buildJournalFileLock(join(__dirname, '..', journalFileLockBuildDir, arch, lockName), arch, {
-          glibcFloor: context.electronPlatformName === 'linux' ? 'desktop' : false
+        buildOrcaSidecar(join(__dirname, '..', orcaSidecarBuildDir, arch, sidecarName), arch, {
+          platform: context.electronPlatformName,
+          optional: true
         })
-      }
-    )
+      })
+    ])
   },
   afterPack: async (context) => {
     if (context.electronPlatformName === 'win32') {
@@ -662,6 +683,10 @@ module.exports = {
         'journal file lock',
         context.packager
       )
+      const orcaSidecarBin = join(resourcesDir, 'bin', 'orca-sidecar')
+      if (existsSync(orcaSidecarBin)) {
+        await signMacStandaloneHelper(orcaSidecarBin, 'orca sidecar', context.packager)
+      }
       await signMacComputerUseHelper(join(resourcesDir, 'Orca Computer Use.app'), context.packager)
       await signMacOptionalCompanionApp(join(resourcesDir, 'Orca Inbox.app'), context.packager)
       const menuBarApp = join(resourcesDir, 'Orca Menu Bar.app')
