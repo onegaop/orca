@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatBotWorkerSummary, type BotWorkerSummary } from './bot-work-list'
 
-const now = Date.parse('2026-11-29T20:07:00Z')
+const now = new Date(2026, 10, 29, 20, 7).getTime()
 const clock = (at: number): string =>
   new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -31,8 +31,16 @@ describe('bot work list progress note', () => {
     expect(line(previousTurn, false)).toContain(
       ` · running checks (note from ${clock(previousTurn)}, 1m ago) · `
     )
-    const old = Date.parse('2026-11-29T08:13:00Z')
+    const old = new Date(2026, 10, 29, 8, 13).getTime()
     expect(line(old, true)).toContain(` · running checks (note from ${clock(old)}, 11h ago) · `)
+    const previousDay = new Date(2026, 10, 28, 23, 55)
+    const previousDate = previousDay.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric'
+    })
+    expect(line(previousDay.getTime(), true)).toContain(
+      `note from ${previousDate} ${clock(previousDay.getTime())}, 20h ago`
+    )
     // An older host sent no time.
     expect(line(null, false)).toContain(' · running checks (earlier note) · ')
   })
