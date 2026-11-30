@@ -10518,6 +10518,15 @@
               "fc7c945fd9": "工作区卡片布局"
             },
             "4d5b9427b5": "启用后，关闭窗口会让 Orca 继续在系统托盘中运行，而不是退出",
+            "keepRightSidebarTabAcrossWorkspaces": {
+              "title": "切换工作区时保留右侧标签",
+              "description": "切换工作区或 Bot 时，保留当前右侧标签。目标工作区没有该标签时，显示它自己的标签。",
+              "right": "右侧栏",
+              "tab": "标签",
+              "bot": "机器人",
+              "switch": "切换",
+              "panel": "面板"
+            },
             "showPinnedWorktreesInGroups": {
               "title": "也在原来的列表中显示已固定的工作树",
               "description": "已固定的工作树会保留在已固定分组中，同时也显示在全部、项目、状态和 PR 中",

@@ -11278,6 +11278,15 @@
               "detailed": "詳細",
               "fc7c945fd9": "工作區卡片版面配置"
             },
+            "keepRightSidebarTabAcrossWorkspaces": {
+              "title": "切換工作區時保留右側分頁",
+              "description": "切換工作區或 Bot 時，保留目前的右側分頁。目標工作區沒有該分頁時，顯示自己的分頁。",
+              "right": "右側欄",
+              "tab": "分頁",
+              "bot": "機器人",
+              "switch": "切換",
+              "panel": "面板"
+            },
             "showPinnedWorktreesInGroups": {
               "title": "也在原來的清單中顯示已固定的工作樹",
               "description": "已固定的工作樹會保留在「已固定」中，同時也顯示在全部、專案、狀態和 PR 中。",
