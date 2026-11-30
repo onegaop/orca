@@ -1,4 +1,5 @@
 import type React from 'react'
+import { KeepRightSidebarTabSetting } from './KeepRightSidebarTabSetting'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { DefaultProjectBadgeStyle } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { useTranslate } from '@/i18n/use-translate'
@@ -193,6 +194,7 @@ export function AppearanceSidebarSubsection({
           }
         />
       </SearchableSetting>
+      <KeepRightSidebarTabSetting settings={settings} updateSettings={updateSettings} />
     </SettingsGroupSubsection>
   )
 }
