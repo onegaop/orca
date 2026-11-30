@@ -10,7 +10,7 @@ import {
 import { startProjectChat } from './start-chat'
 import { cn } from '@/lib/class-names'
 import { useNow } from '@/lib/window-activity/use-now'
-import { formatShortTimeAgo } from '@/lib/time-format/short-time-ago'
+import { formatShortTimeAgo } from '../../../../../../shared/time-format/short-time-ago'
 import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import StatusIndicator from '../../workspace-card/surface/StatusIndicator'

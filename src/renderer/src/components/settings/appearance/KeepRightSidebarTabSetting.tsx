@@ -2,7 +2,7 @@ import type React from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
-import { getKeepRightSidebarTabAcrossWorkspacesEntry } from './appearance-sidebar-search'
+import { getKeepRightSidebarTabAcrossWorkspacesEntry } from './right-sidebar-tab-search'
 
 export function KeepRightSidebarTabSetting({
   settings,
