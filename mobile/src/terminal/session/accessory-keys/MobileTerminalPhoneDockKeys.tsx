@@ -9,7 +9,7 @@ import {
   type PressableProps,
   type ScrollViewInstance
 } from 'react-native'
-import { Delete, Image, Monitor, Paperclip, Plus } from 'lucide-react-native'
+import { Eraser, Image, Monitor, Paperclip, Plus } from '../../../components/icons/app-icons'
 import { triggerMediumImpact } from '../../../platform/haptics/haptics'
 import { useKeyboardPersistingTaps } from '../../../platform/keyboard/keyboard-persisting-taps'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
@@ -215,7 +215,7 @@ export function MobileTerminalPhoneDockKeys({
         accessibilityRole="button"
       >
         {key === BACKSPACE_KEY ? (
-          <Delete size={21} color={colors.textPrimary} strokeWidth={2} />
+          <Eraser size={21} color={colors.textPrimary} strokeWidth={2} />
         ) : (
           label(key.label)
         )}

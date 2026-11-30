@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View, type PressableProps } from 'react-native'
-import { Check, type LucideIcon } from 'lucide-react-native'
+import { Check, type AppIcon } from '../../../components/icons/app-icons'
 import { useThemedStyles } from '../../../theme/themed-styles'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { terminalDockStylesSheet } from './terminal-dock-styles'
@@ -81,7 +81,7 @@ export function PhoneDockAction({
 }: {
   touch: KeyRowTouch
   id: string
-  Icon: LucideIcon
+  Icon: AppIcon
   text: string
   width: number
   disabled: boolean

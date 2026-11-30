@@ -18,12 +18,12 @@ vi.mock('../../../i18n/use-mobile-translation', () => ({
   useMobileTranslation: () => (_key: string, fallback: string, args?: Record<string, string>) =>
     fallback.replace(/{{(\w+)}}/g, (match, name) => args?.[name] ?? match)
 }))
-vi.mock('lucide-react-native', () => {
+vi.mock('../../../components/icons/app-icons', () => {
   const Icon = () => null
   return {
     Check: Icon,
     ClipboardPaste: Icon,
-    Delete: Icon,
+    Eraser: Icon,
     Ellipsis: Icon,
     Image: Icon,
     Lock: Icon,

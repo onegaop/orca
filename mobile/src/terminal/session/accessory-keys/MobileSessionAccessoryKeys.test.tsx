@@ -25,7 +25,8 @@ vi.mock('react-native', () => ({
 vi.mock('../../../components/icons/app-icons', () => ({
   ClipboardPaste: 'ClipboardPaste',
   Eraser: 'Delete',
-  Ellipsis: 'Ellipsis'
+  Ellipsis: 'Ellipsis',
+  Lock: 'Lock'
 }))
 vi.mock('expo-haptics', () => ({}))
 vi.mock('../../../i18n/use-mobile-translation', () => ({

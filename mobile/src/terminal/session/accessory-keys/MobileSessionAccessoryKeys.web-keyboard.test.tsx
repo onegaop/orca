@@ -15,10 +15,11 @@ vi.mock('../../../i18n/use-mobile-translation', () => ({
   useMobileTranslation: () => (_key: string, fallback: string) => fallback
 }))
 // The tablet row's Paste and ⋯ icons draw with SVG, which has nothing to do with these keys.
-vi.mock('lucide-react-native', () => ({
+vi.mock('../../../components/icons/app-icons', () => ({
   ClipboardPaste: () => null,
-  Delete: () => null,
-  Ellipsis: () => null
+  Eraser: () => null,
+  Ellipsis: () => null,
+  Lock: () => null
 }))
 // Agent icons load images; Smart Rail stays off here.
 vi.mock('./MobileSessionSmartKeys', () => ({ MobileSessionSmartKeys: () => null }))
