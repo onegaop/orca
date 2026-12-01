@@ -69,7 +69,8 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       ...BOT_NOTES,
       "Run from a bot's chat it lists that bot's own chats, this one marked; --bot lists another bot's. Each row starts with the chat's id, the only thing --chat takes; the title only helps match your owner's words.",
-      'Earlier Home Chats, closed when a new one started, take no mail and are hidden; --all shows them too.',
+      "A chat waiting on a person's approval carries `pendingApproval` ({ tool, summary, requestedAt }) in JSON and a `needs approval:` line in text; the summary gives the approval category and keeps parameters in the approval card.",
+      'Earlier Home Chats, closed when a new one started, take no mail and are hidden; --all shows them too, without approval details.',
       '`orca orchestration send --to bot:<name> --chat <id> --type question|handoff` mails that chat instead of the Home Chat, and its answer comes back to you the same way. Your own other chats take mail too, --chat new starts a new one titled from --subject, and with no --chat it lands in the Home Chat; only the chat you send from is refused.'
     ]
   },
