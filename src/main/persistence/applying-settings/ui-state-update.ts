@@ -1,3 +1,4 @@
+import { normalizeBotSquadFolds, normalizeBotSquads } from '../../../shared/bots/bot-squads'
 import { normalizeGitGraphFilters } from '../../../shared/git/history/git-graph-filters'
 import { normalizeExplorerDisplayRootByWorktree } from '../../../shared/file-listing/file-explorer-display-root'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -124,6 +125,12 @@ export function updatePersistedUI(
     projectOrderBy: sanitizedUpdates.projectOrderBy
       ? normalizeProjectOrderBy(sanitizedUpdates.projectOrderBy)
       : normalizeProjectOrderBy(operations.state.ui?.projectOrderBy),
+    ...(durableUpdates.botSquads !== undefined
+      ? { botSquads: normalizeBotSquads(durableUpdates.botSquads) }
+      : {}),
+    ...(durableUpdates.botSquadFolds !== undefined
+      ? { botSquadFolds: normalizeBotSquadFolds(durableUpdates.botSquadFolds) }
+      : {}),
     activeView: currentUI.activeView,
     rightSidebarTab: nextRightSidebarTab,
     rightSidebarExplorerView: nextRightSidebarExplorerView,

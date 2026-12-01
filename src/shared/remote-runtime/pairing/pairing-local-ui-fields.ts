@@ -31,6 +31,8 @@ export const PAIRING_LOCAL_UI_FIELDS = [
   'hideBotCreatedWorkspaces',
   'botSidebarView',
   'botChatFolds',
+  'botSquads',
+  'botSquadFolds',
   'agentsShowChildAgents',
   'agentsCompactMode',
   'agentsShowSearch',
