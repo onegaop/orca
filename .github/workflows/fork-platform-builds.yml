@@ -2,18 +2,26 @@ name: Fork macOS Intel and Windows builds
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      source_sha:
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: fork-platform-builds-${{ github.ref }}
+  group: fork-platform-builds-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
   package:
     name: ${{ matrix.label }}
-    if: github.repository == 'onegaop/orca' && github.ref == 'refs/heads/main'
+    if: github.repository == 'onegaop/orca' && (inputs.source_sha != '' || github.ref == 'refs/heads/main')
     strategy:
       fail-fast: false
       matrix:
@@ -29,13 +37,22 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
-      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      ORCA_BUILD_COMMIT: ${{ inputs.source_sha || github.sha }}
+      ORCA_LOCAL_BUILD_VERSION: ${{ inputs.version }}
       NODE_OPTIONS: --max-old-space-size=4096
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
+      - name: Check source and release version
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ORCA_BUILD_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$(git rev-parse HEAD)" == "$ORCA_BUILD_COMMIT" ]]
+          [[ -z "$ORCA_LOCAL_BUILD_VERSION" || "$ORCA_LOCAL_BUILD_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
       - uses: pnpm/setup@v2
         with:
           install: false
@@ -72,6 +89,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$(lipo -archs 'dist/mac/Orca.app/Contents/MacOS/Orca')" = x86_64
+          if [[ -n "$ORCA_LOCAL_BUILD_VERSION" ]]; then
+            actual=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 'dist/mac/Orca.app/Contents/Info.plist')
+            [[ "$actual" == "$ORCA_LOCAL_BUILD_VERSION" ]]
+          fi
           codesign --verify --deep --strict 'dist/mac/Orca.app'
           hdiutil verify dist/orca-macos-x64.dmg
       - name: Verify Windows PE and installer
@@ -92,14 +113,21 @@ jobs:
           } finally {
             $stream.Dispose()
           }
+          if ($env:ORCA_LOCAL_BUILD_VERSION) {
+            $actual = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+            if ($actual -ne $env:ORCA_LOCAL_BUILD_VERSION -and $actual -ne "$($env:ORCA_LOCAL_BUILD_VERSION).0") {
+              throw "Windows product version '$actual' does not match '$env:ORCA_LOCAL_BUILD_VERSION'"
+            }
+          }
           if ((Get-Item -LiteralPath 'dist/orca-windows-setup.exe').Length -le 0) {
             throw "Empty Windows installer"
           }
       - name: Upload installer as a build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: orca-${{ matrix.platform }}-x64-${{ github.sha }}
+          name: orca-${{ matrix.platform }}-x64-${{ inputs.source_sha || github.sha }}
           path: dist/${{ matrix.installer }}
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+          overwrite: true

@@ -1,6 +1,6 @@
-name: Fork macOS Release (arm64)
+name: Fork Desktop Release (macOS and Windows)
 
-run-name: Fork macOS Release ${{ inputs.version || github.ref_name }}
+run-name: Fork Desktop Release ${{ inputs.version || github.ref_name }}
 
 on:
   workflow_dispatch:
@@ -46,22 +46,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-release:
+  resolve:
     if: github.repository == 'onegaop/orca'
-    runs-on: macos-26
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     outputs:
-      ios-version: ${{ steps.meta.outputs.ios_version }}
-    timeout-minutes: 60
-    env:
-      ORCA_BACKGROUND_LAUNCH: '1'
-      ORCA_WEEKLY_RELEASE: '1'
-      NODE_OPTIONS: --max-old-space-size=4096
+      skip: ${{ steps.meta.outputs.skip }}
+      version: ${{ steps.meta.outputs.version }}
+      ios_version: ${{ steps.meta.outputs.ios_version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      prev_tag: ${{ steps.meta.outputs.prev_tag }}
+      commit_short: ${{ steps.meta.outputs.commit_short }}
+      source_sha: ${{ steps.meta.outputs.source_sha }}
+      title: ${{ steps.meta.outputs.title }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
 
       - name: Resolve release version and guard duplicates
         id: meta
@@ -123,8 +128,9 @@ jobs:
           fi
 
           commit_short="$(git rev-parse --short=12 HEAD)"
-          title="${INPUT_TITLE:-Orca ${tag} · macOS Apple Silicon}"
+          title="${INPUT_TITLE:-Orca ${tag} · macOS + Windows}"
 
+          echo "source_sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
           echo "skip=false" >>"$GITHUB_OUTPUT"
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "ios_version=${version%%-*}" >>"$GITHUB_OUTPUT"
@@ -134,14 +140,32 @@ jobs:
           echo "title=$title" >>"$GITHUB_OUTPUT"
           echo "Resolved release: tag=$tag version=$version commit=$commit_short prev_tag=${prev_tag:-none} dry_run=${DRY_RUN:-false}"
 
+  build-apple-silicon:
+    needs: resolve
+    if: needs.resolve.outputs.skip == 'false'
+    permissions:
+      contents: read
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_WEEKLY_RELEASE: '1'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
       - name: Setup pnpm
-        if: steps.meta.outputs.skip != 'true'
         uses: pnpm/setup@v2
         with:
           install: false
 
       - name: Setup Node.js
-        if: steps.meta.outputs.skip != 'true'
         uses: actions/setup-node@v6
         with:
           node-version-file: package.json
@@ -151,19 +175,16 @@ jobs:
             mobile/pnpm-lock.yaml
 
       - name: Configure Node runtime cache path
-        if: steps.meta.outputs.skip != 'true'
         shell: bash
         run: echo "ORCA_NODE_RUNTIME_CACHE_DIR=$HOME/Library/Caches/orca-node-runtime" >>"$GITHUB_ENV"
 
       - name: Cache pinned Node runtime
-        if: steps.meta.outputs.skip != 'true'
         uses: actions/cache@v5
         with:
           path: ~/Library/Caches/orca-node-runtime
           key: orca-node-runtime-mac-${{ hashFiles('src/shared/node-runtime/node-runtime-pin.ts') }}
 
       - name: Cache electron-builder downloads
-        if: steps.meta.outputs.skip != 'true'
         uses: actions/cache@v5
         with:
           path: |
@@ -174,7 +195,6 @@ jobs:
             electron-builder-mac-arm64-
 
       - name: Import macOS signing certificate (optional)
-        if: steps.meta.outputs.skip != 'true'
         id: sign
         shell: bash
         env:
@@ -230,7 +250,6 @@ jobs:
           echo "ORCA_COMPUTER_MACOS_SIGN_IDENTITY=$fingerprint" >>"$GITHUB_ENV"
 
       - name: Install dependencies
-        if: steps.meta.outputs.skip != 'true'
         uses: nick-fields/retry@v4
         with:
           timeout_minutes: 10
@@ -239,15 +258,12 @@ jobs:
           command: pnpm install --frozen-lockfile --cpu=current,arm64
 
       - name: Install mobile dependencies
-        if: steps.meta.outputs.skip != 'true'
         uses: ./.github/actions/install-mobile-dependencies
 
       - name: Verify macOS entitlements
-        if: steps.meta.outputs.skip != 'true'
         run: pnpm verify:macos-entitlements
 
       - name: Build native helpers & Orca Inbox
-        if: steps.meta.outputs.skip != 'true'
         id: inbox
         shell: bash
         run: |
@@ -261,18 +277,16 @@ jobs:
           echo "Built Orca Inbox v$inbox_ver"
 
       - name: Build desktop, CLI, web, and mobile-web assets
-        if: steps.meta.outputs.skip != 'true'
         env:
-          ORCA_LOCAL_BUILD_VERSION: ${{ steps.meta.outputs.version }}
-          ORCA_BUILD_COMMIT: ${{ steps.meta.outputs.commit_short }}
+          ORCA_LOCAL_BUILD_VERSION: ${{ needs.resolve.outputs.version }}
+          ORCA_BUILD_COMMIT: ${{ needs.resolve.outputs.commit_short }}
         run: pnpm run build:desktop:assets
 
       - name: Package macOS arm64 artifacts
-        if: steps.meta.outputs.skip != 'true'
         shell: bash
         env:
-          ORCA_LOCAL_BUILD_VERSION: ${{ steps.meta.outputs.version }}
-          ORCA_BUILD_COMMIT: ${{ steps.meta.outputs.commit_short }}
+          ORCA_LOCAL_BUILD_VERSION: ${{ needs.resolve.outputs.version }}
+          ORCA_BUILD_COMMIT: ${{ needs.resolve.outputs.commit_short }}
           ORCA_PACKAGE_OUTPUT_DIR: ${{ runner.temp }}/orca-release-out
           INBOX_VERSION: ${{ steps.inbox.outputs.version }}
         run: |
@@ -288,7 +302,6 @@ jobs:
           ls -lh "$ORCA_PACKAGE_OUTPUT_DIR"
 
       - name: Verify packaged mobile web update bundle
-        if: steps.meta.outputs.skip != 'true'
         shell: bash
         env:
           OUT: ${{ runner.temp }}/orca-release-out
@@ -302,11 +315,10 @@ jobs:
           ' "$packaged"
 
       - name: Verify codesign, bundled CLI, update feed, and SHA-512
-        if: steps.meta.outputs.skip != 'true'
         shell: bash
         env:
           OUT: ${{ runner.temp }}/orca-release-out
-          VERSION: ${{ steps.meta.outputs.version }}
+          VERSION: ${{ needs.resolve.outputs.version }}
           INBOX_VERSION: ${{ steps.inbox.outputs.version }}
           SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
           DRY_RUN: ${{ inputs.dry_run }}
@@ -357,12 +369,11 @@ jobs:
           '
 
       - name: Generate release notes
-        if: steps.meta.outputs.skip != 'true' && inputs.dry_run != true
         shell: bash
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
+          VERSION: ${{ needs.resolve.outputs.version }}
           INBOX_VERSION: ${{ steps.inbox.outputs.version }}
-          PREV_TAG: ${{ steps.meta.outputs.prev_tag }}
+          PREV_TAG: ${{ needs.resolve.outputs.prev_tag }}
           CUSTOM_NOTES: ${{ inputs.notes }}
           SIGNED: ${{ steps.sign.outputs.signed }}
         run: |
@@ -376,7 +387,7 @@ jobs:
               sign_label="Apple Development"
             fi
             {
-              echo "## Orca 自编版 ${VERSION} · macOS Apple Silicon"
+              echo "## Orca 自编版 ${VERSION} · macOS + Windows"
               echo ""
               echo "### 本次变更"
               if [[ -n "$PREV_TAG" ]]; then
@@ -388,6 +399,8 @@ jobs:
               fi
               echo ""
               echo "### 产物说明"
+              echo "- Intel Mac：orca-macos-x64.dmg（ad hoc 签名，未公证，手动安装）。"
+              echo "- Windows x64：orca-windows-setup.exe（未签名，手动安装）。"
               echo "- \`orca-macos-arm64.dmg\` / \`Orca-${VERSION}-arm64-mac.zip\`：Apple Silicon 主安装包与自动更新包（内置 Orca Inbox ${INBOX_VERSION}，签名方式：${sign_label}）。"
               echo "- \`Orca-Inbox-${INBOX_VERSION}-arm64-mac.zip\`：独立版 Orca Inbox（v${INBOX_VERSION}）。"
               echo "- \`latest-mac.yml\` 与 \`.blockmap\`：桌面端自动更新清单与差分块索引。"
@@ -395,79 +408,136 @@ jobs:
           fi
           cat "$notes_file"
 
-      - name: Tag and publish GitHub Release
-        if: steps.meta.outputs.skip != 'true' && inputs.dry_run != true
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OUT: ${{ runner.temp }}/orca-release-out
-          TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
-          INBOX_VERSION: ${{ steps.inbox.outputs.version }}
-          TITLE: ${{ steps.meta.outputs.title }}
-          EVENT_NAME: ${{ github.event_name }}
-          MARK_LATEST: ${{ inputs.mark_latest }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            git tag "$TAG" HEAD
-            git push origin "refs/tags/${TAG}"
-          fi
-
-          gh release create "$TAG" \
-            -R "$GITHUB_REPOSITORY" \
-            --draft \
-            --title "$TITLE" \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
-            "$OUT/latest-mac.yml" \
-            "$OUT/Orca-${VERSION}-arm64-mac.zip" \
-            "$OUT/Orca-${VERSION}-arm64-mac.zip.blockmap" \
-            "$OUT/orca-macos-arm64.dmg" \
-            "$OUT/orca-macos-arm64.dmg.blockmap" \
-            "$OUT/Orca-Inbox-${INBOX_VERSION}-arm64-mac.zip"
-
-          latest_flag="--latest=true"
-          if [[ "$MARK_LATEST" == "false" ]]; then
-            latest_flag="--latest=false"
-          fi
-          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false "$latest_flag"
-
-          {
-            echo "### 🎉 Orca ${TAG} 发布成功"
-            echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
-            echo "- 内置 Orca Inbox: \`v${INBOX_VERSION}\`"
-            echo "- 签名证书指纹: \`${CSC_NAME:-ad-hoc}\`"
-          } >>"$GITHUB_STEP_SUMMARY"
-
-      - name: Upload dry-run artifacts
-        if: steps.meta.outputs.skip != 'true' && inputs.dry_run == true
+      - name: Upload verified Apple Silicon artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: orca-fork-mac-arm64-${{ steps.meta.outputs.version }}
+          name: orca-fork-mac-arm64-${{ needs.resolve.outputs.version }}
           path: |
+            ${{ runner.temp }}/release-notes.md
             ${{ runner.temp }}/orca-release-out/latest-mac.yml
-            ${{ runner.temp }}/orca-release-out/Orca-${{ steps.meta.outputs.version }}-arm64-mac.zip
-            ${{ runner.temp }}/orca-release-out/Orca-${{ steps.meta.outputs.version }}-arm64-mac.zip.blockmap
+            ${{ runner.temp }}/orca-release-out/Orca-${{ needs.resolve.outputs.version }}-arm64-mac.zip
+            ${{ runner.temp }}/orca-release-out/Orca-${{ needs.resolve.outputs.version }}-arm64-mac.zip.blockmap
             ${{ runner.temp }}/orca-release-out/orca-macos-arm64.dmg
             ${{ runner.temp }}/orca-release-out/orca-macos-arm64.dmg.blockmap
             ${{ runner.temp }}/orca-release-out/Orca-Inbox-${{ steps.inbox.outputs.version }}-arm64-mac.zip
           if-no-files-found: error
           retention-days: 3
+          compression-level: 0
+          overwrite: true
 
       - name: Clean up temporary signing keychain
         if: always() && steps.sign.outputs.keychain_path != ''
         shell: bash
         run: security delete-keychain "${{ steps.sign.outputs.keychain_path }}" || true
 
+  build-intel-and-windows:
+    needs: resolve
+    if: needs.resolve.outputs.skip == 'false'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/fork-platform-builds.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+      source_sha: ${{ needs.resolve.outputs.source_sha }}
+
+  publish:
+    name: Publish all three desktop installers
+    needs: [resolve, build-apple-silicon, build-intel-and-windows]
+    if: needs.resolve.outputs.skip == 'false' && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: orca-fork-mac-arm64-${{ needs.resolve.outputs.version }}
+          path: release/arm64
+      - uses: actions/download-artifact@v8
+        with:
+          name: orca-mac-x64-${{ needs.resolve.outputs.source_sha }}
+          path: release/intel
+      - uses: actions/download-artifact@v8
+        with:
+          name: orca-win-x64-${{ needs.resolve.outputs.source_sha }}
+          path: release/windows
+      - name: Verify and publish the combined release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          TITLE: ${{ needs.resolve.outputs.title }}
+          SOURCE_SHA: ${{ needs.resolve.outputs.source_sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          MARK_LATEST: ${{ inputs.mark_latest }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$REF_NAME" == main ]]
+            [[ "$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)" == "$SOURCE_SHA" ]] || {
+              echo "::error::main advanced before publishing; rerun for the current source"
+              exit 1
+            }
+          else
+            [[ "$(gh api "repos/$repo/commits/$TAG" --jq .sha)" == "$SOURCE_SHA" ]]
+          fi
+          shopt -s nullglob
+          inbox=(release/arm64/Orca-Inbox-*-arm64-mac.zip)
+          [[ "${#inbox[@]}" -eq 1 ]]
+          assets=(
+            release/arm64/latest-mac.yml
+            "release/arm64/Orca-${VERSION}-arm64-mac.zip"
+            "release/arm64/Orca-${VERSION}-arm64-mac.zip.blockmap"
+            release/arm64/orca-macos-arm64.dmg
+            release/arm64/orca-macos-arm64.dmg.blockmap
+            "${inbox[0]}"
+            release/intel/orca-macos-x64.dmg
+            release/windows/orca-windows-setup.exe
+          )
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          if state="$(gh release view "$TAG" -R "$repo" --json isDraft,targetCommitish 2>/dev/null)"; then
+            jq -e --arg sha "$SOURCE_SHA" '.isDraft and .targetCommitish == $sha' <<<"$state" >/dev/null
+          else
+            gh release create "$TAG" -R "$repo" --draft --latest=false --target "$SOURCE_SHA" \
+              --title "$TITLE" --notes-file release/arm64/release-notes.md
+          fi
+          for asset in "${assets[@]}"; do
+            name="${asset##*/}"
+            expected="sha256:$(sha256sum "$asset" | cut -d ' ' -f 1)"
+            entries="$(gh release view "$TAG" -R "$repo" --json assets)"
+            if ! jq -e --arg name "$name" '.assets | any(.name == $name)' <<<"$entries" >/dev/null; then
+              gh release upload "$TAG" "$asset" -R "$repo"
+            fi
+            actual="$(gh release view "$TAG" -R "$repo" --json assets | jq -r --arg name "$name" '.assets[] | select(.name == $name and .state == "uploaded") | .digest')"
+            [[ "$actual" == "$expected" ]] || {
+              echo "::error::Draft Release asset validation failed: $name"
+              exit 1
+            }
+          done
+          latest="--latest=true"
+          if [[ "$MARK_LATEST" == "false" ]]; then latest="--latest=false"; fi
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)" == "$SOURCE_SHA" ]]
+          fi
+          gh release edit "$TAG" -R "$repo" --draft=false "$latest"
+          [[ "$(gh api "repos/$repo/commits/$TAG" --jq .sha)" == "$SOURCE_SHA" ]]
+          if [[ "$latest" == "--latest=true" ]]; then
+            [[ "$(gh api "repos/$repo/releases/latest" --jq .tag_name)" == "$TAG" ]]
+          fi
+          echo "Published https://github.com/$repo/releases/tag/$TAG (Apple Silicon, Intel, Windows)" >>"$GITHUB_STEP_SUMMARY"
+
   ios-testflight:
     name: Upload iOS to TestFlight
-    needs: build-and-release
-    if: ${{ github.repository == 'onegaop/orca' && inputs.dry_run != true && needs.build-and-release.outputs.ios-version != '' }}
+    needs: [resolve, publish]
+    if: ${{ github.repository == 'onegaop/orca' && inputs.dry_run != true && needs.resolve.outputs.ios_version != '' }}
     permissions:
       contents: read
     uses: ./.github/workflows/mobile-ios-release.yml
     with:
-      release_version: ${{ needs.build-and-release.outputs.ios-version }}
+      release_version: ${{ needs.resolve.outputs.ios_version }}
     secrets:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
