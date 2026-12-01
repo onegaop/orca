@@ -2533,6 +2533,21 @@
       "keywordProfile": "browser profile",
       "keywordSignIn": "sign in"
     },
+    "agentSessionMap": {
+      "detail": {
+        "resolution": {
+          "cancelled": "cancelled",
+          "pending": "pending",
+          "resolved": "resolved"
+        },
+        "turnState": {
+          "completed": "Completed",
+          "interrupted": "Interrupted",
+          "running": "Running",
+          "unverifiable": "Unverifiable"
+        }
+      }
+    },
     "native-chat": {
       "agentMessage": {
         "foldedCount_one": "{{count}} messages",
@@ -3473,21 +3488,6 @@
           "line_other": "Unsaved edits in {{count}} files will be discarded: {{files}}"
         }
       }
-    },
-    "agentSessionMap": {
-      "detail": {
-        "resolution": {
-          "cancelled": "cancelled",
-          "pending": "pending",
-          "resolved": "resolved"
-        },
-        "turnState": {
-          "completed": "Completed",
-          "interrupted": "Interrupted",
-          "running": "Running",
-          "unverifiable": "Unverifiable"
-        }
-      }
     }
   },
   "dashboard": {
@@ -3772,11 +3772,6 @@
         "previewOpenFailed": "could not open review file",
         "sendingDisabled": "sending diagnostics is disabled",
         "sendingNotConfigured": "sending diagnostics is not configured for this build"
-      }
-    },
-    "general": {
-      "about": {
-        "title": "Orca Updates"
       }
     },
     "mcp": {

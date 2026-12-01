@@ -2526,8 +2526,7 @@
         "on": "On in this folder",
         "add": "Add a server for this folder",
         "files": "From this folder’s files"
-      },
-      "unreadable": "Saved sign-in or key can’t be opened on this computer"
+      }
     },
     "floatingWorkspace": {
       "panelOpacity": "Floating panel opacity",
