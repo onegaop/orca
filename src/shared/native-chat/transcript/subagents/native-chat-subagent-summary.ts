@@ -120,7 +120,9 @@ export function summarizeSubagentGroup(
 }
 
 /** Every working run ends at now, so together they cover one span from the
- *  earliest of them; only settled time before that span adds to it. */
+ *  earliest of them; only settled time before that span adds to it. An agent's
+ *  earlier runs have no times, so they count only as its own work: the group
+ *  reads at least as long as any one agent, never longer than it worked. */
 function subagentClockStart(
   agents: readonly NativeChatSubagentEntry[],
   settledAt: number | null
@@ -144,10 +146,36 @@ function subagentClockStart(
     covered += Math.max(0, Math.min(end, cutoff) - Math.max(start, reach))
     reach = Math.max(reach, end)
   }
-  if (liveFrom !== null) {
-    return liveFrom - covered
+  let start =
+    liveFrom !== null
+      ? liveFrom - covered
+      : settledAt === null || runs.length === 0
+        ? null
+        : settledAt - covered
+  for (const agent of start === null ? [] : agents) {
+    const own = subagentWorkStartedAt(agent)
+    if (own === null || own === agent.startedAt) {
+      continue
+    }
+    if (normalizeSubagentState(agent.state) === 'working') {
+      start = Math.min(start!, own)
+      continue
+    }
+    if (typeof agent.settledAt !== 'number') {
+      continue
+    }
+    const total = Math.max(0, agent.settledAt - own)
+    if (liveFrom !== null) {
+      // Only its work before the live span adds to it: the rest may overlap the live runs.
+      start = Math.min(
+        start!,
+        liveFrom - Math.max(0, total - Math.max(0, agent.settledAt - liveFrom))
+      )
+    } else if (settledAt !== null) {
+      start = Math.min(start!, settledAt - total)
+    }
   }
-  return settledAt === null || runs.length === 0 ? null : settledAt - covered
+  return start
 }
 
 /** Empty rosters draw no row despite schema acceptance; counting them as renderable reserves a blank transcript gap. */
@@ -203,12 +231,14 @@ export type NativeChatSubagentElapsedTiming = {
 
 /** Resolve elapsed-clock bounds: live runs fall back to client mount time; settled runs require both timestamps. */
 export function subagentElapsedTiming(
-  agent: Pick<NativeChatSubagentEntry, 'state' | 'startedAt' | 'settledAt'>,
+  agent: Pick<NativeChatSubagentEntry, 'state' | 'startedAt' | 'settledAt' | 'earlierRunsMs'>,
   fallbackStartedAt?: number | null
 ): NativeChatSubagentElapsedTiming | null {
   const counting = normalizeSubagentState(agent.state) === 'working'
   const startedAt =
-    typeof agent.startedAt === 'number' && Number.isFinite(agent.startedAt) ? agent.startedAt : null
+    typeof agent.startedAt === 'number' && Number.isFinite(agent.startedAt)
+      ? subagentWorkStartedAt(agent)
+      : null
   if (counting) {
     const liveStart =
       startedAt ??
@@ -223,4 +253,16 @@ export function subagentElapsedTiming(
     return null
   }
   return { startedAt, settledAt: Math.max(startedAt, settledAt), counting: false }
+}
+
+/** Where a subagent's clock starts: its earlier runs count as worked just before its latest one,
+ *  so a child a follow-up woke reads all its work, as its tokens do. Null when its start is unknown. */
+export function subagentWorkStartedAt(
+  agent: Pick<NativeChatSubagentEntry, 'startedAt' | 'earlierRunsMs'>
+): number | null {
+  if (typeof agent.startedAt !== 'number') {
+    return null
+  }
+  const earlier = agent.earlierRunsMs
+  return agent.startedAt - (typeof earlier === 'number' && Number.isFinite(earlier) ? earlier : 0)
 }

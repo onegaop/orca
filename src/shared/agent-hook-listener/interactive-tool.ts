@@ -3,6 +3,7 @@ import type { ToolSnapshot } from './listener-event'
 import { parseAgentHookJson } from './request-body'
 import { readString, toolUpdate } from './tool-input-preview'
 import { normalizeHookEventName } from './provider-event-names'
+import { ellipsizeCodeUnits } from '../text/surrogate-safe-text-slice'
 
 /** Clear failed-tool metadata so compact rows show the error instead of an in-flight tool. */
 export function clearActiveToolFieldsUpdate(): ToolSnapshot {
@@ -34,12 +35,12 @@ export function summarizeApprovalInput(toolInput: unknown): string {
       obj.url ??
       obj.pattern
     if (typeof direct === 'string' && direct.length > 0) {
-      return direct.length > 200 ? `${direct.slice(0, 200)}…` : direct
+      return ellipsizeCodeUnits(direct, 200)
     }
   }
   try {
     const json = JSON.stringify(toolInput) ?? ''
-    return json.length > 200 ? `${json.slice(0, 200)}…` : json
+    return ellipsizeCodeUnits(json, 200)
   } catch {
     return ''
   }

@@ -1,8 +1,5 @@
+import type { UiRuntimeFileEvents } from './ui-runtime-file-events'
 import type { SleepingMailUiApi } from './ui-sleeping-mail-api'
-import type {
-  RuntimeEditorTabReveal,
-  RuntimeFileOpenPosition
-} from '../../../shared/file-access/runtime-editor-file-open'
 import type {
   UIZoomDirection,
   UIZoomRegion
@@ -35,7 +32,6 @@ import type {
   AgentPaneActivityReply,
   AgentPaneActivityRequest
 } from '../../../shared/agent-status/presentation/agent-list-status'
-import type { RuntimeNavigationTarget } from '../../../shared/remote-runtime/session-graph/runtime-navigation'
 import type {
   ProjectMovePauseRequest,
   ProjectMovePauseResponse
@@ -116,7 +112,10 @@ export type UiCommandEventApi = {
   onOpenFeatureTour: (callback: () => void) => () => void
   onOpenCrashReport: (callback: () => void) => () => void
   onToggleLeftSidebar: (callback: () => void) => () => void
-  onToggleRightSidebar: (callback: () => void) => () => void
+  /** `preferBrowserAddressBar` is set when the shortcut also matches `browser.focusAddressBar`. */
+  onToggleRightSidebar: (
+    callback: (options?: { preferBrowserAddressBar?: boolean }) => void
+  ) => () => void
   /** `openOnly` comes from the View menu item, which opens but never closes the palette. */
   onToggleWorktreePalette: (callback: (options?: { openOnly?: boolean }) => void) => () => void
   onToggleFloatingTerminal: (callback: () => void) => () => void
@@ -154,7 +153,12 @@ export type UiCommandEventApi = {
   ) => () => void
   replyTabSetProfile: (reply: { requestId: string; error?: string }) => void
   onRequestTabClose: (
-    callback: (data: { requestId: string; tabId: string | null; worktreeId?: string }) => void
+    callback: (data: {
+      requestId: string
+      tabId: string | null
+      worktreeId?: string
+      allowClientHosted?: boolean
+    }) => void
   ) => () => void
   replyTabClose: (reply: {
     requestId: string
@@ -278,28 +282,6 @@ export type UiCommandEventApi = {
     callback: (request: TerminalPaneMoveToNewTabRequest) => void
   ) => () => void
   replyTerminalPaneMoveToNewTab?: (reply: TerminalPaneMoveToNewTabReply) => void
-  onOpenFileFromMobile: (
-    callback: (data: {
-      worktreeId: string
-      filePath: string
-      relativePath: string
-      runtimeEnvironmentId?: string | null
-      navigation?: RuntimeNavigationTarget
-      position?: RuntimeFileOpenPosition
-    }) => void
-  ) => () => void
-  onRevealEditorTabFromRuntime: (callback: (data: RuntimeEditorTabReveal) => void) => () => void
-  onOpenDiffFromMobile: (
-    callback: (data: {
-      worktreeId: string
-      filePath: string
-      relativePath: string
-      staged: boolean
-      oldPath?: string
-      runtimeEnvironmentId?: string | null
-      navigation?: RuntimeNavigationTarget
-    }) => void
-  ) => () => void
   onCloseTerminal: (callback: (target: TerminalSurfaceCloseTarget) => void) => () => void
   onTerminalTabCloseRequest: (callback: (request: TerminalTabCloseRequest) => void) => () => void
   respondTerminalTabClose: (response: TerminalTabCloseResponse) => void
@@ -310,4 +292,5 @@ export type UiCommandEventApi = {
   onRegionZoom: (callback: (region: UIZoomRegion, direction: UIZoomDirection) => void) => () => void
   onTerminalZoom: (callback: (direction: 'in' | 'out' | 'reset') => void) => () => void
   onSystemResumed: (callback: () => void) => () => void
-} & SleepingMailUiApi
+} & SleepingMailUiApi &
+  UiRuntimeFileEvents

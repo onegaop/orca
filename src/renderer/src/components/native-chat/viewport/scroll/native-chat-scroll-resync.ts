@@ -1,3 +1,4 @@
+import type { ProgrammaticScrollMarks } from '@/lib/list-interaction/virtualized-scrolling/programmatic-scroll-marks'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { hasMeasurableViewport } from './native-chat-autoscroll'
 
@@ -153,4 +154,65 @@ export function useNativeChatScrollResync({
     restoreScrollOffset,
     scrollRef
   ])
+}
+
+export function useNativeChatVirtualScrollResync({
+  scrollRef,
+  isVisible,
+  isAlignPending,
+  virtualizer,
+  programmaticScrollMarks,
+  restoreScrollOffset
+}: {
+  scrollRef: React.RefObject<HTMLDivElement | null>
+  isVisible: boolean
+  isAlignPending: () => boolean
+  virtualizer: { scrollOffset: number | null }
+  programmaticScrollMarks: ProgrammaticScrollMarks
+  restoreScrollOffset: (offset: number) => void
+}): void {
+  const readVirtualizerScrollOffset = useCallback(() => virtualizer.scrollOffset, [virtualizer])
+
+  const hasPendingProgrammaticScroll = useCallback(
+    (offset: number): boolean => {
+      const container = scrollRef.current
+      if (!container) {
+        return false
+      }
+      return programmaticScrollMarks.hasPendingScrollOffset(
+        offset,
+        Math.max(0, container.scrollHeight - container.clientHeight)
+      )
+    },
+    [programmaticScrollMarks, scrollRef]
+  )
+
+  const resyncLostScrollOffset = useNativeChatScrollResync({
+    scrollRef,
+    isVisible,
+    isAlignPending,
+    readVirtualOffset: readVirtualizerScrollOffset,
+    hasPendingProgrammaticScroll,
+    restoreScrollOffset
+  })
+
+  // A layout change can drop the scroller's offset without a scroll event; the virtualizer still
+  // holds the reader's place, so the transcript puts the scroller back where it belongs.
+  useLayoutEffect(() => {
+    resyncLostScrollOffset()
+  })
+
+  useEffect(() => {
+    const element = scrollRef.current
+    if (!element || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    // Moving a pane's DOM leaves the scroller with no offset and no scroll event; its size settles
+    // a frame later, which is when the transcript can tell that the offset is gone.
+    const observer = new ResizeObserver(() => {
+      resyncLostScrollOffset()
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [resyncLostScrollOffset, scrollRef])
 }

@@ -45,6 +45,7 @@ export function DiffSectionItem({
   openSection,
   openSectionTitle,
   onOpenPreview,
+  previewTarget,
   renderHeaderTrailingContent,
   onAddLineComment,
   addLineCommentLabel,
@@ -253,6 +254,7 @@ export function DiffSectionItem({
   useEffect(() => {
     loadSection(index)
   }, [index, loadSection])
+  const sectionPreviewTarget = previewTarget?.(section) ?? null
 
   // Why: the save chord lives on the section root now that no editor owns a container node.
   useEffect(() => {
@@ -349,11 +351,9 @@ export function DiffSectionItem({
           openSection(index)
         }}
         openSectionTitle={openSectionTitle}
-        onOpenPreview={
-          onOpenPreview
-            ? () => {
-                onOpenPreview(section, index)
-              }
+        preview={
+          onOpenPreview && sectionPreviewTarget
+            ? { target: sectionPreviewTarget, onOpen: () => onOpenPreview(section, index) }
             : undefined
         }
         trailingContent={renderHeaderTrailingContent?.(section, index)}

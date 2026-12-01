@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { computeWorkspaceGridViewCellRects } from '@/lib/workspace/grid-view/workspace-grid-view-cell-rects'
 import { useAnyBrowserGuestNeedsPaint } from '../../browser-pane/host-guest/retention/browser-guest-paint-retention'
+import { NativeChatSurfaceHost } from '../../native-chat/pane/routing/NativeChatSurfaceHost'
 import { WorktreeSplitSurface } from './TerminalWorktreeSplitSurface'
 import { selectParkedEquivalentMountTabIds } from '../workspace-mounting/startup-terminal-tab-hold'
 import { hasPendingBackgroundMounts } from '../workspace-mounting/activation-deferred-tab-admission'
@@ -47,6 +48,8 @@ export function TerminalSplitWorkspaceSurfaces({
   const mountedWorkspaceIds = new Set<string>()
   // Why the grid view stays shown without an active layout: opening an empty member can seed
   // its first tab asynchronously, and the other cells must not vanish meanwhile.
+  const activeChatWorktreeId =
+    activeView === 'terminal' && Boolean(effectiveActiveLayout) ? renderedActiveWorktreeId : null
   return (
     <div
       className={`relative flex flex-1 min-w-0 min-h-0 overflow-hidden${
@@ -130,6 +133,10 @@ export function TerminalSplitWorkspaceSurfaces({
               ) : null
             })
         : null}
+      <NativeChatSurfaceHost
+        activeWorktreeId={activeChatWorktreeId}
+        isTerminalViewActive={activeView === 'terminal'}
+      />
     </div>
   )
 }

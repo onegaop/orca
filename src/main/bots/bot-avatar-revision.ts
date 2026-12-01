@@ -127,6 +127,18 @@ export function botForManualPicture(
   return { ...bot, avatarRevisionEpoch: randomUUID(), generatedOverMascot: undefined }
 }
 
+export function botForPictureUpdate(
+  homes: RevisionHomes,
+  home: HomePicture,
+  workspaces: Workspaces,
+  options: { replaceAvatar: boolean; pictureChoice: boolean }
+): Bot {
+  if (options.replaceAvatar) {
+    return botForManualPicture(homes, home, workspaces)
+  }
+  return options.pictureChoice ? knownBotPicture(home) : home.bot
+}
+
 export async function writeBotAvatarImage(
   homes: RevisionHomes,
   bot: Bot,

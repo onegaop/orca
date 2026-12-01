@@ -18,6 +18,7 @@ const PROVIDER_BY_KEY: Record<ProviderKey, ProviderRateLimits['provider']> = {
   grok: 'grok',
   cursor: 'cursor',
   zcode: 'zcode',
+  antigravity: 'antigravity',
   muse: 'muse'
 }
 

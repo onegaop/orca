@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { resolveTerminalPaneAppearance } from '../appearance/resolve-terminal-pane-appearance'
+import { useForcedColorsPalette } from '@/hooks/theme/use-forced-colors-palette'
 import { useSshReconnectErrorOwnership } from '../errors/use-ssh-reconnect-error-ownership'
 import { useTerminalPaneChatProjection } from '../chat/use-terminal-pane-chat-projection'
 
@@ -43,6 +44,8 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     terminalTab,
     worktreeId
   } = controller
+  // Why: the pane title's surface follows forced colors, so a toggle must re-render it.
+  const forcedColors = useForcedColorsPalette()
 
   const {
     effectiveAppearance,
@@ -56,7 +59,8 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     isVisible,
     settings,
     shouldMeasureHiddenStartup,
-    systemPrefersDark
+    systemPrefersDark,
+    forcedColors
   })
   const activePane = terminalManager?.getActivePane()
   const managedPanes = terminalManager?.getPanes() ?? []

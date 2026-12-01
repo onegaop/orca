@@ -1,3 +1,4 @@
+import { useNativeChatMobileHoldNotice } from '../../host-access/use-native-chat-mobile-hold-notice'
 import { useCallback, useMemo, useState } from 'react'
 import type {
   NativeChatComposerNotice,
@@ -21,11 +22,18 @@ export function useNativeChatComposerNotice(
   notices: readonly NativeChatComposerNotice[]
   setNotice: (text: string | null, errorText?: string) => void
 } {
-  const [notice, setNoticeContent] = useState<NativeChatComposerNoticeContent | null>(null)
+  const [noticeState, setNoticeState] = useState<{
+    scopeKey: string | undefined
+    content: NativeChatComposerNoticeContent | null
+  }>({ scopeKey, content: null })
+  const notice = noticeState.scopeKey === scopeKey ? noticeState.content : null
   const setNotice = useCallback(
     (text: string | null, errorText?: string) =>
-      setNoticeContent(text === null ? null : { text, ...(errorText ? { errorText } : {}) }),
-    []
+      setNoticeState({
+        scopeKey,
+        content: text === null ? null : { text, ...(errorText ? { errorText } : {}) }
+      }),
+    [scopeKey]
   )
   const notesNotice = useNativeChatNotesNotice(scopeKey)
   const notices = useMemo(
@@ -50,28 +58,37 @@ export function useNativeChatComposerNotice(
 }
 
 /** Retain send/command errors until dismissed or replaced; drop refusals when their visible blocking cause ends. */
-export function useNativeChatComposerError(causes: StructuredConversationCommandCauses): {
+export function useNativeChatComposerError(
+  causes: StructuredConversationCommandCauses,
+  sessionKey?: string
+): {
   composerError: (NativeChatComposerNoticeContent & { onDismiss: () => void }) | null
   reportComposerError: NativeChatStructuredComposerTransport['onError']
 } {
-  const [line, setLine] = useState<ComposerErrorLine | null>(null)
+  const [lineState, setLineState] = useState<{
+    sessionKey: string | undefined
+    line: ComposerErrorLine | null
+  }>({ sessionKey, line: null })
+  const line = lineState.sessionKey === sessionKey ? lineState.line : null
   const reportComposerError = useCallback<NativeChatStructuredComposerTransport['onError']>(
     (text, detail) =>
-      setLine(
-        text === null
-          ? null
-          : {
-              text,
-              ...(detail?.errorText ? { errorText: detail.errorText } : {}),
-              ...(detail?.refusedWhile ? { refusedWhile: detail.refusedWhile } : {})
-            }
-      ),
-    []
+      setLineState({
+        sessionKey,
+        line:
+          text === null
+            ? null
+            : {
+                text,
+                ...(detail?.errorText ? { errorText: detail.errorText } : {}),
+                ...(detail?.refusedWhile ? { refusedWhile: detail.refusedWhile } : {})
+              }
+      }),
+    [sessionKey]
   )
   const shown = line !== null && (!line.refusedWhile || causes[line.refusedWhile]) ? line : null
   // Dropped, not hidden: the cause coming back later is not what this refusal was about.
   if (line !== null && shown === null) {
-    setLine(null)
+    setLineState({ sessionKey, line: null })
   }
   const composerError = useMemo(
     () =>
@@ -79,10 +96,23 @@ export function useNativeChatComposerError(causes: StructuredConversationCommand
         ? {
             text: shown.text,
             ...(shown.errorText ? { errorText: shown.errorText } : {}),
-            onDismiss: () => setLine(null)
+            onDismiss: () => setLineState({ sessionKey, line: null })
           }
         : null,
-    [shown]
+    [sessionKey, shown]
   )
   return { composerError, reportComposerError }
+}
+
+export function useNativeChatComposerNoticeWithHold(
+  notices: readonly NativeChatComposerNotice[] | undefined,
+  scopeKey: string,
+  ptyId: string | null,
+  canSend: boolean
+): ReturnType<typeof useNativeChatComposerNotice> {
+  return useNativeChatComposerNotice(
+    notices,
+    useNativeChatMobileHoldNotice(ptyId, canSend),
+    scopeKey
+  )
 }
