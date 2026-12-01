@@ -1,4 +1,4 @@
-name: Fork macOS Intel and Windows builds
+name: Fork macOS Intel build
 
 on:
   workflow_dispatch:
@@ -20,21 +20,9 @@ concurrency:
 
 jobs:
   package:
-    name: ${{ matrix.label }}
+    name: macOS Intel x64
     if: github.repository == 'onegaop/orca' && (inputs.source_sha != '' || github.ref == 'refs/heads/main')
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: macOS Intel x64
-            runner: macos-26-intel
-            platform: mac
-            installer: orca-macos-x64.dmg
-          - label: Windows x64
-            runner: windows-2022
-            platform: win
-            installer: orca-windows-setup.exe
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26-intel
     timeout-minutes: 90
     env:
       ORCA_BUILD_COMMIT: ${{ inputs.source_sha || github.sha }}
@@ -76,15 +64,12 @@ jobs:
       - name: Build desktop and native helpers
         run: pnpm run build:release
       - name: Package installer without publishing
-        env:
-          ORCA_PACKAGE_PLATFORM: ${{ matrix.platform }}
         shell: bash
         run: |
           set -euo pipefail
           node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
-          pnpm exec electron-builder --config config/fork-platform-artifact-builder.cjs "--$ORCA_PACKAGE_PLATFORM" --x64 --publish never
+          pnpm exec electron-builder --config config/fork-platform-artifact-builder.cjs --mac --x64 --publish never
       - name: Verify Intel DMG and application
-        if: matrix.platform == 'mac'
         shell: bash
         run: |
           set -euo pipefail
@@ -95,38 +80,11 @@ jobs:
           fi
           codesign --verify --deep --strict 'dist/mac/Orca.app'
           hdiutil verify dist/orca-macos-x64.dmg
-      - name: Verify Windows PE and installer
-        if: matrix.platform == 'win'
-        shell: pwsh
-        run: |
-          $exe = Join-Path $PWD 'dist/win-unpacked/Orca.exe'
-          $stream = [IO.File]::OpenRead($exe)
-          try {
-            $reader = [IO.BinaryReader]::new($stream)
-            if ($reader.ReadUInt16() -ne 0x5a4d) { throw "Missing DOS signature" }
-            $stream.Position = 0x3c
-            $peOffset = $reader.ReadUInt32()
-            $stream.Position = $peOffset
-            if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664) {
-              throw "Orca is not a Windows x64 PE"
-            }
-          } finally {
-            $stream.Dispose()
-          }
-          if ($env:ORCA_LOCAL_BUILD_VERSION) {
-            $actual = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
-            if ($actual -ne $env:ORCA_LOCAL_BUILD_VERSION -and $actual -ne "$($env:ORCA_LOCAL_BUILD_VERSION).0") {
-              throw "Windows product version '$actual' does not match '$env:ORCA_LOCAL_BUILD_VERSION'"
-            }
-          }
-          if ((Get-Item -LiteralPath 'dist/orca-windows-setup.exe').Length -le 0) {
-            throw "Empty Windows installer"
-          }
       - name: Upload installer as a build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: orca-${{ matrix.platform }}-x64-${{ inputs.source_sha || github.sha }}
-          path: dist/${{ matrix.installer }}
+          name: orca-mac-x64-${{ inputs.source_sha || github.sha }}
+          path: dist/orca-macos-x64.dmg
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

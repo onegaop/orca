@@ -1,6 +1,6 @@
 const base = require('./electron-builder.config.cjs')
 
-// These are standalone CI artifacts, not releases or updater channels.
+// The Intel package has no updater metadata; the release workflow stages its DMG.
 module.exports = {
   ...base,
   publish: null,
@@ -8,9 +8,5 @@ module.exports = {
     ...base.mac,
     identity: '-',
     target: [{ target: 'dmg', arch: ['x64'] }]
-  },
-  win: {
-    ...base.win,
-    target: [{ target: 'nsis', arch: ['x64'] }]
   }
 }
