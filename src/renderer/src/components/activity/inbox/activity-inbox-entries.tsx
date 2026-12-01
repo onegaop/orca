@@ -59,7 +59,7 @@ export type ActivityInboxEntry =
     }
 
 /** Plain ask line for an inbox item row: keeps precomputed `question.gist` verbatim so inline code is never stripped twice. */
-export function activityInboxItemAskLine(
+function activityInboxItemAskLine(
   item: Pick<BotItem, 'question' | 'waitingAsk'>
 ): string | undefined {
   if (item.question?.gist !== undefined) {

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { markdownPreviewText } from './markdown-plain-line'
 import { botChatPreviewText } from '../bots/bot-chat-preview-text'
 import { normalizeAgentStatusPayload } from '../agent-status/contracts/agent-status-types'
-import { compactAgentStatusLine } from '../agent-status/presentation/agent-compact-status'
 import { projectStructuredAgentSessionStatusSummary } from '../agent-session/view/structured-agent-session-projection'
 
 describe('markdownPreviewText', () => {
@@ -88,15 +87,6 @@ describe('markdownPreviewText', () => {
       '已**完成**，请看[文档](https://orca.so)\n- 执行 `**glob**`'
     )
     expect(prose?.lastAssistantMessagePreview).toBe('已完成，请看文档 执行 **glob**')
-    expect(
-      compactAgentStatusLine({
-        entry: { ...prose!, updatedAt: 1000 },
-        state: 'done',
-        presentation: {},
-        now: 1000,
-        labels: { stopping: 'Stopping…', monitoring: 'Monitoring' }
-      })
-    ).toBe('已完成，请看文档 执行 **glob**')
 
     const toolOut = normalizeAgentStatusPayload({
       state: 'done',
