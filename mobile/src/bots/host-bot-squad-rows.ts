@@ -43,7 +43,6 @@ export function buildMobileBotEntryRows(
       )
     }))
   }
-  const drawnByKey = new Map(arranged.map((entry) => [entry.hostKey, entry]))
   const sidebarEntries = arranged.map((item) =>
     item.entry.kind === 'bot'
       ? { kind: 'bot' as const, id: item.hostKey, bot: item.entry.bot, home: item }
@@ -78,10 +77,7 @@ export function buildMobileBotEntryRows(
             hostKey: pairedHostId,
             name: row.squad.name,
             folded: row.folded,
-            memberCount: row.summary.memberCount,
-            workingCount: row.summary.workingCount,
-            attentionCount: row.summary.attentionCount,
-            unreadCount: row.summary.unreadCount
+            ...row.summary
           }
         }
       }
@@ -95,10 +91,7 @@ export function buildMobileBotEntryRows(
       result.push({ entry: syntheticEntry, items: [squadHeaderItem] })
       continue
     }
-    const drawn = drawnByKey.get(row.id)
-    if (!drawn) {
-      continue
-    }
+    const drawn = row.home
     result.push({
       entry:
         row.depth === 1 && row.squadId
