@@ -32,6 +32,11 @@ export type StagedPluginInstall = {
   dispose: () => Promise<void>
 }
 
+type StagedGitPluginInstall = Omit<StagedPluginInstall, 'resolvedCommit' | 'install'> & {
+  resolvedCommit: string
+  install: (beforeInstall?: () => Promise<void>) => Promise<PluginInstallResult>
+}
+
 async function inspectStaged(input: {
   rootDir: string
   hostVersion: string
@@ -62,7 +67,7 @@ export async function stagePluginGitInstall(input: {
   commit: string
   hostVersion: string
   blockedPluginReason?: (pluginKey: string) => string | null
-}): Promise<StagedPluginInstall> {
+}): Promise<StagedGitPluginInstall> {
   const stagingDir = await mkdtemp(join(tmpdir(), 'orca-plugin-cli-install-'))
   const dispose = (): Promise<void> => rm(stagingDir, { recursive: true, force: true })
   try {
@@ -93,18 +98,20 @@ export async function stagePluginGitInstall(input: {
     return {
       ...staged,
       resolvedCommit,
-      install: () =>
-        serializePluginMutation(input.pluginsDir, () =>
-          installStagedPluginTree({
+      install: (beforeInstall) =>
+        serializePluginMutation(input.pluginsDir, async () => {
+          await beforeInstall?.()
+          return installStagedPluginTree({
             pluginsDir: input.pluginsDir,
             stagingDir,
             hostVersion: input.hostVersion,
             source: { kind: 'git', url: input.url, ref: input.ref },
             resolvedCommit,
             identity: { publisher },
+            expectedContentHash: staged.contentHash,
             blockedPluginReason: input.blockedPluginReason
           })
-        ),
+        }),
       dispose
     }
   } catch (error) {

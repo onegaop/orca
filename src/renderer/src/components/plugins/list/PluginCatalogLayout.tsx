@@ -68,7 +68,7 @@ export function PluginCatalogLayout({
             <TabsTrigger value="available">
               {t('auto.components.pluginCatalog.PluginCatalogLayout.notInstalled', 'Not installed')}
             </TabsTrigger>
-            {updateCount > 0 ? (
+            {updateCount > 0 || filter === 'updates' ? (
               <TabsTrigger value="updates">
                 {t('auto.components.pluginCatalog.PluginCatalogLayout.updates', 'Updates')}
                 <span className="text-xs font-normal tabular-nums text-muted-foreground">

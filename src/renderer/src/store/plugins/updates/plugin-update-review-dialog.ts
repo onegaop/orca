@@ -1,15 +1,16 @@
+import type { PluginUpdateReviewNotice } from '../../../../../shared/plugins/catalog/plugin-update-policy'
 import { create } from 'zustand'
 
 /** Held updates the user asked to review, from anywhere in Orca; the app-level host shows them. */
 export const usePluginUpdateReviewDialogStore = create<{
-  request: { pluginKeys: readonly string[]; id: number } | null
+  request: { notices: readonly PluginUpdateReviewNotice[]; id: number } | null
 }>(() => ({ request: null }))
 
 let requests = 0
 
-export function openPluginUpdateReviewDialog(pluginKeys: readonly string[]): void {
+export function openPluginUpdateReviewDialog(notices: readonly PluginUpdateReviewNotice[]): void {
   requests += 1
-  usePluginUpdateReviewDialogStore.setState({ request: { pluginKeys, id: requests } })
+  usePluginUpdateReviewDialogStore.setState({ request: { notices, id: requests } })
 }
 
 export function closePluginUpdateReviewDialog(): void {

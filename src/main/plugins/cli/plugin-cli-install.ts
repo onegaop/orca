@@ -70,7 +70,10 @@ export type PluginCliInstallOutcome = {
   source: PluginInstallSourceInfo
 }
 
-export function candidateHost(deps: PluginCliInstallDeps): PluginCliCandidateHost {
+export function candidateHost(deps: {
+  service: Pick<PluginCliInstallService, 'options'>
+  executionHost: string
+}): PluginCliCandidateHost {
   const { options } = deps.service
   return {
     userDataPath: options.userDataPath,

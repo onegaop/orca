@@ -97,13 +97,14 @@ export function PluginUpdateReviewHost(): React.JSX.Element | null {
       return
     }
     let stale = false
-    void loadPluginUpdateEntries(request.pluginKeys)
+    void loadPluginUpdateEntries(request.notices.map((notice) => notice.pluginKey))
       .then((entries) => {
         if (stale) {
           return
         }
         // Why close when empty: the plugins were removed since the toast, so nothing is left to review.
         if (entries.length === 0) {
+          resolvePluginUpdateReviews(request.notices)
           closePluginUpdateReviewDialog()
           return
         }
@@ -126,12 +127,15 @@ export function PluginUpdateReviewHost(): React.JSX.Element | null {
     <Suspense fallback={null}>
       <PluginUpdateAllDialog
         key={request.id}
-        open
+        notification
         entries={loaded.entries}
         orcaVersion={orcaVersion}
         onClose={closePluginUpdateReviewDialog}
-        // Why nothing to reload: main's install events refresh what the rest of Orca shows.
-        onUpdated={async () => undefined}
+        onUpdated={async (keys) => {
+          resolvePluginUpdateReviews(
+            request.notices.filter((notice) => keys.includes(notice.pluginKey))
+          )
+        }}
       />
     </Suspense>
   )

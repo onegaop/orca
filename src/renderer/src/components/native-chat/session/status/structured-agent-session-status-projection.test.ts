@@ -5,6 +5,7 @@ import type { AgentSessionStatusSummary } from '../../../../../../shared/agent-s
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { isStructuredTab } from '../../../../../../shared/agent-session/view/structured-agent-session-tab'
 import { projectStatus } from './structured-agent-session-status-projection'
+import { isStreamingPreviewChange } from './structured-agent-session-preview-coalescing'
 import type { StructuredTab } from './structured-agent-session-tabs'
 
 const chatTab = makeStructuredChatTab({
@@ -92,4 +93,22 @@ it('keeps the opened time when the host republishes a chat that has no request y
   project(summary())
   const republished = project(summary({ model: 'opus', updatedAt: openedAt + 60_000 })).get(paneKey)
   expect(republished).toMatchObject({ model: 'opus', stateStartedAt: openedAt })
+})
+
+it('classifies a changing assistant preview as a streaming update', () => {
+  const previous = summary({
+    status: 'working',
+    latestPrompt: 'Check PR',
+    lastAssistantMessage: '**Work',
+    lastAssistantMessagePreview: '**Work',
+    updatedAt: openedAt
+  })
+  const next = summary({
+    status: 'working',
+    latestPrompt: 'Check PR',
+    lastAssistantMessage: '**Working**',
+    lastAssistantMessagePreview: 'Working',
+    updatedAt: openedAt + 10
+  })
+  expect(isStreamingPreviewChange(previous, next)).toBe(true)
 })

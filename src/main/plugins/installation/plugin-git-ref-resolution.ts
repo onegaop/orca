@@ -62,9 +62,12 @@ export function newestPluginVersionTag(tags: Iterable<string>): string | null {
 
 export function resolvePluginGitRefFromRemote(
   refs: RemoteRefs,
-  ref: string
+  ref: string,
+  followVersionTags = false
 ): PluginGitResolution | null {
-  if (!ref) {
+  const trackTags =
+    followVersionTags && isValidAppVersion(ref) && (refs.tags.has(ref) || !refs.branches.has(ref))
+  if (!ref || trackTags) {
     const tag = newestPluginVersionTag(refs.tags.keys())
     return tag ? { kind: 'latest-tag', ref: tag, commit: refs.tags.get(tag)! } : null
   }
@@ -84,6 +87,7 @@ export async function resolvePluginGitSource(input: {
   url: string
   ref: string
   branchFirst?: boolean
+  followVersionTags?: boolean
 }): Promise<PluginGitSourceResolution> {
   const ref = input.ref.trim()
   if (!isAllowedPluginGitUrl(input.url) || (ref && !isSafePluginGitRef(ref))) {
@@ -101,7 +105,7 @@ export async function resolvePluginGitSource(input: {
     const branch = input.branchFirst ? refs.branches.get(ref) : undefined
     const resolved = branch
       ? { kind: 'branch' as const, ref, commit: branch }
-      : resolvePluginGitRefFromRemote(refs, ref)
+      : resolvePluginGitRefFromRemote(refs, ref, input.followVersionTags)
     if (resolved) {
       return { ok: true, url: input.url, ...resolved }
     }

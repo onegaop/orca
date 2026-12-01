@@ -45,6 +45,11 @@ import type { PluginCatalogRelease } from '../../../shared/plugins/catalog/plugi
 import type { PluginGitSourceResolution } from '../../../shared/plugins/installation/plugin-git-resolution'
 
 import type { PluginHostListEntry } from '../../../shared/plugins/plugin-list-entry'
+import type {
+  GitPluginUpdatePreview,
+  GitPluginUpdateRequest,
+  GitPluginUpdateResult
+} from '../../../shared/plugins/approval/git-plugin-update'
 import type { PluginStatusBarOverrides } from '../../../shared/plugins/contributions/plugin-status-bar-state'
 import type { PluginDeclaredSettingsSnapshot } from '../../../shared/plugins/contributions/plugin-settings-values'
 import type { PluginJsonValue } from '../../../shared/plugins/workers/plugin-host-api-storage-schemas'
@@ -154,7 +159,10 @@ export type PluginMarketplaceHostInstallPreview = {
   repositoryMoved?: true
 }
 
+export type PluginUpdateReviewPreview = PluginMarketplaceHostInstallPreview | GitPluginUpdatePreview
+
 export type PluginsApi = {
+  gitUpdate: (args: GitPluginUpdateRequest) => Promise<GitPluginUpdateResult>
   list: () => Promise<PluginHostListEntry[]>
   listLanguagePacks: () => Promise<PluginLanguagePackRegistration[]>
   listThemes: () => Promise<PluginThemeRegistration[]>

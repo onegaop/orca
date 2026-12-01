@@ -261,3 +261,17 @@ it('shows a recorded answer of several questions whole, as older hosts wrote it'
   ]).find((at) => at.key === 'r')
   expect(entry?.kind === 'comment' && entry.beside).toBeFalsy()
 })
+
+it('matches a persisted question lead containing both literal code marks and strikethrough', () => {
+  const shape = botItemQuestionShape({
+    ask: {
+      questions: [
+        { prompt: 'Use `**glob**` and ~~old~~?', options: [{ label: 'Yes' }] },
+        { prompt: 'Next?', options: [{ label: 'No' }] }
+      ]
+    }
+  })
+  expect(botItemPickedReplies(shape, { text: 'Use **glob** and ~~old~~? → Yes' })[0]).toEqual([
+    { label: 'Yes', recommended: false }
+  ])
+})

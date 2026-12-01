@@ -1,4 +1,6 @@
 import { findTeamPluginBlock } from '../installation/plugin-team-install-policy'
+import type { PluginGitResolution } from '../../../shared/plugins/installation/plugin-git-resolution'
+import { compareAppVersions } from '../../../shared/app-lifecycle/identity/app-version'
 import {
   PLUGIN_BLOCKED_CODE,
   PLUGIN_INSTALL_FAILED_CODE,
@@ -14,7 +16,11 @@ import {
   localInstallSourceInfo,
   type PluginInstallSourceInfo
 } from '../../../shared/plugins/installation/plugin-install-source-info'
-import type { PluginInstallSource } from '../../../shared/plugins/installation/plugin-install-lockfile'
+import {
+  PLUGIN_COMMIT_PATTERN,
+  type PluginInstallSource,
+  type PluginLockEntry
+} from '../../../shared/plugins/installation/plugin-install-lockfile'
 import type { PluginManifest } from '../../../shared/plugins/manifest/plugin-manifest'
 import type { PluginVmRecipeIdentities } from '../../../shared/plugins/approval/plugin-update-access-growth'
 import type { PluginMarketplaceInstallResult } from '../catalog/plugin-marketplace-installer'
@@ -107,13 +113,19 @@ export function assertInstallAllowed(
   }
 }
 
+type PluginGitInstallCandidate = PluginCliInstallCandidate & {
+  resolvedCommit: string
+  source: PluginInstallSourceInfo & { ref: string }
+  install: (beforeInstall?: () => Promise<void>) => Promise<PluginMarketplaceInstallResult>
+}
+
 /** Pins a Git input to one commit (no ref: the newest version tag) and stages that commit. */
 export async function gitInstallCandidate(
   host: PluginCliCandidateHost,
-  input: { url: string; ref: string },
+  input: { url: string; ref: string; followVersionTags?: boolean },
   /** Sees the pinned ref and commit before anything downloads; 'stop' skips the download. */
-  onResolved?: (resolved: { ref: string; commit: string }) => 'stop' | 'continue'
-): Promise<PluginCliInstallCandidate | null> {
+  onResolved?: (resolved: PluginGitResolution) => 'stop' | 'continue'
+): Promise<PluginGitInstallCandidate | null> {
   const resolution = await resolvePluginGitSource(input)
   if (!resolution.ok) {
     if (resolution.reason === 'ref-not-found') {
@@ -150,14 +162,52 @@ export async function gitInstallCandidate(
   }
   return {
     ...staged,
-    source: gitInstallSourceInfo({
-      url: input.url,
-      ref: resolution.ref,
-      commit: resolution.commit,
-      publisher: staged.manifest.publisher
-    }),
+    source: {
+      ...gitInstallSourceInfo({
+        url: input.url,
+        ref: resolution.ref,
+        commit: resolution.commit,
+        publisher: staged.manifest.publisher
+      }),
+      ref: resolution.ref
+    },
     location: { kind: 'repository', url: input.url }
   }
+}
+
+export async function gitUpdateCandidate(
+  host: PluginCliCandidateHost,
+  source: Extract<PluginInstallSource, { kind: 'git' }>,
+  installedCommit: PluginLockEntry['resolvedCommit']
+): Promise<PluginGitInstallCandidate | PluginCliSettledCandidate> {
+  if (PLUGIN_COMMIT_PATTERN.test(source.ref)) {
+    return {
+      status: 'pinned',
+      reason: `It is pinned to commit ${source.ref.slice(0, 12)}. Install a tag or branch to follow new versions.`
+    }
+  }
+  // Why: an install from a version tag follows the newest version tag, like a fresh install.
+  const stopped: { settled: PluginCliSettledCandidate | null } = { settled: null }
+  const candidate = await gitInstallCandidate(
+    host,
+    { url: source.url, ref: source.ref, followVersionTags: true },
+    (resolved) => {
+      if (resolved.commit === installedCommit) {
+        stopped.settled = { status: 'up-to-date', reason: `${resolved.ref} is installed.` }
+      } else if (
+        source.ref &&
+        resolved.kind === 'latest-tag' &&
+        compareAppVersions(resolved.ref, source.ref) <= 0
+      ) {
+        stopped.settled = {
+          status: 'up-to-date',
+          reason: `No version newer than ${source.ref}.`
+        }
+      }
+      return stopped.settled ? 'stop' : 'continue'
+    }
+  )
+  return candidate ?? stopped.settled ?? { status: 'up-to-date', reason: 'Nothing newer.' }
 }
 
 export async function localInstallCandidate(

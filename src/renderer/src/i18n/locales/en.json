@@ -15191,11 +15191,9 @@
         },
         "PluginUpdateAllDialog": {
           "previewError": "Couldn’t read this update",
-          "failed": "Couldn’t update {{value0}}. The others were updated.",
           "cancel": "Cancel",
           "updateOne": "Update 1 plugin",
           "updateMany": "Update {{value0}} plugins",
-          "failedAll": "Couldn’t update {{value0}}. Nothing was updated.",
           "close": "Close",
           "retry": "Try again",
           "updated": "Updated",
@@ -15423,9 +15421,6 @@
           "manyTitle": "{{value0}} plugin updates need your review",
           "dismiss": "Dismiss",
           "movedInstalled": "It stays off until you review it.",
-          "approveAll": "Approve & update all",
-          "approveOne": "Approve & update",
-          "details": "Details",
           "failed": "Couldn’t update {{value0}}",
           "morePlugins": "and {{value0}} more plugins",
           "uncompared": "Orca couldn’t compare it with the version you approved.",
@@ -32235,5 +32230,28 @@
       "busy": "Busy",
       "busyOn": "Busy: {{names}}"
     }
+  },
+  "pluginGitUpdate": {
+    "authFailed": "Git couldn’t access this repository. Check the URL, network connection, and Git credentials on the Orca host.",
+    "downloadFailed": "Couldn’t download or verify the Git update. Check the network and try again.",
+    "missingRef": "The repository no longer has the installed Git ref.",
+    "blocked": "Orca’s plugin settings or policy blocked this update.",
+    "changed": "The installed plugin or Git ref changed. Check again to review the current update.",
+    "approvalRequired": "Review the new access to approve this update.",
+    "installFailed": "Couldn’t finish the plugin update.",
+    "canceled": "Update canceled. Version {{version}} is still installed.",
+    "approvalPending": "The update was installed and still needs approval to run.",
+    "title": "Update {{name}}",
+    "checking": "Checking the Git repository…",
+    "pinned": "Pinned to Git commit {{commit}}. Install from a tag or branch to follow updates.",
+    "current": "Your Git plugin is up to date.",
+    "checkAgain": "Check again",
+    "updating": "Checking and installing…",
+    "updatedCommit": "{{name}} updated to Git commit {{commit}}"
+  },
+  "pluginUpdates": {
+    "fixedCommit": "Pinned to commit {{commit}}",
+    "checking": "Checking for updates…",
+    "installing": "Updating…"
   }
 }

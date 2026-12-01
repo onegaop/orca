@@ -55,6 +55,7 @@ type PluginDetailPageProps = {
     decision: 'approve' | 'keep-disabled'
   ) => Promise<void>
   onBack: () => void
+  updatePanel?: React.ReactNode
   hasPreviousPage?: boolean
   onOpenShortcuts: () => void
   /** Every displayed plugin, to find matching publisher declarations. */
@@ -89,6 +90,7 @@ export function PluginDetailPage({
   refreshing,
   onConsent,
   onBack,
+  updatePanel,
   hasPreviousPage = false,
   onOpenShortcuts,
   entries,
@@ -291,6 +293,15 @@ export function PluginDetailPage({
           {description ? (
             <p className="mt-3 max-w-prose text-sm leading-6 text-foreground/85">{description}</p>
           ) : null}
+          {controls?.pinnedGitCommit ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t(
+                'pluginGitUpdate.pinned',
+                'Pinned to Git commit {{commit}}. Install from a tag or branch to follow updates.',
+                { commit: controls.pinnedGitCommit }
+              )}
+            </p>
+          ) : null}
           {entry.alsoListedBy.length > 0 ? (
             <p data-plugin-also-listed="" className="mt-1 text-xs text-muted-foreground">
               {t(
@@ -314,6 +325,7 @@ export function PluginDetailPage({
           {controls ? controls.more : null}
         </div>
       </div>
+      {updatePanel ? <div className="mt-3">{updatePanel}</div> : null}
       {publisherNotice !== 'none' ? (
         // Why above the consent: it is part of the install decision, read before the access list.
         <div className="mt-4">
