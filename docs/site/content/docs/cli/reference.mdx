@@ -121,7 +121,7 @@ orca worktree set --worktree active --workspace-status in-review --unread --json
 orca worktree rm --worktree id:<worktreeId> --force --json
 ```
 
-In `worktree ps --json` and `bot chats --json`, a live chat waiting on a person's approval can carry `pendingApproval`. It contains a tool name, the approval category, and `requestedAt` in milliseconds. Command text, parameters and prompt text stay in the approval card. Terminal agents and older hosts omit the field. Closed bot chats appear with `--all` and omit the field.
+In `worktree ps --json` and `bot chats --json`, a live chat waiting on a person's approval can carry `pendingApproval`. It contains a tool name, the approval category, and `requestedAt` in milliseconds. Command text, parameters and prompt text stay in the approval card. Approval details come from the Orca host running the chat. For a paired server, use `--environment <server-name>` to ask that host directly. Mirrored remote rows, terminal agents, and older hosts omit the field. Closed bot chats appear with `--all` and omit the field.
 
 When `worktree create` runs from inside an Orca-managed worktree, Orca records the new worktree as a child when it can infer the relationship. Pass `--parent-worktree active` to be explicit, or `--no-parent` when the new work is independent.
 
