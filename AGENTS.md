@@ -58,3 +58,11 @@ Every change must consider these areas:
 ## Git / GitHub
 
 If changing code around `git`, `gh`, source-control, or review behavior read [`docs/agents-md-refs/git-workflow.md`](./docs/agents-md-refs/git-workflow.md).
+
+## onegaop/orca fork: upstream sync and releases
+
+- Treat `stablyai/orca:main` as upstream and `onegaop/orca:main` as the only release source. Sync in an isolated workspace. Preserve the fork's Kiro V3 history, legacy GitLab 10.6.4, workspaces/project tree, and updater behavior. Resolve conflicts and test; never force-push main. Report optional upstream PRs with evidence; do not add them without approval.
+- Codex Cloud can prepare merges, resolve conflicts, and run compatible compilation and regression checks. Read the candidate's Node/pnpm pins, verify the actual binaries, run the SQLite text-key round-trip (including embedded NUL), and fetch the last verified stable tag for `ORCA_CROSS_VERSION_BASELINE_REF` before the changed-scope gate. Cloud validation does not publish and cannot replace Apple-platform build or updater installation tests.
+- Keep `.github/workflows/fork-sync-upstream.yml` as the daily upstream sync (09:37 Asia/Shanghai) and `.github/workflows/fork-mac-release.yml` as the formal macOS release path. Reuse existing automation; check Latest and in-flight runs before dispatch. Dispatch from main with the exact verified `source_sha`; publish at most once per source SHA and preserve the last good release if validation fails.
+- Verify the public Latest tag/commit, signed macOS Apple Silicon DMG, updater ZIP, `latest-mac.yml` and referenced assets. Keep the installed app identity and `onegaop/orca` update feed unchanged. Treat the macOS release and iOS upload as separate outcomes: an accepted TestFlight upload finishes the upload job; do not wait for Apple processing or call it ready to install. Never claim an actual client update unless it was tested.
+- Report meaningful changes with Release, installer and workflow links. Keep signing and publishing credentials in the existing release system, never in Codex Cloud or repository files.
