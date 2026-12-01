@@ -7,6 +7,18 @@ import {
 } from '../../../../../shared/plugins/manifest/plugin-manifest'
 import { translate } from '@/i18n/i18n'
 
+export async function runPluginUpdateWithProgress(
+  setBusy: (busy: boolean) => void,
+  install: () => Promise<void>
+): Promise<void> {
+  setBusy(true)
+  try {
+    await install()
+  } finally {
+    setBusy(false)
+  }
+}
+
 /** An update as the review and the toast show it: the preview and the installed manifest its
  *  lines are named from. Read together so "Approve & update" never precedes what it approves. */
 export type LoadedUpdate = {
@@ -64,18 +76,22 @@ async function installOne({ preview, reviewed }: UpdateToInstall): Promise<Updat
       return 'failed'
     }
     if (!reviewed) {
-      return 'approved'
+      return result.needsReview ? 'held' : 'approved'
     }
     // Why only on a match: other bytes than the reviewed ones must be reviewed again.
     if (result.consentFingerprint !== preview.consentFingerprint) {
       return 'held'
     }
-    await window.api.plugins.consent({
-      pluginKey: preview.pluginKey,
-      reviewedFingerprint: preview.consentFingerprint,
-      decision: 'approve'
-    })
-    return 'approved'
+    try {
+      await window.api.plugins.consent({
+        pluginKey: preview.pluginKey,
+        reviewedFingerprint: preview.consentFingerprint,
+        decision: 'approve'
+      })
+      return 'approved'
+    } catch {
+      return 'held'
+    }
   } catch (cause) {
     console.warn('[plugins] update failed:', cause)
     return 'failed'
@@ -87,13 +103,16 @@ async function installOne({ preview, reviewed }: UpdateToInstall): Promise<Updat
  * re-reads the plugin list, and parallel installs race that refresh.
  */
 export async function installUpdates(
-  updates: readonly UpdateToInstall[]
+  updates: readonly UpdateToInstall[],
+  announce = true
 ): Promise<Record<UpdateResult, UpdateToInstall[]>> {
   const results: Record<UpdateResult, UpdateToInstall[]> = { approved: [], held: [], failed: [] }
   for (const update of updates) {
     results[await installOne(update)].push(update)
   }
-  announceInstalled(results.approved, results.held)
+  if (announce) {
+    announceInstalled(results.approved, results.held)
+  }
   return results
 }
 

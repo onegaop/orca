@@ -2,7 +2,10 @@ import { isPluginReplacedActionDisclosed } from '@/lib/plugins/commands/plugin-c
 import { pluginBlockCopy } from '../presentation/plugin-block-copy'
 // @protected-copy
 import { Check, ChevronDown } from 'lucide-react'
-import type { PluginMarketplaceHostInstallPreview } from '../../../../../preload/api/plugins/plugin-host-api'
+import type {
+  PluginMarketplaceHostInstallPreview,
+  PluginUpdateReviewPreview
+} from '../../../../../preload/api/plugins/plugin-host-api'
 import type { PluginManifest } from '../../../../../shared/plugins/manifest/plugin-manifest'
 import type { pluginExecutionProfile } from '../../../../../shared/plugins/contributions/plugin-execution-profile'
 import { reachablePluginCapabilities } from '../../../../../shared/plugins/capabilities/plugin-capability-reach'
@@ -138,7 +141,7 @@ const replacementLine = (command: string, action: string, t: Translate): string 
 
 /** What main found the update adds over the installed version, as review lines. */
 export function updateChanges(
-  preview: PluginMarketplaceHostInstallPreview,
+  preview: PluginUpdateReviewPreview,
   t: Translate,
   /** The installed manifest, when loaded: names the file types a grown editor reaches. */
   installedManifest?: EditorManifest | null,
@@ -193,11 +196,18 @@ export function AllAccess({
   execution,
   defaultOpen = false
 }: {
-  preview: PluginMarketplaceHostInstallPreview
+  preview: PluginUpdateReviewPreview
   execution: ReturnType<typeof pluginExecutionProfile>
   defaultOpen?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const source = {
+    reference: sourceLabel({
+      ...preview.source,
+      url: `${preview.source.url}#${preview.source.ref}`
+    }),
+    resolvedCommit: preview.resolvedCommit
+  }
   const lines = [
     ...pluginTrustWarnings(
       pluginTrust({ execution, points: pluginPointsFromManifest(preview.manifest) }),
@@ -226,18 +236,18 @@ export function AllAccess({
             badge={false}
             official={preview.official}
             publisher={pluginKeyOwner(preview.pluginKey)}
-            source={{
-              kind: preview.bundled ? 'bundled' : 'marketplace',
-              reference: sourceLabel({
-                ...preview.source,
-                url: `${preview.source.url}#${preview.source.ref}`
-              }),
-              resolvedCommit: preview.resolvedCommit,
-              marketplace: {
-                reference: preview.marketplaceName,
-                resolvedCommit: preview.marketplaceCommit
-              }
-            }}
+            source={
+              'marketplaceName' in preview
+                ? {
+                    ...source,
+                    kind: preview.bundled ? 'bundled' : 'marketplace',
+                    marketplace: {
+                      reference: preview.marketplaceName,
+                      resolvedCommit: preview.marketplaceCommit
+                    }
+                  }
+                : { ...source, kind: 'git' }
+            }
           />
         </div>
       </CollapsibleContent>
@@ -249,11 +259,13 @@ export function AllAccess({
 export function CandidateRow({
   candidate,
   done,
+  held,
   checked,
   disabled,
   onCheckedChange
 }: {
   candidate: UpdateCandidate
+  held?: boolean
   done: boolean
   checked: boolean
   disabled: boolean
@@ -263,7 +275,16 @@ export function CandidateRow({
   const { entry, preview, error, needsOrca } = candidate
   const checkboxId = `plugin-update-${entry.pluginKey}`
   let note: React.ReactNode = null
-  if (done) {
+  if (held) {
+    note = (
+      <p className="text-xs text-status-warning-text">
+        {t(
+          'pluginGitUpdate.approvalPending',
+          'The update was installed and still needs approval to run.'
+        )}
+      </p>
+    )
+  } else if (done) {
     note = (
       <p className="flex items-center gap-1 text-xs text-muted-foreground">
         <Check className="size-3" aria-hidden="true" />
@@ -300,6 +321,14 @@ export function CandidateRow({
       </p>
     )
   }
+  if (!note && preview && updateNeedsApproval(preview)) {
+    note = (
+      <p className="text-xs text-status-warning-text">
+        {t('auto.components.settings.PluginUpdateAllDialog.needApproval', 'Need your approval')}
+      </p>
+    )
+  }
+  const candidateVersion = preview?.manifest.version ?? entry.updateVersion
   return (
     <li data-plugin-update={entry.pluginKey} className="py-2">
       <div className="flex items-center gap-3">
@@ -307,7 +336,10 @@ export function CandidateRow({
         <label htmlFor={checkboxId} className="min-w-0 flex-1 truncate text-sm font-medium">
           {entry.name}
           <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-            {entry.installed?.version} → {preview?.manifest.version ?? entry.updateVersion}
+            {entry.installed?.version}
+            {candidateVersion && candidateVersion !== entry.installed?.version
+              ? ` → ${candidateVersion}`
+              : ''}
           </span>
         </label>
         <Checkbox

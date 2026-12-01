@@ -1,6 +1,7 @@
 import { pluginBlockCopy } from '../presentation/plugin-block-copy'
 import { ArrowUpCircle, Copy, FileText, Hash, Loader2, RotateCcw, Trash2 } from 'lucide-react'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
+import { PLUGIN_COMMIT_PATTERN } from '../../../../../shared/plugins/installation/plugin-install-lockfile'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
@@ -37,6 +38,7 @@ type InstalledPluginControls = {
   action: React.ReactNode
   toggle: React.ReactNode
   more: React.ReactNode
+  pinnedGitCommit: string | null
 }
 
 /** What an installed plugin shows and offers, shared by its card and its page. */
@@ -66,6 +68,17 @@ export function installedPluginControls(
     t
   )
   const needsReview = pluginNeedsReview(plugin)
+  const gitSource = plugin.source?.kind === 'git' ? plugin.source : null
+  const pinnedGitCommit =
+    gitSource?.gitRef && PLUGIN_COMMIT_PATTERN.test(gitSource.gitRef)
+      ? gitSource.gitRef.slice(0, 12)
+      : null
+  const checkGit = Boolean(gitSource && !pinnedGitCommit && !plugin.blockedByKillList)
+  const showGitButton = checkGit && inPage && !busy && primary === null && kind !== 'review'
+  const checkUpdate = t(
+    'auto.components.settings.PluginManagerRows.checkUpdate',
+    'Check for update'
+  )
 
   let description: React.ReactNode = entry.description ?? ''
   let tone: 'default' | 'destructive' = 'default'
@@ -155,6 +168,13 @@ export function installedPluginControls(
         {t('auto.components.settings.PluginManagerRows.viewError', 'View error')}
       </Button>
     )
+  } else if (showGitButton) {
+    action = (
+      <Button variant="outline" size="xs" onClick={() => handlers.onCheckUpdate(entry)}>
+        <ArrowUpCircle />
+        {checkUpdate}
+      </Button>
+    )
   }
 
   const requiredByTeam = plugin.requiredByTeam
@@ -165,6 +185,7 @@ export function installedPluginControls(
     statusText: requiredByTeam ? `${statusText}, ${requiredByTeam}` : statusText,
     description,
     tone,
+    pinnedGitCommit,
     // Why none for review: the Review button and the off switch already say it.
     status: requiredByTeam ?? (kind === 'review' ? null : <StatusWord kind={kind} />),
     action,
@@ -212,10 +233,18 @@ export function installedPluginControls(
             {t('auto.components.settings.PluginManagerRows.copyContentHash', 'Copy content hash')}
           </DropdownMenuItem>
         ) : null}
-        {canCheckUpdate ? (
-          <DropdownMenuItem onSelect={() => handlers.onCheckUpdate(entry)}>
+        {pinnedGitCommit && !inPage ? (
+          <DropdownMenuItem disabled>
+            <Hash />
+            {t('pluginUpdates.fixedCommit', 'Pinned to commit {{commit}}', {
+              commit: pinnedGitCommit
+            })}
+          </DropdownMenuItem>
+        ) : null}
+        {canCheckUpdate || (checkGit && !showGitButton) ? (
+          <DropdownMenuItem disabled={busy} onSelect={() => handlers.onCheckUpdate(entry)}>
             <ArrowUpCircle />
-            {t('auto.components.settings.PluginManagerRows.checkUpdate', 'Check for update')}
+            {checkUpdate}
           </DropdownMenuItem>
         ) : null}
         {plugin.source?.kind === 'marketplace' || removable || plugin.bundled || requiredByTeam ? (

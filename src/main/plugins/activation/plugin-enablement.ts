@@ -12,12 +12,13 @@ import { isRequiredTeamPluginInstall } from '../installation/plugin-team-install
 
 /** Approval records current reviewed identity; declining disables future consent prompts. */
 export async function applyPluginConsent(input: {
-  store: Store
+  store: Pick<Store, 'getSettings' | 'updateSettings'>
   pluginService: PluginService
   pluginKey: PluginConsentRequest['pluginKey']
   reviewedFingerprint: PluginConsentRequest['reviewedFingerprint']
   decision: PluginConsentRequest['decision']
   teamRequirementStillApplies?: () => boolean
+  preserveDisabled?: boolean
 }): Promise<void> {
   const { store, pluginService, pluginKey } = input
   const plugin = pluginService.findValidPlugin(pluginKey)
@@ -38,6 +39,17 @@ export async function applyPluginConsent(input: {
   }
   const settings = store.getSettings()
   const disabled = new Set(normalizePluginIdList(settings.disabledPlugins))
+  if (input.preserveDisabled) {
+    const current = pluginService.findValidPlugin(pluginKey)
+    if (
+      disabled.has(pluginKey) ||
+      !current ||
+      current.isDev ||
+      current.consentFingerprint !== plugin.consentFingerprint
+    ) {
+      return
+    }
+  }
   const consents = normalizePluginConsents(settings.pluginConsents)
   if (input.decision === 'approve') {
     consents[pluginKey] = plugin.consentFingerprint

@@ -145,6 +145,8 @@ export async function installStagedPluginTree(input: {
   resolvedCommit: string | null
   identity: PluginInstallIdentity
   release?: PluginCatalogRelease
+  /** A staged candidate shown before install must publish exactly the inspected bytes. */
+  expectedContentHash?: string
   /** Trusted bundled bytes may restore an immutable directory damaged on disk. */
   repairCorruptedVersion?: boolean
   blockedPluginReason?: (pluginKey: string) => string | null
@@ -161,6 +163,9 @@ export async function installStagedPluginTree(input: {
   })
   if (!sourceInspection.ok) {
     return sourceInspection
+  }
+  if (input.expectedContentHash && sourceInspection.contentHash !== input.expectedContentHash) {
+    return { ok: false, error: 'plugin content changed since it was previewed' }
   }
   const trustError = pluginInstallTrustError(sourceInspection.pluginKey, input.source)
   if (trustError) {

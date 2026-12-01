@@ -14175,11 +14175,9 @@
         },
         "PluginUpdateAllDialog": {
           "previewError": "无法读取此更新",
-          "failed": "无法更新 {{value0}}，其他插件已更新",
           "cancel": "取消",
           "updateOne": "更新 1 个插件",
           "updateMany": "更新 {{value0}} 个插件",
-          "failedAll": "无法更新 {{value0}}。没有任何插件被更新",
           "close": "关闭",
           "retry": "重试",
           "updated": "已更新",
@@ -14319,9 +14317,6 @@
           "manyTitle": "{{value0}} 个插件更新等待你审核",
           "dismiss": "关闭",
           "movedInstalled": "在你审查之前会保持关闭",
-          "approveAll": "全部批准并更新",
-          "approveOne": "批准并更新",
-          "details": "详情",
           "failed": "无法更新 {{value0}}",
           "morePlugins": "以及另外 {{value0}} 个插件",
           "uncompared": "Orca 无法将其与你批准的版本进行比较",
@@ -31426,5 +31421,28 @@
     "itemNeedsYou": "需要你",
     "accessContextExpires": "访问请求 · {{source}} · {{left}} 后过期",
     "toDo": "待办"
+  },
+  "pluginUpdates": {
+    "fixedCommit": "已固定到提交 {{commit}}",
+    "checking": "正在检查更新…",
+    "installing": "正在更新…"
+  },
+  "pluginGitUpdate": {
+    "authFailed": "Git 无法访问仓库。请检查 Orca 主机的网络、仓库地址和 Git 凭据。",
+    "downloadFailed": "无法下载或验证 Git 更新。请检查网络后重试。",
+    "missingRef": "仓库中已找不到安装时使用的 Git 引用。",
+    "blocked": "Orca 的插件设置或策略阻止了这次更新。",
+    "changed": "已安装的插件或 Git 引用有变化。请重新检查更新。",
+    "approvalRequired": "请检查并批准此次更新新增的访问权限。",
+    "installFailed": "插件更新未完成。",
+    "canceled": "已取消更新。当前安装的版本仍为 {{version}}。",
+    "approvalPending": "更新已安装，批准后才可运行。",
+    "title": "更新 {{name}}",
+    "checking": "正在检查 Git 仓库…",
+    "pinned": "已固定到 Git 提交 {{commit}}。如需跟随更新，请从版本标签或分支安装。",
+    "current": "当前 Git 插件已是最新版。",
+    "checkAgain": "重新检查",
+    "updating": "正在检查并安装…",
+    "updatedCommit": "{{name}} 已更新到 Git 提交 {{commit}}"
   }
 }
