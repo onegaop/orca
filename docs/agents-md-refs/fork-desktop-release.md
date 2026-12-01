@@ -2,11 +2,11 @@
 
 `onegaop/orca:main` is the release source. Upstream sync uses `fork-sync-upstream.yml` (09:37 Asia/Shanghai); it dispatches `fork-mac-release.yml` for the verified source. Do not create another publishing schedule. Check published versions and running jobs before dispatching manually.
 
-| Platform | Installer in GitHub Release | Update method |
-| --- | --- | --- |
-| macOS Apple Silicon (arm64) | `orca-macos-arm64.dmg` | Existing signed in-app update via `latest-mac.yml` and arm64 ZIP |
-| macOS Intel (x64) | `orca-macos-x64.dmg` | Manual download; ad hoc signed, not notarized |
-| Windows (x64) | Not published | Disabled until Authenticode signing is configured and verified |
+| Platform                    | Installer in GitHub Release | Update method                                                    |
+| --------------------------- | --------------------------- | ---------------------------------------------------------------- |
+| macOS Apple Silicon (arm64) | `orca-macos-arm64.dmg`      | Existing signed in-app update via `latest-mac.yml` and arm64 ZIP |
+| macOS Intel (x64)           | `orca-macos-x64.dmg`        | Manual download; ad hoc signed, not notarized                    |
+| Windows (x64)               | Not published               | Disabled until Authenticode signing is configured and verified   |
 
 ## Validate, then publish
 
