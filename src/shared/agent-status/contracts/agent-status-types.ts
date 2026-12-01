@@ -12,9 +12,11 @@ import type { AgentChildWorkView } from '../child-work/agent-status-child-work-v
 import type { TerminalAgent } from '../identity/terminal-agent'
 import {
   AGENT_MODEL_MAX_LENGTH,
+  AGENT_STATUS_MAX_FIELD_LENGTH,
   AGENT_STATUS_TOOL_INPUT_MAX_LENGTH,
   AGENT_STATUS_TOOL_NAME_MAX_LENGTH,
   AGENT_TYPE_MAX_LENGTH,
+  normalizeAssistantMessagePreview,
   normalizeInteractivePromptField,
   normalizeOptionalField,
   normalizeOptionalMultilineField,
@@ -106,6 +108,8 @@ export type AgentStatusEntry = {
   interactivePrompt?: string
   /** Most recent assistant message preview, when the hook carried one. */
   lastAssistantMessage?: string
+  /** Precomputed one-line plain-text preview of lastAssistantMessage, computed once on ingest. */
+  lastAssistantMessagePreview?: string
   /** Dashboard may show tool output, but native-chat streaming must not present tool stdout as assistant prose. */
   lastAssistantMessageIsToolOutput?: boolean
   /** Retain the last completed non-boundary output across working: batched done→working publication may already clear lastAssistantMessage. */
@@ -150,7 +154,15 @@ export type AgentStatusEntry = {
 // ─── Agent status payload shape (what hook receivers send via IPC) ──────────
 // Hook integrations provide only normalized state fields; the renderer fills the rest (updatedAt, paneKey, …) on IPC receipt.
 
-export type AgentStatusPayload = {
+export type AgentStatusMessageFields = {
+  toolName?: string
+  toolInput?: string
+  lastAssistantMessage?: string
+  /** Precomputed one-line plain-text preview of lastAssistantMessage, computed once on ingest. */
+  lastAssistantMessagePreview?: string
+}
+
+export type AgentStatusPayload = AgentStatusMessageFields & {
   state: AgentStatusState
   /** Ongoing work that does not require foreground agent execution. Only valid while working. */
   workingMode?: AgentWorkingMode
@@ -158,12 +170,9 @@ export type AgentStatusPayload = {
   agentType?: AgentType
   model?: string
   modelSwitchCommand?: 'orca-model'
-  toolName?: string
-  toolInput?: string
   /** JSON string of the AskUserQuestion tool input, captured live. See the
    *  AgentStatusEntry field for semantics. Not truncated like toolInput. */
   interactivePrompt?: string
-  lastAssistantMessage?: string
   /** See the AgentStatusEntry field for semantics. */
   lastAssistantMessageIsToolOutput?: boolean
   interrupted?: boolean
@@ -203,6 +212,9 @@ export function pickParsedAgentStatusPayload(
     ...(row.interactivePrompt !== undefined ? { interactivePrompt: row.interactivePrompt } : {}),
     ...(row.lastAssistantMessage !== undefined
       ? { lastAssistantMessage: row.lastAssistantMessage }
+      : {}),
+    ...(row.lastAssistantMessagePreview !== undefined
+      ? { lastAssistantMessagePreview: row.lastAssistantMessagePreview }
       : {}),
     ...(row.lastAssistantMessageIsToolOutput !== undefined
       ? { lastAssistantMessageIsToolOutput: row.lastAssistantMessageIsToolOutput }
@@ -311,6 +323,21 @@ function normalizeAgentStatusObject(parsed: unknown): ParsedAgentStatusPayload |
   if (!VALID_STATES.has(state)) {
     return null
   }
+  const lastAssistantMessage = normalizeOptionalMultilineField(
+    obj.lastAssistantMessage,
+    AGENT_STATUS_ASSISTANT_MESSAGE_MAX_LENGTH
+  )
+  // Only explicit true means known tool output; absent/false retain older-host behavior without suppressing prose.
+  const lastAssistantMessageIsToolOutput =
+    obj.lastAssistantMessageIsToolOutput === true ? true : undefined
+  const lastAssistantMessagePreview =
+    typeof obj.lastAssistantMessagePreview === 'string' && lastAssistantMessage
+      ? (normalizeOptionalField(obj.lastAssistantMessagePreview, AGENT_STATUS_MAX_FIELD_LENGTH) ??
+        '')
+      : normalizeAssistantMessagePreview(
+          lastAssistantMessage,
+          lastAssistantMessageIsToolOutput === true
+        )
   return {
     state: state as AgentStatusState,
     workingMode: state === 'working' && obj.workingMode === 'monitoring' ? 'monitoring' : undefined,
@@ -327,13 +354,9 @@ function normalizeAgentStatusObject(parsed: unknown): ParsedAgentStatusPayload |
       obj.interactivePrompt,
       AGENT_STATUS_INTERACTIVE_PROMPT_MAX_LENGTH
     ),
-    lastAssistantMessage: normalizeOptionalMultilineField(
-      obj.lastAssistantMessage,
-      AGENT_STATUS_ASSISTANT_MESSAGE_MAX_LENGTH
-    ),
-    // Only explicit true means known tool output; absent/false retain older-host behavior without suppressing prose.
-    lastAssistantMessageIsToolOutput:
-      obj.lastAssistantMessageIsToolOutput === true ? true : undefined,
+    lastAssistantMessage,
+    lastAssistantMessagePreview,
+    lastAssistantMessageIsToolOutput,
     // Why: only meaningful on `done`; coerce to undefined elsewhere so it can't leak stale truth across transitions.
     interrupted: obj.interrupted === true && state === 'done' ? true : undefined,
     sessionBoundary: obj.sessionBoundary === true && state === 'done' ? true : undefined,

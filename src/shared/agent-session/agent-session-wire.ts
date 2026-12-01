@@ -1,3 +1,4 @@
+import type { AgentStatusMessageFields } from '../agent-status/contracts/agent-status-types'
 import type { AgentSessionForkNaming } from './conversation-naming/agent-session-fork-name'
 import type { AgentSessionUnavailable } from './failures/agent-session-availability'
 import type { AgentSessionFrameFields } from './view/live-read/agent-session-frame-fields'
@@ -235,12 +236,6 @@ export type AgentSessionStatusSummary = {
   serviceTier?: string
   /** Saved next-turn intent; moves clients' option stamps without a turn or model change. */
   interactionMode?: 'default' | 'plan'
-  /** The tool the running turn is inside, else the last one it used. Absent unless `status`
-   *  is 'working'. */
-  toolName?: string
-  toolInput?: string
-  /** Preview of the newest assistant prose, so a settled row says what the agent said. */
-  lastAssistantMessage?: string
   /** Latest request verdict only while idle; never carry it on running/blocked states. Absent or unknown arms mean unknown, never success. Published as mainAgent.outcome in agent status. */
   turnOutcome?: AgentTurnOutcome
   /** Host-derived, unpersisted Stop progress while working until its turn ends; clear a settled no-op Stop. Older hosts omit it and older clients ignore it. */
@@ -294,7 +289,8 @@ export type AgentSessionStatusSummary = {
   updatedAt: number
   /** Date the lead status by its own lifecycle edge, never updatedAt (child rows change it). Missing/older-host dates leave readers tracking time themselves. */
   statusStartedAt?: number
-} & AgentSessionStatusPermissionFields
+} & AgentSessionStatusPermissionFields &
+  AgentStatusMessageFields
 
 /** `failedAt` dates the run, so a repeat failure with the same message still republishes. */
 export type AgentSessionNamingError = {
