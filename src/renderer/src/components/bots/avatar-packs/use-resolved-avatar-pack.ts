@@ -1,3 +1,4 @@
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useAppStore } from '@/store'
 import { parseBotAvatar } from '../../../../../shared/bot-avatar'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -40,12 +41,17 @@ export function useResolvedAvatarPack(
   const defaultPack = settings?.avatarDefaultPack
 
   const parsed = parseBotAvatar(bot.avatar ?? null)
-  const wantsPack = parsed?.kind === 'avatar-pack' || (packsEnabled && parsed?.kind !== 'upload')
+  const web = isWebClientLocation()
+  const wantsPack =
+    parsed?.kind === 'avatar-pack' || (!web && packsEnabled && parsed?.kind !== 'upload')
   const { catalog } = useAvatarPackCatalog(wantsPack)
   const liveState = useBotAnimationState(bot, wantsPack && animationState === undefined)
   const state = animationState ?? liveState
 
   if (parsed?.kind === 'avatar-pack') {
+    if (web) {
+      return { active: true, pack: parsed.pack, charIndex: parsed.charIndex, state }
+    }
     if (!catalog || !catalog[parsed.pack]) {
       return null
     }

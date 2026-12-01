@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useAppStore } from '@/store'
 import { avatarPackAssetUrl } from '../../../../../shared/avatar-pack-scheme'
 import {
@@ -99,6 +100,7 @@ export function useAvatarPackCatalog(enabled = true): {
   loading: boolean
   version: number
 } {
+  const canRead = enabled && !isWebClientLocation()
   const customDir = useAppStore((s) => s.settings?.avatarPacksDir ?? '')
   const version = useSyncExternalStore(subscribeCatalog, getCatalogSnapshot, getCatalogSnapshot)
 
@@ -114,15 +116,15 @@ export function useAvatarPackCatalog(enabled = true): {
   }, [customDir])
 
   useEffect(() => {
-    if (!enabled || catalogSettled) {
+    if (!canRead || catalogSettled) {
       return
     }
     void fetchAvatarPackCatalog()
-  }, [enabled, version])
+  }, [canRead, version])
 
   return {
     catalog: cachedCatalog,
-    loading: enabled && !catalogSettled,
+    loading: canRead && !catalogSettled,
     version
   }
 }
