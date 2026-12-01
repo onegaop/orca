@@ -112,7 +112,9 @@
     "../src/main/startup/diagnostics/startup-diagnostics.ts",
     "../src/main/window/activation/focus-existing-window.ts",
     "../src/main/window/activation/foreground-activation-policy.ts",
-    "../src/main/window/activation/macos-app-activation.ts"
+    "../src/main/window/activation/macos-app-activation.ts",
+    "../src/main/window/desktop-integration/appkit-scene-mutation.ts",
+    "../src/main/window/main-window/macos-menu-bar-hidden-window.ts"
   ],
   "compilerOptions": {
     "paths": {
