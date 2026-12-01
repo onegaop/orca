@@ -1,4 +1,4 @@
-name: Fork Desktop Release (macOS and Windows)
+name: Fork Desktop Release (macOS Apple Silicon and Intel)
 
 run-name: Fork Desktop Release ${{ inputs.version || github.ref_name }}
 
@@ -128,7 +128,7 @@ jobs:
           fi
 
           commit_short="$(git rev-parse --short=12 HEAD)"
-          title="${INPUT_TITLE:-Orca ${tag} · macOS + Windows}"
+          title="${INPUT_TITLE:-Orca ${tag} · macOS Apple Silicon + Intel}"
 
           echo "source_sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
           echo "skip=false" >>"$GITHUB_OUTPUT"
@@ -387,7 +387,7 @@ jobs:
               sign_label="Apple Development"
             fi
             {
-              echo "## Orca 自编版 ${VERSION} · macOS + Windows"
+              echo "## Orca 自编版 ${VERSION} · macOS Apple Silicon + Intel"
               echo ""
               echo "### 本次变更"
               if [[ -n "$PREV_TAG" ]]; then
@@ -400,7 +400,6 @@ jobs:
               echo ""
               echo "### 产物说明"
               echo "- Intel Mac：orca-macos-x64.dmg（ad hoc 签名，未公证，手动安装）。"
-              echo "- Windows x64：orca-windows-setup.exe（未签名，手动安装）。"
               echo "- \`orca-macos-arm64.dmg\` / \`Orca-${VERSION}-arm64-mac.zip\`：Apple Silicon 主安装包与自动更新包（内置 Orca Inbox ${INBOX_VERSION}，签名方式：${sign_label}）。"
               echo "- \`Orca-Inbox-${INBOX_VERSION}-arm64-mac.zip\`：独立版 Orca Inbox（v${INBOX_VERSION}）。"
               echo "- \`latest-mac.yml\` 与 \`.blockmap\`：桌面端自动更新清单与差分块索引。"
@@ -430,7 +429,7 @@ jobs:
         shell: bash
         run: security delete-keychain "${{ steps.sign.outputs.keychain_path }}" || true
 
-  build-intel-and-windows:
+  build-intel:
     needs: resolve
     if: needs.resolve.outputs.skip == 'false'
     permissions:
@@ -441,8 +440,8 @@ jobs:
       source_sha: ${{ needs.resolve.outputs.source_sha }}
 
   publish:
-    name: Publish all three desktop installers
-    needs: [resolve, build-apple-silicon, build-intel-and-windows]
+    name: Publish both macOS installers
+    needs: [resolve, build-apple-silicon, build-intel]
     if: needs.resolve.outputs.skip == 'false' && inputs.dry_run != true
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -457,10 +456,6 @@ jobs:
         with:
           name: orca-mac-x64-${{ needs.resolve.outputs.source_sha }}
           path: release/intel
-      - uses: actions/download-artifact@v8
-        with:
-          name: orca-win-x64-${{ needs.resolve.outputs.source_sha }}
-          path: release/windows
       - name: Verify and publish the combined release
         shell: bash
         env:
@@ -495,7 +490,6 @@ jobs:
             release/arm64/orca-macos-arm64.dmg.blockmap
             "${inbox[0]}"
             release/intel/orca-macos-x64.dmg
-            release/windows/orca-windows-setup.exe
           )
           for asset in "${assets[@]}"; do test -s "$asset"; done
           if state="$(gh release view "$TAG" -R "$repo" --json isDraft,targetCommitish 2>/dev/null)"; then
@@ -517,6 +511,12 @@ jobs:
               exit 1
             }
           done
+          expected_asset_names="$(printf '%s\n' "${assets[@]##*/}" | jq -R . | jq -sc 'sort')"
+          actual_asset_names="$(gh release view "$TAG" -R "$repo" --json assets | jq -c '[.assets[].name] | sort')"
+          [[ "$actual_asset_names" == "$expected_asset_names" ]] || {
+            echo "::error::Draft Release contains unexpected assets; will not publish."
+            exit 1
+          }
           latest="--latest=true"
           if [[ "$MARK_LATEST" == "false" ]]; then latest="--latest=false"; fi
           if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
@@ -527,7 +527,7 @@ jobs:
           if [[ "$latest" == "--latest=true" ]]; then
             [[ "$(gh api "repos/$repo/releases/latest" --jq .tag_name)" == "$TAG" ]]
           fi
-          echo "Published https://github.com/$repo/releases/tag/$TAG (Apple Silicon, Intel, Windows)" >>"$GITHUB_STEP_SUMMARY"
+          echo "Published https://github.com/$repo/releases/tag/$TAG (Apple Silicon and Intel)" >>"$GITHUB_STEP_SUMMARY"
 
   ios-testflight:
     name: Upload iOS to TestFlight
