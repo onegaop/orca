@@ -1,0 +1,105 @@
+name: Fork macOS Intel and Windows builds
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-platform-builds-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: ${{ matrix.label }}
+    if: github.repository == 'onegaop/orca' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macOS Intel x64
+            runner: macos-26-intel
+            platform: mac
+            installer: orca-macos-x64.dmg
+          - label: Windows x64
+            runner: windows-2022
+            platform: win
+            installer: orca-windows-setup.exe
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      ORCA_BUILD_COMMIT: ${{ github.sha }}
+      NODE_OPTIONS: --max-old-space-size=4096
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v2
+        with:
+          install: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - name: Require a native x64 runner
+        run: node -e "if (process.arch !== 'x64') throw new Error('Expected native x64, got ' + process.arch)"
+      - name: Install pinned dependencies
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 15
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install-mobile-dependencies
+      - name: Build desktop and native helpers
+        run: pnpm run build:release
+      - name: Package installer without publishing
+        env:
+          ORCA_PACKAGE_PLATFORM: ${{ matrix.platform }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
+          pnpm exec electron-builder --config config/fork-platform-artifact-builder.cjs "--$ORCA_PACKAGE_PLATFORM" --x64 --publish never
+      - name: Verify Intel DMG and application
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(lipo -archs 'dist/mac/Orca.app/Contents/MacOS/Orca')" = x86_64
+          codesign --verify --deep --strict 'dist/mac/Orca.app'
+          hdiutil verify dist/orca-macos-x64.dmg
+      - name: Verify Windows PE and installer
+        if: matrix.platform == 'win'
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD 'dist/win-unpacked/Orca.exe'
+          $stream = [IO.File]::OpenRead($exe)
+          try {
+            $reader = [IO.BinaryReader]::new($stream)
+            if ($reader.ReadUInt16() -ne 0x5a4d) { throw "Missing DOS signature" }
+            $stream.Position = 0x3c
+            $peOffset = $reader.ReadUInt32()
+            $stream.Position = $peOffset
+            if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664) {
+              throw "Orca is not a Windows x64 PE"
+            }
+          } finally {
+            $stream.Dispose()
+          }
+          if ((Get-Item -LiteralPath 'dist/orca-windows-setup.exe').Length -le 0) {
+            throw "Empty Windows installer"
+          }
+      - name: Upload installer as a build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: orca-${{ matrix.platform }}-x64-${{ github.sha }}
+          path: dist/${{ matrix.installer }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
