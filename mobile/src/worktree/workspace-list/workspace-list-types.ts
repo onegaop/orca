@@ -8,9 +8,9 @@ import type {
   MobileBotChatPagingFacts,
   MobileBotChatRowFacts,
   MobileBotGroupRowFacts,
-  MobileBotRowFacts
+  MobileBotRowFacts,
+  MobileBotSquadRowFacts
 } from '../../bots/host-bot-row-facts'
-import type { MobileBotSquadRowFacts } from '../../bots/MobileBotSquadRow'
 
 /** Fields every host the phone pairs with sends; the rest are optional because older hosts omit them. */
 type AlwaysSentHostRowField =

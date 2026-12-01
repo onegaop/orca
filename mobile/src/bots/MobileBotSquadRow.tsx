@@ -1,3 +1,4 @@
+import type { MobileBotSquadRowFacts } from './host-bot-row-facts'
 import { Pressable, Text, View } from 'react-native'
 import { ChevronRight } from '../components/icons/app-icons'
 import { DisclosureChevron } from '../components/list/DisclosureChevron'
@@ -7,17 +8,6 @@ import { spacing } from '../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { MobileBotNeedsYouCount } from './MobileBotRowBadges'
-
-export type MobileBotSquadRowFacts = {
-  squadId: string
-  hostKey: string
-  name: string
-  folded: boolean
-  memberCount: number
-  workingCount: number
-  attentionCount: number
-  unreadCount: number
-}
 
 export function MobileBotSquadRow({
   facts,
