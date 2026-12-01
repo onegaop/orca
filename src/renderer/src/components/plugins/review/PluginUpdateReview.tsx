@@ -1,7 +1,7 @@
 import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
 import { useAppStore } from '@/store/index'
 import { Plus } from 'lucide-react'
-import type { PluginMarketplaceHostInstallPreview } from '../../../../../preload/api/plugins/plugin-host-api'
+import type { PluginUpdateReviewPreview } from '../../../../../preload/api/plugins/plugin-host-api'
 import type { PluginManifest } from '../../../../../shared/plugins/manifest/plugin-manifest'
 import { pluginExecutionProfile } from '../../../../../shared/plugins/contributions/plugin-execution-profile'
 import { useTranslate } from '@/i18n/use-translate'
@@ -42,11 +42,13 @@ export function PluginUpdateReview({
   entry,
   preview,
   installedManifest,
+  installedVersion,
   selection
 }: {
   entry: PluginListEntry
-  preview: PluginMarketplaceHostInstallPreview
+  preview: PluginUpdateReviewPreview
   installedManifest: PluginManifest | null
+  installedVersion?: string
   selection?: { checked: boolean; disabled: boolean; onCheckedChange: (checked: boolean) => void }
 }): React.JSX.Element {
   const t = useTranslate()
@@ -77,7 +79,7 @@ export function PluginUpdateReview({
             ) : (
               <span className="truncate">{entry.name}</span>
             )}
-            <PluginUpdateVersions from={installed?.version} preview={preview} />
+            <PluginUpdateVersions from={installedVersion ?? installed?.version} preview={preview} />
           </p>
           <PluginUpdatePublisher pluginKey={entry.pluginKey} preview={preview} />
         </div>

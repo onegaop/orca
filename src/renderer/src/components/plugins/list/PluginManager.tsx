@@ -14,7 +14,7 @@ import { usePluginInstallLink } from '../state/use-plugin-install-link'
 import { usePluginBrowseRequest } from '../state/use-plugin-browse-request'
 import { usePluginCatalog } from '../state/use-plugin-catalog'
 import { usePluginInstallAction } from '../state/use-plugin-install-action'
-import { usePluginUpdateDialog } from '../state/use-plugin-update-dialog'
+import { usePluginUpdates } from '../state/use-plugin-updates'
 import { PluginCatalogHighlights } from '../catalog/PluginCatalogHighlights'
 import {
   CatalogCard,
@@ -31,7 +31,6 @@ import {
   PluginNoneInstalled,
   PluginPageMissing
 } from './PluginListEmptyStates'
-import { PluginUpdateAllDialog } from '../dialogs/PluginUpdateAllDialog'
 import {
   matchesPluginFilter,
   NO_PLUGIN_LIST_FILTER,
@@ -101,6 +100,8 @@ export function PluginManager({
   const [chosenTab, setTab] = useState<PluginCatalogFilter>('all')
   const [listFilter, setListFilter] = useState<PluginListFilter>(NO_PLUGIN_LIST_FILTER)
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(() => new Set())
+  const orcaVersion = useOrcaVersion()
+  const updateFlow = usePluginUpdates(orcaVersion, onRefreshInstalled)
   const { openKey, open, back } = page
   usePluginBrowseRequest({ page, setTab, setSearch, setListFilter })
   const catalog = usePluginCatalog({ onRefreshInstalled, onOpenRequested: open })
@@ -116,6 +117,7 @@ export function PluginManager({
     }
   })
   const openEntry = (pluginKey: string): void => {
+    updateFlow.close()
     open(pluginKey)
     if (plugins.find((plugin) => plugin.pluginKey === pluginKey)?.hasWorker) {
       onShowLogs(pluginKey)
@@ -130,7 +132,6 @@ export function PluginManager({
     onInstalled,
     isFromInstallLink
   })
-  const orcaVersion = useOrcaVersion()
   const entries = usePluginManagerEntries(
     plugins,
     catalog.listings,
@@ -148,8 +149,13 @@ export function PluginManager({
   const updates = entries.installed.filter((entry) => entry.updateVersion)
   // Why: once the last update lands the Updates filter is gone, so the list falls back to Installed.
   const filter: PluginCatalogFilter =
-    chosenTab === 'updates' && updates.length === 0 ? 'installed' : chosenTab
-  const visibleInstalled = filter === 'updates' ? updates.filter(matches) : installed
+    chosenTab === 'updates' && updates.length === 0 && !updateFlow.entries ? 'installed' : chosenTab
+  // Keep the initiating rows in place while the inline batch shows which installs finished.
+  const pendingOrReviewed = new Set(updateFlow.entries?.map((entry) => entry.pluginKey))
+  const visibleInstalled =
+    filter === 'updates'
+      ? installed.filter((entry) => entry.updateVersion || pendingOrReviewed.has(entry.pluginKey))
+      : installed
   const capped = (groupId: string, rows: PluginListEntry[]): PluginListEntry[] =>
     narrowed || expandedGroups.has(groupId) ? rows : cappedPluginRows(rows)
   const showAll = (groupId: string) => () =>
@@ -159,20 +165,22 @@ export function PluginManager({
   // Why: dev folders, local installs and bundled plugins have no catalog card to carry their switch.
   const uncataloged = catalog.loading ? [] : installed.filter((entry) => !listedInCatalog(entry))
   const catalogInstalled = filter === 'available' ? [] : entries.installed
-  const updateDialog = usePluginUpdateDialog()
   const rowHandlers: InstalledRowHandlers = {
     ...handlers,
     onOpen: openEntry,
     onViewLogs: openEntry,
-    onCheckUpdate: (entry) => updateDialog.open([entry])
+    onCheckUpdate: (entry) => updateFlow.open([entry])
   }
+  const mutationKeys = updateFlow.busy
+    ? new Set([...busyPluginKeys, ...pendingOrReviewed])
+    : busyPluginKeys
   const cardHandlers: CatalogCardHandlers = {
     install,
     openEntry,
     orcaVersion,
     refreshing: catalog.refreshBusy,
     installedHandlers: rowHandlers,
-    busyPluginKeys
+    busyPluginKeys: mutationKeys
   }
   const visibleCatalogCount = [
     ...entries.available,
@@ -255,14 +263,6 @@ export function PluginManager({
     : null
   const dialogs = (
     <>
-      <PluginUpdateAllDialog
-        key={updateDialog.opens}
-        open={updateDialog.entries !== null}
-        entries={updateDialog.entries ?? []}
-        orcaVersion={orcaVersion}
-        onClose={updateDialog.close}
-        onUpdated={onInstalled}
-      />
       <PluginMarketplaceSourceDialog
         open={sourcesOpen}
         sources={catalog.sources}
@@ -290,7 +290,7 @@ export function PluginManager({
         <PluginDetailPage
           key={openedEntry.pluginKey}
           entry={openedEntry}
-          busy={busyPluginKeys.has(openedEntry.pluginKey)}
+          busy={mutationKeys.has(openedEntry.pluginKey)}
           orcaVersion={orcaVersion}
           logsState={logsByPlugin[openedEntry.pluginKey]}
           handlers={rowHandlers}
@@ -298,7 +298,13 @@ export function PluginManager({
           install={install}
           refreshing={catalog.refreshBusy}
           onConsent={onConsent}
-          onBack={back}
+          updatePanel={
+            updateFlow.single?.pluginKey === openedEntry.pluginKey ? updateFlow.panel : null
+          }
+          onBack={() => {
+            updateFlow.close()
+            back()
+          }}
           hasPreviousPage={page.previousKey !== null}
           onOpenShortcuts={onOpenShortcuts}
           entries={entries}
@@ -324,7 +330,8 @@ export function PluginManager({
         toolbar={
           <PluginListToolbar
             updateCount={filter === 'updates' ? updates.length : 0}
-            onUpdateAll={() => updateDialog.open(updates)}
+            updateBusy={updateFlow.busy}
+            onUpdateAll={() => updateFlow.open(updates)}
             filter={listFilter}
             sources={catalog.sources}
             onFilterChange={setListFilter}
@@ -392,6 +399,11 @@ export function PluginManager({
         <p className="sr-only" aria-live="polite">
           {narrowed ? resultCountLabel(resultCount, t) : ''}
         </p>
+        {updateFlow.panel ? (
+          <div className="sticky bottom-0 z-20 max-h-[45vh] overflow-y-auto scrollbar-sleek">
+            {updateFlow.panel}
+          </div>
+        ) : null}
       </PluginCatalogLayout>
       {dialogs}
     </>

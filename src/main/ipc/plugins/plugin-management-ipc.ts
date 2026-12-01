@@ -22,6 +22,7 @@ import { listPluginsForClients } from '../../plugins/discovery/plugin-client-lis
 import type { PluginService } from '../../plugins/plugin-service'
 import { rendererPanelOwner } from './plugin-panel-owner-key'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { GitPluginUpdater } from '../../plugins/installation/git-plugin-updater'
 
 const readNewFileTemplateArgsSchema = lazyZodSchema(() =>
   z.object({
@@ -57,6 +58,17 @@ const removeArgsSchema = lazyZodSchema(() =>
   })
 )
 
+const gitUpdateArgsSchema = lazyZodSchema(() =>
+  z.discriminatedUnion('action', [
+    removeArgsSchema.extend({ action: z.literal('check') }),
+    removeArgsSchema.extend({
+      action: z.literal('apply'),
+      token: z.string().regex(/^[a-f0-9]{64}$/),
+      approved: z.boolean()
+    })
+  ])
+)
+
 export function parsePluginInstallArgs(args: unknown): z.infer<typeof installArgsSchema> {
   return installArgsSchema.parse(args)
 }
@@ -66,6 +78,21 @@ export function registerPluginManagementHandlers(
   pluginService: PluginService,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
+  const gitUpdater = new GitPluginUpdater(pluginService, async (pluginKey, reviewedFingerprint) => {
+    const { applyPluginConsent } = await import('../../plugins/activation/plugin-enablement')
+    await applyPluginConsent({
+      store,
+      pluginService,
+      pluginKey,
+      reviewedFingerprint,
+      decision: 'approve',
+      preserveDisabled: true
+    })
+  })
+  ipc.handle('plugins:gitUpdate', (_event, args: unknown) =>
+    gitUpdater.run(gitUpdateArgsSchema.parse(args))
+  )
+
   ipc.handle('plugins:readNewFileTemplate', async (_event, args: unknown) => {
     const parsed = readNewFileTemplateArgsSchema.parse(args)
     await pluginService.whenReady()

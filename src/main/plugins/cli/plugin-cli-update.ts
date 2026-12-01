@@ -1,21 +1,14 @@
 import {
-  compareAppVersions,
-  isValidAppVersion
-} from '../../../shared/app-lifecycle/identity/app-version'
-import {
   PLUGIN_APPROVAL_REQUIRED_CODE,
   PLUGIN_NOT_FOUND_CODE,
   PluginApprovalRequiredError,
   PluginCliError,
   type PluginApprovalRequest
 } from '../../../shared/plugins/approval/plugin-cli-approval'
-import {
-  PLUGIN_COMMIT_PATTERN,
-  type PluginLockEntry
-} from '../../../shared/plugins/installation/plugin-install-lockfile'
+import type { PluginLockEntry } from '../../../shared/plugins/installation/plugin-install-lockfile'
 import { catalogUpdateCandidate } from './plugin-cli-catalog-candidates'
 import {
-  gitInstallCandidate,
+  gitUpdateCandidate,
   localInstallCandidate,
   type PluginCliInstallCandidate,
   type PluginCliSettledCandidate
@@ -54,33 +47,8 @@ async function updateCandidate(
       return catalogUpdateCandidate(host, deps.catalogs, entry, settleDroppedCatalog)
     case 'local-path':
       return localInstallCandidate(host, source.path)
-    case 'git': {
-      if (PLUGIN_COMMIT_PATTERN.test(source.ref)) {
-        return {
-          status: 'pinned',
-          reason: `It is pinned to commit ${source.ref.slice(0, 12)}. Install a tag or branch to follow new versions.`
-        }
-      }
-      // Why: an install from a version tag follows the newest version tag, like a fresh install.
-      const followsTags = isValidAppVersion(source.ref)
-      const stopped: { settled: PluginCliSettledCandidate | null } = { settled: null }
-      const candidate = await gitInstallCandidate(
-        host,
-        { url: source.url, ref: followsTags ? '' : source.ref },
-        (resolved) => {
-          if (resolved.commit === entry.resolvedCommit) {
-            stopped.settled = { status: 'up-to-date', reason: `${resolved.ref} is installed.` }
-          } else if (followsTags && compareAppVersions(resolved.ref, source.ref) <= 0) {
-            stopped.settled = {
-              status: 'up-to-date',
-              reason: `No version newer than ${source.ref}.`
-            }
-          }
-          return stopped.settled ? 'stop' : 'continue'
-        }
-      )
-      return candidate ?? stopped.settled ?? { status: 'up-to-date', reason: 'Nothing newer.' }
-    }
+    case 'git':
+      return gitUpdateCandidate(host, source, entry.resolvedCommit)
   }
 }
 

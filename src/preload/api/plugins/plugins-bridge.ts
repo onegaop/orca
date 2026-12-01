@@ -90,6 +90,7 @@ export const pluginsApi = {
   installMarketplacePlugin: (preview) =>
     ipcRenderer.invoke('plugins:installMarketplacePlugin', preview),
   previewMarketplaceUpdate: (args) => ipcRenderer.invoke('plugins:previewMarketplaceUpdate', args),
+  gitUpdate: (args) => ipcRenderer.invoke('plugins:gitUpdate', args),
   rollbackMarketplacePlugin: (args) =>
     ipcRenderer.invoke('plugins:rollbackMarketplacePlugin', args),
   getRollbackVersion: (args) => ipcRenderer.invoke('plugins:getRollbackVersion', args),

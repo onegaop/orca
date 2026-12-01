@@ -26,6 +26,7 @@ const PLUGIN_MANAGEMENT_IPC_CHANNELS = [
   'plugins:readNewFileTemplate',
   'plugins:panelImage',
   'plugins:resolveGitSource',
+  'plugins:gitUpdate',
   'plugins:install',
   'plugins:remove'
 ] as const

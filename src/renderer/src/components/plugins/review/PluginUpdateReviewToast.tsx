@@ -11,13 +11,7 @@ import { Button } from '../../ui/button'
 import { SecuritySurface } from '../../ui/security-surface'
 import { pluginListEntryFromInstalled } from '../list/plugin-list-entries'
 import { PluginRowArt } from '../list/PluginRowArt'
-import {
-  installUpdates,
-  loadUpdate,
-  requiredNewerOrca,
-  type LoadedUpdate
-} from '../state/plugin-update-approval'
-import { useOrcaVersion } from '../state/use-plugin-page-navigation'
+import { loadUpdate, type LoadedUpdate } from '../state/plugin-update-approval'
 import { PluginUpdatePublisher, PluginUpdateVersions } from './PluginUpdateIdentity'
 import { PluginUpdateAdditionList } from './PluginUpdateReview'
 import { pluginUpdateAdditions } from './plugin-update-additions'
@@ -135,17 +129,11 @@ function ToastPlugin({
           )}
         </p>
       )}
-      {/* Why every line: "Approve & update" here approves all of it. */}
       {lines.length > 0 ? <PluginUpdateAdditionList lines={lines} className="text-xs" /> : null}
     </div>
   )
 }
 
-/**
- * Held updates, approvable in place: each plugin with its publisher and what it adds, "Approve &
- * update" to approve exactly that, or "Details" for the full review. Why the quick path only when
- * every update was read, compared and can install: otherwise the user needs the dialog.
- */
 export function PluginUpdateReviewToast({
   notices,
   onResolved,
@@ -158,12 +146,7 @@ export function PluginUpdateReviewToast({
   onResize: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const orcaVersion = useOrcaVersion()
   const loaded = useLoadedNotices(notices)
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<string | null>(null)
-  // Why kept: a retry after a partial failure must not reinstall the ones that landed.
-  const [landed, setLanded] = useState<ReadonlySet<string>>(() => new Set())
   const cardRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const card = cardRef.current
@@ -182,51 +165,7 @@ export function PluginUpdateReviewToast({
   }, [onResize])
 
   const details = (): void => {
-    onResolved(notices)
-    openPluginUpdateReviewDialog(notices.map((notice) => notice.pluginKey))
-  }
-  const quick =
-    loaded.installed !== null &&
-    notices.length <= SHOWN_PLUGINS &&
-    notices.every(({ pluginKey }) => {
-      const preview = loaded.updates.get(pluginKey)?.preview
-      // Why the installed entry too: without it the toast can't show the version it replaces.
-      return (
-        loaded.settled.has(pluginKey) &&
-        preview !== undefined &&
-        loaded.installed!.has(pluginKey) &&
-        preview.accessGrowth !== undefined &&
-        !preview.blockedByKillList &&
-        !requiredNewerOrca(preview, orcaVersion)
-      )
-    })
-  const update = async (): Promise<void> => {
-    if (!quick) {
-      return
-    }
-    setBusy(true)
-    setFailure(null)
-    const { approved, held, failed } = await installUpdates(
-      notices.flatMap((notice) => {
-        const preview = loaded.updates.get(notice.pluginKey)?.preview
-        return preview && !landed.has(notice.pluginKey)
-          ? [{ preview, name: notice.name, reviewed: true }]
-          : []
-      })
-    )
-    setLanded(
-      new Set([...landed, ...[...approved, ...held].map(({ preview }) => preview.pluginKey)])
-    )
-    setBusy(false)
-    if (failed.length === 0) {
-      onResolved(notices)
-      return
-    }
-    setFailure(
-      t('auto.components.settings.PluginUpdateReviewToast.failed', 'Couldn’t update {{value0}}', {
-        value0: failed.map(({ name }) => name).join(', ')
-      })
-    )
+    openPluginUpdateReviewDialog(notices)
   }
   const [only] = notices
   // Why these keys: this file is protected copy, so a language pack can't soften the titles.
@@ -262,7 +201,6 @@ export function PluginUpdateReviewToast({
             size="icon"
             className="size-7 shrink-0"
             onClick={() => onResolved(notices)}
-            disabled={busy}
             aria-label={t('auto.components.settings.PluginUpdateReviewToast.dismiss', 'Dismiss')}
           >
             <X className="size-3.5" />
@@ -288,29 +226,10 @@ export function PluginUpdateReviewToast({
             </p>
           ) : null}
         </div>
-        {failure ? (
-          <p role="alert" className="text-xs text-destructive">
-            {failure}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={details}>
-            {t('auto.components.settings.PluginUpdateReviewToast.details', 'Details')}
+        <div className="flex justify-end">
+          <Button size="sm" onClick={details}>
+            {t('auto.components.settings.PluginManagerRows.reviewUpdate', 'Review update')}
           </Button>
-          {quick ? (
-            <Button size="sm" disabled={busy} onClick={() => void update()}>
-              {busy ? <Loader2 className="animate-spin" /> : null}
-              {notices.length === 1
-                ? t(
-                    'auto.components.settings.PluginUpdateReviewToast.approveOne',
-                    'Approve & update'
-                  )
-                : t(
-                    'auto.components.settings.PluginUpdateReviewToast.approveAll',
-                    'Approve & update all'
-                  )}
-            </Button>
-          ) : null}
         </div>
       </div>
     </SecuritySurface>

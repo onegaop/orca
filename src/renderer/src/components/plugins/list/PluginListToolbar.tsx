@@ -9,6 +9,7 @@ import { PluginFilterPopover } from './PluginFilterPopover'
 /** Tools beside the search: Update all (on the Updates filter), catalog filter, and refresh. */
 export function PluginListToolbar({
   updateCount,
+  updateBusy = false,
   onUpdateAll,
   filter,
   sources,
@@ -18,6 +19,7 @@ export function PluginListToolbar({
 }: {
   /** Pending updates when the Updates tab is showing; 0 hides Update all. */
   updateCount: number
+  updateBusy?: boolean
   onUpdateAll: () => void
   filter: PluginListFilter
   sources: readonly PluginMarketplaceHostSourceState[]
@@ -30,7 +32,7 @@ export function PluginListToolbar({
   return (
     <>
       {updateCount > 0 ? (
-        <Button variant="outline" size="sm" onClick={onUpdateAll}>
+        <Button variant="outline" size="sm" disabled={updateBusy} onClick={onUpdateAll}>
           {t('auto.components.settings.PluginManager.updateAll', 'Update all…')}
         </Button>
       ) : null}

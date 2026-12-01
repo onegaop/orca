@@ -58,7 +58,7 @@ function lockEntrySource(
               ? pluginSourceLabel(lockEntry.source.plugin)
               : `bundled:${lockEntry.source.bundleId}`,
       ...(lockEntry.source.kind === 'git'
-        ? { url: lockEntry.source.url }
+        ? { url: lockEntry.source.url, gitRef: lockEntry.source.ref }
         : lockEntry.source.kind === 'marketplace'
           ? {
               url: lockEntry.source.plugin.url,
