@@ -1,3 +1,4 @@
+import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 import { withoutNativeChatVisualDirectiveLines } from '../native-chat/visuals/native-chat-visual-directive'
 
 // Code spans stand aside as numbered placeholders, so marks around them still pair. Built at runtime:
@@ -21,15 +22,6 @@ const MARKDOWN_LINK = /!?\[([^\]]*)\]\([^()]*(?:\([^()]*\)[^()]*)*\)/g
 const BARE_URL = /https?:\/\/[^\s<>[\]]+/g
 const GLOB_DOUBLE_STAR = /(^|[\s([{"',;:=])(\*\*)(?=\/)|(\/)(\*\*)(?=$|[\s/,;.)\]}'"])/g
 const LOWERCASE_DUNDER_TOKEN = /(^|[^\w_/\\])(__[a-z][a-z0-9_]*__)(?=$|[^\w_./\\]|\.(?!\w))/g
-
-function slicePreservingSurrogates(value: string, maxLength: number): string {
-  if (value.length <= maxLength) {
-    return value
-  }
-  const sliced = value.slice(0, maxLength)
-  const last = sliced.charCodeAt(sliced.length - 1)
-  return last >= 0xd800 && last <= 0xdbff ? sliced.slice(0, -1) : sliced
-}
 
 function trimBareUrlBoundary(url: string, precedingChar: string | undefined): string {
   let end = url.length
@@ -120,9 +112,9 @@ export function markdownPreviewText(text: string, options?: MarkdownPreviewTextO
       ? options.maxLength * PREVIEW_SCAN_MULTIPLIER + PREVIEW_SCAN_OVERHEAD
       : DEFAULT_PREVIEW_SCAN_LIMIT
   if (options?.isToolOutput) {
-    return slicePreservingSurrogates(text, scanLimit).replace(/\s+/g, ' ').trim()
+    return sliceAtCodeUnitLimit(text, scanLimit).replace(/\s+/g, ' ').trim()
   }
-  const visible = slicePreservingSurrogates(withoutNativeChatVisualDirectiveLines(text), scanLimit)
+  const visible = sliceAtCodeUnitLimit(withoutNativeChatVisualDirectiveLines(text), scanLimit)
   if (!visible) {
     return ''
   }
