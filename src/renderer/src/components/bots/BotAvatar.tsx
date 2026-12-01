@@ -1,3 +1,5 @@
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { PairedBotAvatarAnimation } from './avatar-packs/PairedBotAvatarAnimation'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
@@ -36,6 +38,13 @@ export function BotAvatar({
   const fallbackText = botFallback(bot)
 
   if (animatedPack?.active) {
+    const fallback = look.src ? (
+      <img src={look.src} alt="" draggable={false} className="size-full object-cover" />
+    ) : (
+      <span className="flex size-full items-center justify-center rounded-[inherit] border border-border bg-muted">
+        {fallbackText}
+      </span>
+    )
     return (
       <span
         aria-hidden
@@ -45,21 +54,17 @@ export function BotAvatar({
           className
         )}
       >
-        <AnimatedBotAvatar
-          pack={animatedPack.pack}
-          charIndex={animatedPack.charIndex}
-          state={animatedPack.state}
-          className="size-full"
-          fallback={
-            look.src ? (
-              <img src={look.src} alt="" draggable={false} className="size-full object-cover" />
-            ) : (
-              <span className="flex size-full items-center justify-center rounded-[inherit] border border-border bg-muted">
-                {fallbackText}
-              </span>
-            )
-          }
-        />
+        {isWebClientLocation() ? (
+          <PairedBotAvatarAnimation bot={bot} state={animatedPack.state} fallback={fallback} />
+        ) : (
+          <AnimatedBotAvatar
+            pack={animatedPack.pack}
+            charIndex={animatedPack.charIndex}
+            state={animatedPack.state}
+            className="size-full"
+            fallback={fallback}
+          />
+        )}
         {generating ? <BotPictureGeneratingVeil /> : null}
       </span>
     )
