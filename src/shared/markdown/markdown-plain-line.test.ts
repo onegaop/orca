@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markdownPlainLine, markdownPreviewText } from './markdown-plain-line'
+import { markdownPreviewText } from './markdown-plain-line'
 import { botChatPreviewText } from '../bots/bot-chat-preview-text'
 import { normalizeAgentStatusPayload } from '../agent-status/contracts/agent-status-types'
 import { compactAgentStatusLine } from '../agent-status/presentation/agent-compact-status'
@@ -27,52 +27,52 @@ describe('markdownPreviewText', () => {
   })
 
   it('keeps globs, math, snake_case identifiers and tool output intact', () => {
-    expect(markdownPlainLine('Deleted *.log and *.tmp')).toBe('Deleted *.log and *.tmp')
-    expect(markdownPlainLine('rm *.log,*.tmp')).toBe('rm *.log,*.tmp')
-    expect(markdownPlainLine('src/**/foo.ts and lib/**/bar.ts')).toBe(
+    expect(markdownPreviewText('Deleted *.log and *.tmp')).toBe('Deleted *.log and *.tmp')
+    expect(markdownPreviewText('rm *.log,*.tmp')).toBe('rm *.log,*.tmp')
+    expect(markdownPreviewText('src/**/foo.ts and lib/**/bar.ts')).toBe(
       'src/**/foo.ts and lib/**/bar.ts'
     )
-    expect(markdownPlainLine('2*3*4 for user_id and snake_case_name')).toBe(
+    expect(markdownPreviewText('2*3*4 for user_id and snake_case_name')).toBe(
       '2*3*4 for user_id and snake_case_name'
     )
     expect(markdownPreviewText('* main\n  feature', { isToolOutput: true })).toBe('* main feature')
   })
 
   it('keeps backslash-escaped characters, __dunder__ names, _segment_ paths and URLs intact', () => {
-    expect(markdownPlainLine('Use \\*not italic\\* and \\*\\*not bold\\*\\*')).toBe(
+    expect(markdownPreviewText('Use \\*not italic\\* and \\*\\*not bold\\*\\*')).toBe(
       'Use *not italic* and **not bold**'
     )
-    expect(markdownPlainLine('Use \\`not code\\`, \\_plain\\_ and \\\\*italic*')).toBe(
+    expect(markdownPreviewText('Use \\`not code\\`, \\_plain\\_ and \\\\*italic*')).toBe(
       'Use `not code`, _plain_ and \\italic'
     )
-    expect(markdownPlainLine('\\# Not a heading and \\[literal\\](https://orca.so)')).toBe(
+    expect(markdownPreviewText('\\# Not a heading and \\[literal\\](https://orca.so)')).toBe(
       '# Not a heading and [literal](https://orca.so)'
     )
-    expect(markdownPlainLine('Keep `\\*literal\\*` and C:\\Users\\alice\\file.ts')).toBe(
+    expect(markdownPreviewText('Keep `\\*literal\\*` and C:\\Users\\alice\\file.ts')).toBe(
       'Keep \\*literal\\* and C:\\Users\\alice\\file.ts'
     )
-    expect(markdownPlainLine('Override __init__, __dunder__ and __dirname')).toBe(
+    expect(markdownPreviewText('Override __init__, __dunder__ and __dirname')).toBe(
       'Override __init__, __dunder__ and __dirname'
     )
-    expect(markdownPlainLine('Override __dirname and __init__')).toBe(
+    expect(markdownPreviewText('Override __dirname and __init__')).toBe(
       'Override __dirname and __init__'
     )
-    expect(markdownPlainLine('Override __dirname and __Ready__')).toBe(
+    expect(markdownPreviewText('Override __dirname and __Ready__')).toBe(
       'Override __dirname and Ready'
     )
-    expect(markdownPlainLine('Edit src/**/foo.ts; **Ready**')).toBe('Edit src/**/foo.ts; Ready')
-    expect(markdownPlainLine('Check **/foo.ts and **Ready**')).toBe('Check **/foo.ts and Ready')
-    expect(markdownPlainLine('__bold phrase__ still strips')).toBe('bold phrase still strips')
+    expect(markdownPreviewText('Edit src/**/foo.ts; **Ready**')).toBe('Edit src/**/foo.ts; Ready')
+    expect(markdownPreviewText('Check **/foo.ts and **Ready**')).toBe('Check **/foo.ts and Ready')
+    expect(markdownPreviewText('__bold phrase__ still strips')).toBe('bold phrase still strips')
     expect(
-      markdownPlainLine('Edit src/__tests__/foo.ts, pkg/__init__.py and src/_private_/index.ts')
+      markdownPreviewText('Edit src/__tests__/foo.ts, pkg/__init__.py and src/_private_/index.ts')
     ).toBe('Edit src/__tests__/foo.ts, pkg/__init__.py and src/_private_/index.ts')
     expect(
-      markdownPlainLine(
+      markdownPreviewText(
         'See https://example.com/path/_foo_?a=1 and https://example.com/__init__/index.html'
       )
     ).toBe('See https://example.com/path/_foo_?a=1 and https://example.com/__init__/index.html')
     expect(
-      markdownPlainLine(
+      markdownPreviewText(
         'Check **https://example.com/search?q=_foo_&b=1** and [wiki](https://en.wikipedia.org/wiki/Foo_(bar))'
       )
     ).toBe('Check https://example.com/search?q=_foo_&b=1 and wiki')

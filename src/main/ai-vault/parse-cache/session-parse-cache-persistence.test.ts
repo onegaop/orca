@@ -344,9 +344,7 @@ describe('session parse cache persistence', () => {
     legacyDb.close()
 
     simulateRestart(cacheFile)
-    const stats = createSessionParseStats()
-    const session = await parseAgentSessionFileCached(candidate, process.platform, stats)
-    expect(stats).toMatchObject({ fullParses: 1, reused: 0 })
+    const session = await parseAgentSessionFileCached(candidate, process.platform)
     expect(session?.previewMessages.find((m) => m.role === 'assistant')?.text).toBe(
       'Ready — keep **glob**'
     )

@@ -46,7 +46,7 @@ function trimBareUrlBoundary(url: string, precedingChar: string | undefined): st
 
 /** One line of Markdown as plain words: no `**`, `*`, `#`, list marks, code ticks or link syntax.
  *  Code spans, backslash escapes, URLs, globs (`*.log`, `src/**`), `_segment_` paths and `__dunder__` / `snake_case` survive. */
-export function markdownPlainLine(line: string): string {
+function markdownPreviewLine(line: string): string {
   const spans: string[] = []
   const protect = (value: string): string => `${OPEN}${spans.push(value) - 1}${CLOSE}`
   const restore = (value: string): string =>
@@ -144,10 +144,26 @@ export function markdownPreviewText(text: string, options?: MarkdownPreviewTextO
     if (/^\s*\|/.test(rawLine)) {
       continue
     }
-    const plain = markdownPlainLine(rawLine)
+    const plain = markdownPreviewLine(rawLine)
     if (plain) {
       parts.push(plain)
     }
   }
   return parts.join(' ').replace(/\s+/g, ' ').trim()
+}
+
+// Persisted Bot question replies use this exact formatting as their matching key.
+export function markdownPlainLine(line: string): string {
+  const spans: string[] = []
+  // The delimiters are dropped from the input first, so only real code spans become placeholders.
+  return line
+    .replace(DELIMITERS, '')
+    .replace(/`([^`]*)`/g, (_, code: string) => `${OPEN}${spans.push(code) - 1}${CLOSE}`)
+    .trim()
+    .replace(/^(#{1,6}|>|[-*+]|\d+[.)])(?:\s+|$)/, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?=[^\w*]|$)/g, '$1$2')
+    .replace(PLACEHOLDER, (_, index: string) => spans[Number(index)] ?? '')
+    .trim()
 }
