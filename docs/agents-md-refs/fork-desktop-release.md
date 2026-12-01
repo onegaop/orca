@@ -1,0 +1,26 @@
+# Orca fork desktop release runbook
+
+`onegaop/orca:main` is the release source. Upstream sync uses `fork-sync-upstream.yml` (09:37 Asia/Shanghai); it dispatches `fork-mac-release.yml` for the verified source. Do not create another publishing schedule. Check published versions and running jobs before dispatching manually.
+
+| Platform | Installer in GitHub Release | Update method |
+| --- | --- | --- |
+| macOS Apple Silicon (arm64) | `orca-macos-arm64.dmg` | Existing signed in-app update via `latest-mac.yml` and arm64 ZIP |
+| macOS Intel (x64) | `orca-macos-x64.dmg` | Manual download; ad hoc signed, not notarized |
+| Windows (x64) | `orca-windows-setup.exe` | Manual download; unsigned |
+
+## Validate, then publish
+
+Use GitHub Actions **Fork Desktop Release (macOS and Windows)** on `main`. Supply the exact verified 40-character `source_sha`. Leave `version` empty to allocate the next version. A dry run builds and validates all three installers without publishing a Release, creating a tag, or uploading to TestFlight.
+
+```sh
+gh workflow run fork-mac-release.yml -R onegaop/orca --ref main \
+  -f source_sha="$VERIFIED_MAIN_SHA" -f dry_run=true
+```
+
+Check that all three build jobs passed and uploaded artifacts from the same source and version. For an authorized manual release, after checking that the sync workflow has not already dispatched it and that `main` still points to that SHA, use the same command with `dry_run=false`. `fork-platform-builds.yml` is the reusable Intel/Windows build workflow; dispatching it by itself only creates Actions artifacts and is not a public release.
+
+The publish job verifies all eight assets, checks uploaded digests on a draft, and checks the source again before making the Release public. Check that the published tag resolves to the intended SHA, the public installer links work without a GitHub login, and the arm64 manifest and referenced assets are present. Report iOS TestFlight upload separately: accepted upload does not mean Apple has processed it. Build verification is not an installation or in-app update test.
+
+If a build fails, keep the previous Latest and its update feed. For a job cancelled before runner assignment, check the annotations and retry the affected job only after the run finishes, provided nothing else is publishing the source. If main advances before publication, validate the new SHA and rerun for that SHA; never publish stale or mixed artifacts. Keep signing identities and the existing update feed unchanged.
+
+When changing the release workflow, update this runbook and the corresponding AGENTS.md guidance in the same change.

@@ -61,6 +61,8 @@ If changing code around `git`, `gh`, source-control, or review behavior read [`d
 
 ## onegaop/orca fork: upstream sync and releases
 
+For dispatch, platform assets and failure handling, read [the desktop release runbook](./docs/agents-md-refs/fork-desktop-release.md).
+
 - Treat `stablyai/orca:main` as upstream and `onegaop/orca:main` as the only release source. Sync in an isolated workspace. Preserve the fork's Kiro V3 history, legacy GitLab 10.6.4, workspaces/project tree, and updater behavior. Resolve conflicts and test; never force-push main. Report optional upstream PRs with evidence; do not add them without approval.
 - Codex Cloud can prepare merges, resolve conflicts, and run compatible compilation and regression checks. Read the candidate's Node/pnpm pins, verify the actual binaries, run the SQLite text-key round-trip (including embedded NUL), and fetch the last verified stable tag for `ORCA_CROSS_VERSION_BASELINE_REF` before the changed-scope gate. Cloud validation does not publish and cannot replace Apple-platform build or updater installation tests.
 - Keep `.github/workflows/fork-sync-upstream.yml` as the daily upstream sync (09:37 Asia/Shanghai) and `.github/workflows/fork-mac-release.yml` as the formal three-platform desktop release path. Reuse existing automation; check Latest and in-flight runs before dispatch. Dispatch from main with the exact verified `source_sha`; publish at most once per source SHA and preserve the last good release if validation fails.
