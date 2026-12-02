@@ -1,6 +1,10 @@
 import { parseDaemonLaunchNoteChange } from '../protocol/daemon-launch-note-protocol'
 import { handleDaemonTerminalKill } from './daemon-terminal-kill'
-import { answerShutdown, answerShutdownIfIdle } from './daemon-shutdown-requests'
+import {
+  answerExportAndRetire,
+  answerShutdown,
+  answerShutdownIfIdle
+} from './daemon-shutdown-requests'
 import { handleDaemonFencedTermination } from './daemon-fenced-termination'
 import { performance } from 'node:perf_hooks'
 import { setPtyOwnerHostColors } from '../../../shared/terminal/pty/ingress/pty-owner-color-query-colors'
@@ -204,6 +208,8 @@ export class DaemonRequestRouter {
       case 'ptySpawnHealth':
       case 'asyncIoHealth':
         return this.health.handle(request)
+      case 'exportSessionsAndRetire':
+        return answerExportAndRetire(this.options, clientId, request)
       case 'exportSessions':
         return this.options.host.exportSessions(
           request.payload.targetSocketPath,

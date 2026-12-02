@@ -287,16 +287,31 @@ mod unix_tests {
 
         send_json(
             &mut ctrl_w,
-            &json!({ "id": "6b", "type": "getSnapshot", "payload": { "sessionId": "s1", "visibleProjection": true } }),
+            &json!({ "id": "notify_projection", "type": "write", "payload": {
+                "sessionId": "s1", "data": "printf '%s%s\\n' ORCA_ PROJECTION_OK\n"
+            } }),
         );
-        let proj = read_json_line(&mut ctrl_r);
-        assert_eq!(proj["ok"], true);
-        assert!(proj["payload"]["snapshot"]["visibleProjection"]["lines"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|l| l.as_str().unwrap_or("").contains("ORCA_RUST_OK")));
-        assert!(proj["payload"]["snapshot"]["visibleProjection"]["tailRows"].is_array());
+        let projection_deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            send_json(
+                &mut ctrl_w,
+                &json!({ "id": "6b", "type": "getSnapshot", "payload": { "sessionId": "s1", "visibleProjection": true } }),
+            );
+            let response = read_json_line(&mut ctrl_r);
+            assert_eq!(response["ok"], true);
+            let projection = &response["payload"]["snapshot"]["visibleProjection"];
+            assert!(projection["tailRows"].is_array());
+            if projection["lines"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|line| line.as_str().is_some_and(|line| line.contains("ORCA_PROJECTION_OK")))
+            {
+                break;
+            }
+            assert!(Instant::now() < projection_deadline, "resized terminal output missing");
+            thread::sleep(Duration::from_millis(20));
+        }
 
         send_json(
             &mut ctrl_w,
@@ -816,21 +831,39 @@ mod unix_tests {
         assert_eq!(read_json_line(&mut occupied_reader)["ok"], true);
         assert!(occupied.0.wait().unwrap().success());
 
-        // HOP 1: Export all 10 live PTYs from Daemon 1 -> Daemon 2, then shut down Daemon 1 completely!
-        send_json(
-            &mut c1,
-            &json!({
-                "id": "exp1",
-                "type": "exportSessions",
-                "payload": { "targetSocketPath": sock2.to_str().unwrap(), "targetToken": tok2 }
-            }),
+        // A concurrent owner refuses migration without exporting any of the ten PTYs.
+        let (busy, busy_reader) = connect_ctrl(&sock1, &tok1, "busy");
+        let export = json!({
+            "id": "exp1",
+            "type": "exportSessionsAndRetire",
+            "payload": { "targetSocketPath": sock2.to_str().unwrap(), "targetToken": tok2 }
+        });
+        send_json(&mut c1, &export);
+        let refusal = read_json_line(&mut r1);
+        assert_eq!(refusal["payload"]["retiring"], false);
+        assert_eq!(refusal["payload"]["exported"], 0);
+        send_json(&mut c1, &json!({ "id": "source-list", "type": "listSessions" }));
+        assert_eq!(
+            read_json_line(&mut r1)["payload"]["sessions"].as_array().unwrap().len(),
+            count
         );
-        let exp1 = read_json_line(&mut r1);
-        assert_eq!(exp1["ok"], true, "export1 failed: {exp1}");
-        assert_eq!(exp1["payload"]["exported"], count);
+        drop(busy);
+        drop(busy_reader);
 
-        send_json(&mut c1, &json!({ "id": "sd1", "type": "shutdownIfIdle" }));
-        assert_eq!(read_json_line(&mut r1)["payload"]["retiring"], true);
+        // HOP 1: Export all live PTYs and retire only after transfer.
+        let disconnect_deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            send_json(&mut c1, &export);
+            let result = read_json_line(&mut r1);
+            assert_eq!(result["ok"], true, "export1 failed: {result}");
+            if result["payload"]["retiring"] == true {
+                assert_eq!(result["payload"]["exported"], count);
+                break;
+            }
+            assert_eq!(result["payload"]["exported"], 0);
+            assert!(Instant::now() < disconnect_deadline, "other owner still connected");
+            thread::sleep(Duration::from_millis(20));
+        }
         drop(c1);
         drop(r1);
         assert!(d1.0.wait().unwrap().success(), "Daemon 1 must exit cleanly after handover");
@@ -841,7 +874,7 @@ mod unix_tests {
             &mut c2,
             &json!({
                 "id": "exp2",
-                "type": "exportSessions",
+                "type": "exportSessionsAndRetire",
                 "payload": { "targetSocketPath": sock3.to_str().unwrap(), "targetToken": tok3 }
             }),
         );
@@ -849,8 +882,7 @@ mod unix_tests {
         assert_eq!(exp2["ok"], true, "export2 failed: {exp2}");
         assert_eq!(exp2["payload"]["exported"], count);
 
-        send_json(&mut c2, &json!({ "id": "sd2", "type": "shutdownIfIdle" }));
-        assert_eq!(read_json_line(&mut r2)["payload"]["retiring"], true);
+        assert_eq!(exp2["payload"]["retiring"], true);
         drop(c2);
         drop(r2);
         assert!(d2.0.wait().unwrap().success(), "Daemon 2 must exit cleanly after hop 2");

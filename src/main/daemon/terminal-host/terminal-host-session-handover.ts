@@ -14,12 +14,16 @@ export async function exportTerminalHostSessions(
   if (!senderBinPath) {
     throw new Error('missing senderBinPath for Node live PTY handover')
   }
-  const prepared: { session: Session; fd: number; meta: Record<string, unknown> }[] = []
-  for (const session of sessions.values()) {
+  const live = [...sessions.values()].filter((session) => session.isAlive)
+  const exportable = live.map((session) => {
     const fd = session.getMasterFd()
     if (fd === null) {
-      continue
+      throw new Error('Cannot export a live terminal without its PTY descriptor')
     }
+    return { session, fd }
+  })
+  const prepared: { session: Session; fd: number; meta: Record<string, unknown> }[] = []
+  for (const { session, fd } of exportable) {
     session.pauseProducer()
     const snap = session.getSnapshot()
     const size = session.getAppliedSize() ?? { cols: snap?.cols ?? 80, rows: snap?.rows ?? 24 }
@@ -40,6 +44,7 @@ export async function exportTerminalHostSessions(
         snapshotAnsi: snap?.snapshotAnsi ?? '',
         scrollbackAnsi: snap?.scrollbackAnsi ?? '',
         rehydrateSequences: snap?.rehydrateSequences ?? '',
+        pendingEscapeTailAnsi: snap?.pendingEscapeTailAnsi ?? '',
         outputSequence: snap?.outputSequence ?? 0
       }
     })

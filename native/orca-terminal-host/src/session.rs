@@ -158,6 +158,7 @@ impl PtyMasterHandle {
 
 struct PauseState {
     paused: bool,
+    handover: bool,
     parked: bool,
 }
 
@@ -424,6 +425,7 @@ impl PtySession {
             pause_gate: (
                 Mutex::new(PauseState {
                     paused: false,
+                    handover: false,
                     parked: false,
                 }),
                 Condvar::new(),
@@ -468,6 +470,15 @@ impl PtySession {
             code_slot
         };
 
+        #[cfg(unix)]
+        let startup_command = req.command.as_deref().filter(|command| !command.is_empty());
+        #[cfg(unix)]
+        let (mut announce_startup, startup_ready) = if startup_command.is_some() {
+            let (sender, receiver) = std::sync::mpsc::channel();
+            (Some(sender), Some(receiver))
+        } else {
+            (None, None)
+        };
         let session_ref = session.clone();
         let session_id = req.session_id.clone();
         let spawn_res = thread::Builder::new()
@@ -480,35 +491,7 @@ impl PtySession {
                     if session_ref.handed_over.load(Ordering::Acquire) {
                         break;
                     }
-                    {
-                        let (lock, cv) = &session_ref.pause_gate;
-                        if let Ok(mut state) = lock.lock() {
-                            if state.paused && session_ref.is_alive.load(Ordering::Acquire) {
-                                state.parked = true;
-                                cv.notify_all();
-                                let deadline = Instant::now() + PAUSE_FAILSAFE;
-                                while state.paused
-                                    && session_ref.is_alive.load(Ordering::Acquire)
-                                    && !session_ref.handed_over.load(Ordering::Acquire)
-                                {
-                                    let remaining = deadline.saturating_duration_since(Instant::now());
-                                    if remaining.is_zero() {
-                                        state.paused = false;
-                                        break;
-                                    }
-                                    let (guard, timeout) = cv
-                                        .wait_timeout(state, remaining)
-                                        .unwrap_or_else(|e| e.into_inner());
-                                    state = guard;
-                                    if timeout.timed_out() {
-                                        state.paused = false;
-                                        break;
-                                    }
-                                }
-                                state.parked = false;
-                            }
-                        }
-                    }
+                    session_ref.wait_for_reader_resume();
                     if session_ref.handed_over.load(Ordering::Acquire) {
                         break;
                     }
@@ -538,6 +521,11 @@ impl PtySession {
                         Err(_) => break,
                         Ok(n) => {
                             let chunk = &buf[..n];
+                            #[cfg(unix)]
+                            if let Some(ready) = announce_startup.take() {
+                                let _ = ready.send(());
+                            }
+
                             if session_ref.startup_query_authority.load(Ordering::Acquire) {
                                 // Answer ConPTY startup CPR/DA1 queries before a renderer attaches so
                                 // Windows ConPTY does not stall waiting for cursor position reports.
@@ -624,8 +612,9 @@ impl PtySession {
             return Err(format!("spawn PTY reader thread failed: {err}"));
         }
         #[cfg(unix)]
-        if let Some(command) = req.command.as_deref().filter(|command| !command.is_empty()) {
-            // Send the startup line through the PTY so the user's shell stays open afterward.
+        if let (Some(command), Some(ready)) = (startup_command, startup_ready) {
+            // Give interactive shells time to finish startup before queuing their first command.
+            let _ = ready.recv_timeout(Duration::from_secs(3));
             let input = format!("{command}\r");
             if let Err(err) = session.write_raw(input.as_bytes()) {
                 session.kill();
@@ -677,6 +666,8 @@ impl PtySession {
             emulator.feed(meta.snapshot_ansi.as_bytes());
         }
 
+        emulator.feed(meta.pending_escape_tail_ansi.as_bytes());
+
         let session_id = meta.session_id.clone();
         let incarnation_id = meta.incarnation_id.clone();
         let session = Arc::new(Self {
@@ -696,6 +687,7 @@ impl PtySession {
             pause_gate: (
                 Mutex::new(PauseState {
                     paused: false,
+                    handover: false,
                     parked: false,
                 }),
                 Condvar::new(),
@@ -731,36 +723,7 @@ impl PtySession {
                     if session_ref.handed_over.load(Ordering::Acquire) {
                         break;
                     }
-                    {
-                        let (lock, cv) = &session_ref.pause_gate;
-                        if let Ok(mut state) = lock.lock() {
-                            if state.paused && session_ref.is_alive.load(Ordering::Acquire) {
-                                state.parked = true;
-                                cv.notify_all();
-                                let deadline = Instant::now() + PAUSE_FAILSAFE;
-                                while state.paused
-                                    && session_ref.is_alive.load(Ordering::Acquire)
-                                    && !session_ref.handed_over.load(Ordering::Acquire)
-                                {
-                                    let remaining =
-                                        deadline.saturating_duration_since(Instant::now());
-                                    if remaining.is_zero() {
-                                        state.paused = false;
-                                        break;
-                                    }
-                                    let (guard, timeout) = cv
-                                        .wait_timeout(state, remaining)
-                                        .unwrap_or_else(|e| e.into_inner());
-                                    state = guard;
-                                    if timeout.timed_out() {
-                                        state.paused = false;
-                                        break;
-                                    }
-                                }
-                                state.parked = false;
-                            }
-                        }
-                    }
+                    session_ref.wait_for_reader_resume();
                     if session_ref.handed_over.load(Ordering::Acquire) {
                         break;
                     }
@@ -855,30 +818,38 @@ impl PtySession {
         if !self.is_alive() {
             return None;
         }
-        // Pause the reader thread and wake it out of poll(2) so zero bytes can be read after snapshot.
         let (lock, cv) = &self.pause_gate;
-        if let Ok(mut state) = lock.lock() {
-            state.paused = true;
-            if let Some(ref wakeup) = self.wakeup {
-                wakeup.wake();
-            }
-            let deadline = Instant::now() + Duration::from_millis(500);
-            while !state.parked && self.is_alive.load(Ordering::Acquire) {
-                let remaining = deadline.saturating_duration_since(Instant::now());
-                if remaining.is_zero() {
-                    break;
-                }
-                let (guard, _) = cv
-                    .wait_timeout(state, remaining)
-                    .unwrap_or_else(|e| e.into_inner());
-                state = guard;
-            }
+        let mut state = lock.lock().ok()?;
+        state.handover = true;
+        if let Some(ref wakeup) = self.wakeup {
+            wakeup.wake();
         }
+        let deadline = Instant::now() + Duration::from_millis(500);
+        while !state.parked && self.is_alive() {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            state = cv
+                .wait_timeout(state, remaining)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
+        if !state.parked || !self.is_alive() {
+            state.handover = false;
+            cv.notify_all();
+            return None;
+        }
+        drop(state);
         let fd = self
             .master
             .lock()
             .ok()
-            .and_then(|m| m.as_ref().and_then(|inner| inner.as_raw_fd()))?;
+            .and_then(|m| m.as_ref().and_then(|inner| inner.as_raw_fd()));
+        let Some(fd) = fd else {
+            self.abort_handover();
+            return None;
+        };
         let snap = self.get_snapshot(None);
         let meta = HandoverSessionMeta {
             session_id: self.session_id.clone(),
@@ -894,6 +865,7 @@ impl PtySession {
             snapshot_ansi: snap.snapshot_ansi,
             scrollback_ansi: snap.scrollback_ansi,
             rehydrate_sequences: snap.rehydrate_sequences,
+            pending_escape_tail_ansi: snap.pending_escape_tail_ansi.unwrap_or_default(),
             output_sequence: snap.output_sequence.unwrap_or(0),
         };
         Some((fd, meta))
@@ -907,15 +879,16 @@ impl PtySession {
         if let Ok(mut master) = self.master.lock() {
             *master = None;
         }
-        self.set_paused(false);
-        if let Some(ref wakeup) = self.wakeup {
-            wakeup.wake();
-        }
+        self.abort_handover();
     }
 
     #[cfg(unix)]
     pub fn abort_handover(&self) {
-        self.set_paused(false);
+        let (lock, cv) = &self.pause_gate;
+        if let Ok(mut state) = lock.lock() {
+            state.handover = false;
+            cv.notify_all();
+        }
     }
 
     pub fn is_alive(&self) -> bool {
@@ -1118,6 +1091,39 @@ impl PtySession {
                 }
             }
         }
+    }
+
+    fn wait_for_reader_resume(&self) {
+        let (lock, cv) = &self.pause_gate;
+        let Ok(mut state) = lock.lock() else {
+            return;
+        };
+        if !state.paused && !state.handover {
+            return;
+        }
+        state.parked = true;
+        cv.notify_all();
+        let deadline = Instant::now() + PAUSE_FAILSAFE;
+        while (state.paused || state.handover)
+            && self.is_alive()
+            && !self.handed_over.load(Ordering::Acquire)
+        {
+            if state.handover {
+                // Handover owns this pause until the sender commits or rolls back.
+                state = cv.wait(state).unwrap_or_else(|e| e.into_inner());
+                continue;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                state.paused = false;
+                break;
+            }
+            state = cv
+                .wait_timeout(state, remaining)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
+        state.parked = false;
     }
 
     pub fn set_paused(&self, paused: bool) {
@@ -1569,16 +1575,18 @@ fn resolve_shell(req: &CreateOrAttachPayload, wsl_distro: Option<&str>) -> (Stri
     #[cfg(unix)]
     {
         let _ = wsl_distro;
-        let shell = req
-            .shell_override
-            .clone()
-            .filter(|path| !path.is_empty())
+        let shell_override = req.shell_override.as_ref().filter(|path| !path.is_empty());
+        let shell = shell_override
+            .cloned()
             .or_else(|| std::env::var("SHELL").ok().filter(|path| !path.is_empty()))
             .unwrap_or_else(|| "/bin/sh".to_string());
-        let args = req
-            .terminal_shell_args
-            .clone()
-            .unwrap_or_else(|| vec!["-l".to_string()]);
+        let args = req.terminal_shell_args.clone().unwrap_or_else(|| {
+            if shell_override.is_some() {
+                Vec::new()
+            } else {
+                vec!["-l".to_string()]
+            }
+        });
         (shell, args)
     }
 }
@@ -1586,6 +1594,40 @@ fn resolve_shell(req: &CreateOrAttachPayload, wsl_distro: Option<&str>) -> (Stri
 #[cfg(test)]
 mod tests {
     use super::{decode_utf8_stream, resolve_windows_shell_command_args, scan_startup_queries};
+
+    #[cfg(unix)]
+    #[test]
+    fn finishes_an_escape_sequence_split_by_a_handover() {
+        let meta: super::HandoverSessionMeta = serde_json::from_value(serde_json::json!({
+            "sessionId": "test",
+            "incarnationId": "test-1",
+            "pid": null,
+            "cols": 80,
+            "rows": 24,
+            "createdAt": 0,
+            "pendingEscapeTailAnsi": "\x1b["
+        }))
+        .unwrap();
+        let fd = std::fs::File::open("/dev/null").unwrap().into();
+        let (session, activate) = super::PtySession::adopt_from_fd(
+            fd,
+            meta,
+            std::sync::Arc::new(|_| {}),
+            std::sync::Arc::new(|_, _| {}),
+        )
+        .unwrap();
+        session
+            .output
+            .lock()
+            .unwrap()
+            .emulator
+            .feed(b"31mcontinuation");
+        let snapshot = session.get_visible_projection_snapshot();
+        let lines = snapshot.visible_projection.lines;
+        assert!(lines.iter().any(|line| line.contains("continuation")));
+        assert!(!lines.iter().any(|line| line.contains("31mcontinuation")));
+        drop(activate);
+    }
 
     fn next_rand(state: &mut u64) -> u64 {
         *state ^= *state << 13;

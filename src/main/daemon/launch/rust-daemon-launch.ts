@@ -240,77 +240,83 @@ export async function tryLiveHandoverToRustDaemon(
     return null
   }
 
-  let exportedCount = 0
+  let exportRequested = false
   let rebound = false
   const incumbent = new DaemonClient({
     socketPath: params.socketPath,
     tokenPath: params.tokenPath
   })
+
+  const connectCanonical = async (): Promise<RustDaemonLaunchResult> => {
+    if (!rebound) {
+      const deadline = Date.now() + 15_000
+      while (Date.now() < deadline) {
+        try {
+          await staged.client.request('rebindEndpoint', {
+            socketPath: params.socketPath,
+            tokenPath: params.tokenPath,
+            pidPath: params.pidPath
+          })
+          rebound = true
+          break
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, RUST_DAEMON_POLL_INTERVAL_MS))
+        }
+      }
+      if (!rebound) {
+        throw new Error('Timed out rebinding canonical daemon socket after live handover')
+      }
+    }
+    const client = new DaemonClient({ socketPath: params.socketPath, tokenPath: params.tokenPath })
+    try {
+      await client.ensureConnectedWithin(3_000)
+    } catch (error) {
+      client.disconnect()
+      throw error
+    }
+    staged.client.disconnect()
+    await cleanupStagingFiles()
+    return { child: staged.child, client }
+  }
+
   try {
     const stagingToken = (await readFile(stagingTokenPath, 'utf8')).trim()
     await incumbent.ensureConnectedWithin(3_000)
-    const exportRes = await incumbent.request<{ exported: number; sessionIds: string[] }>(
-      'exportSessions',
-      {
-        targetSocketPath: stagingSocket,
-        targetToken: stagingToken,
-        senderBinPath: binPath
-      }
+    exportRequested = true
+    const result = await incumbent.request<{ retiring: boolean }>(
+      'exportSessionsAndRetire',
+      { targetSocketPath: stagingSocket, targetToken: stagingToken, senderBinPath: binPath },
+      60_000
     )
-    exportedCount = exportRes?.exported ?? 0
-    const retireRes = await incumbent.request<{ retiring?: boolean }>('shutdownIfIdle', undefined)
+    if (result?.retiring !== true) {
+      throw new Error('Incumbent daemon cannot retire for live handover')
+    }
     incumbent.disconnect()
-    if (retireRes?.retiring !== true) {
-      throw new Error('Incumbent daemon did not retire cleanly after exportSessions')
-    }
-
-    // Wait briefly for the retiring incumbent to close its listener before rebinding canonical path.
-    const rebindDeadline = Date.now() + 5_000
-    while (Date.now() < rebindDeadline) {
-      try {
-        await staged.client.request('rebindEndpoint', {
-          socketPath: params.socketPath,
-          tokenPath: params.tokenPath,
-          pidPath: params.pidPath
-        })
-        rebound = true
-        break
-      } catch {
-        await new Promise((r) => setTimeout(r, 40))
-      }
-    }
-    if (!rebound) {
-      throw new Error('Timed out rebinding canonical daemon socket after live handover')
-    }
-    await cleanupStagingFiles()
-    // Reconnect a fresh client to the canonical endpoint so the returned client owns canonical paths.
-    staged.client.disconnect()
-    const canonicalClient = new DaemonClient({
-      socketPath: params.socketPath,
-      tokenPath: params.tokenPath
-    })
-    await canonicalClient.ensureConnectedWithin(3_000)
-    return { child: staged.child, client: canonicalClient }
+    return await connectCanonical()
   } catch (error) {
     incumbent.disconnect()
-    staged.client.disconnect()
-    if (exportedCount === 0) {
-      console.warn(
-        '[daemon] live PTY handover to orca-terminal-host failed; preserving incumbent:',
-        error
-      )
+    // A dropped reply leaves ownership uncertain. Only the staged daemon can prove it is idle.
+    const stagedIdle =
+      !exportRequested ||
+      (!rebound &&
+        (
+          await staged.client
+            .request<{ retiring?: boolean }>('shutdownIfIdle', undefined, 3_000)
+            .catch(() => null)
+        )?.retiring === true)
+    if (stagedIdle) {
+      staged.client.disconnect()
       await terminateLaunchedDaemonChild(staged.child)
       await cleanupStagingFiles()
-    } else {
-      // Once sessions were transferred, staged.child is their sole PTY owner — never kill it.
-      console.error(
-        '[daemon] live PTY handover failed after transferring sessions; keeping staged Rust daemon alive:',
-        error
-      )
-      if (rebound) {
-        await cleanupStagingFiles()
-      }
+      console.warn('[daemon] Live PTY handover did not complete; incumbent preserved:', error)
+      return null
     }
-    return null
+    try {
+      return await connectCanonical()
+    } catch (rebindError) {
+      staged.client.disconnect()
+      console.error('[daemon] Keeping the staged PTY owner at its handover endpoint:', rebindError)
+      return null
+    }
   }
 }

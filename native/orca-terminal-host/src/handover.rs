@@ -28,6 +28,8 @@ pub struct HandoverSessionMeta {
     #[serde(default)]
     pub rehydrate_sequences: String,
     #[serde(default)]
+    pub pending_escape_tail_ansi: String,
+    #[serde(default)]
     pub output_sequence: u64,
 }
 

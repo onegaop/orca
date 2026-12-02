@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DaemonPtyAdapter } from '../../providers/adapter/daemon-pty-adapter'
 import { DaemonServer } from '../daemon-server'
+import { DaemonClient } from '../../transport/client/daemon-client'
 import { getDaemonSocketPath } from '../../launch/daemon-spawner'
 import type { SubprocessHandle } from '../../sessions/session-subprocess-handle'
 import {
@@ -50,7 +51,13 @@ async function startDaemonAdapterHarness(
     hostTerminalLedgerDir: join(dir, 'terminals')
   })
   await server.start()
-  return { dir, server, adapter: new DaemonPtyAdapter({ socketPath, tokenPath, protocolVersion }) }
+  return {
+    dir,
+    server,
+    socketPath,
+    tokenPath,
+    adapter: new DaemonPtyAdapter({ socketPath, tokenPath, protocolVersion })
+  }
 }
 
 let harness: Awaited<ReturnType<typeof startDaemonAdapterHarness>> | undefined
@@ -86,6 +93,27 @@ describe('fenced daemon kill protocol', () => {
     expect((await harness.adapter.listProcesses()).map(({ id }) => id)).toEqual([created.id])
     await expect(harness.adapter.killFenced(request)).resolves.toEqual({ outcome: 'ended' })
     expect(await harness.adapter.listProcesses()).toEqual([])
+  })
+
+  it('refuses live export while another client is using the daemon', async () => {
+    harness = await startDaemonAdapterHarness(createMockSubprocess)
+    const created = await harness.adapter.spawn({ sessionId: 'pty', cols: 80, rows: 24 })
+    const migration = new DaemonClient({
+      socketPath: harness.socketPath,
+      tokenPath: harness.tokenPath
+    })
+    try {
+      await migration.ensureConnectedWithin(3_000)
+      await expect(
+        migration.request('exportSessionsAndRetire', {
+          targetSocketPath: join(harness.dir, 'unused.sock'),
+          targetToken: 'test-target'
+        })
+      ).resolves.toEqual({ exported: 0, sessionIds: [], retiring: false })
+      expect((await harness.adapter.listProcesses()).map(({ id }) => id)).toEqual([created.id])
+    } finally {
+      migration.disconnect()
+    }
   })
 
   it('keeps the terminal open if work starts before an automatic workspace end', async () => {

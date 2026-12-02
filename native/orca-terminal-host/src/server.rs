@@ -15,7 +15,7 @@ use crate::session::{ExitCallback, PtySession, StreamEvent, StreamSink};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{self, BufReader, Write};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -40,6 +40,16 @@ impl StreamClient {
         if let Some(ref closer) = self.closer {
             closer.close();
         }
+    }
+}
+
+#[cfg(unix)]
+struct HandoverImport<'a>(&'a AtomicUsize);
+
+#[cfg(unix)]
+impl Drop for HandoverImport<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Release);
     }
 }
 
@@ -74,6 +84,7 @@ struct DaemonState {
     sessions: Mutex<HashMap<String, Arc<PtySession>>>,
     /// Serializes session creation and idle retirement so createOrAttach and shutdownIfIdle cannot race.
     spawn_lock: Mutex<SpawnGate>,
+    handover_imports: AtomicUsize,
     exited_tombstones: Mutex<VecDeque<ExitedTombstone>>,
     history_transfers: Mutex<HashMap<String, HistorySeedTransfer>>,
     /// Live agent session ownership claims keyed by (agent, identityDigest, worktreeScopeDigest).
@@ -243,6 +254,7 @@ pub fn run_server(
         identity,
         sessions: Mutex::new(HashMap::new()),
         spawn_lock: Mutex::new(SpawnGate { retiring: false }),
+        handover_imports: AtomicUsize::new(0),
         exited_tombstones: Mutex::new(VecDeque::new()),
         history_transfers: Mutex::new(HashMap::new()),
         agent_session_owners: Mutex::new(HashMap::new()),
@@ -521,6 +533,15 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
         }
         #[cfg(unix)]
         "handover" => {
+            let Ok(gate) = state.spawn_lock.lock() else {
+                return;
+            };
+            if gate.retiring {
+                return;
+            }
+            state.handover_imports.fetch_add(1, Ordering::AcqRel);
+            let _import = HandoverImport(&state.handover_imports);
+            drop(gate);
             let resp = HelloResponse {
                 msg_type: "hello",
                 ok: true,
@@ -581,6 +602,12 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
                                 }
                             }
                         }
+                        let Ok(spawn_gate) = state.spawn_lock.lock() else {
+                            return;
+                        };
+                        if spawn_gate.retiring {
+                            return;
+                        }
                         let Ok(mut sessions) = state.sessions.lock() else {
                             let _ = write_ndjson_line(
                                 &mut writer,
@@ -609,6 +636,7 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
                             readers.push(activate);
                         }
                         drop(sessions);
+                        drop(spawn_gate);
                         for activate in readers {
                             let _ = activate.send(());
                         }
@@ -1200,27 +1228,44 @@ fn dispatch_rpc(
         }
         "cancelProcessInspection" => (Ok(json!({})), false),
         #[cfg(unix)]
-        "exportSessions" => {
+        "exportSessions" | "exportSessionsAndRetire" => {
+            let retire = req_type == "exportSessionsAndRetire";
             let Some(target_socket) = payload["targetSocketPath"].as_str() else {
                 return (Err("missing targetSocketPath".into()), false);
             };
             let Some(target_token) = payload["targetToken"].as_str() else {
                 return (Err("missing targetToken".into()), false);
             };
-            let Ok(_spawn_gate) = state.spawn_lock.lock() else {
+            let Ok(mut spawn_gate) = state.spawn_lock.lock() else {
                 return (Err("spawn lock poisoned".into()), false);
             };
+            if spawn_gate.retiring {
+                return (Err("Daemon is retiring".into()), false);
+            }
+            if retire
+                && (state.handover_imports.load(Ordering::Acquire) != 0
+                    || !state.control_clients.lock().is_ok_and(|clients| {
+                        clients.len() == 1 && clients.contains_key(client_id)
+                    }))
+            {
+                return (Ok(json!({ "exported": 0, "sessionIds": [], "retiring": false })), false);
+            }
             let sessions: Vec<Arc<PtySession>> = state
                 .sessions
                 .lock()
                 .map(|m| m.values().cloned().collect())
                 .unwrap_or_default();
             let mut prepared = Vec::with_capacity(sessions.len());
-            let mut prepared_sessions = Vec::with_capacity(sessions.len());
-            for s in sessions {
-                if let Some((fd, meta)) = s.prepare_handover() {
+            let mut prepared_sessions: Vec<Arc<PtySession>> = Vec::with_capacity(sessions.len());
+            for session in sessions {
+                if let Some((fd, meta)) = session.prepare_handover() {
                     prepared.push((fd, meta));
-                    prepared_sessions.push(s);
+                    prepared_sessions.push(session);
+                } else if session.is_alive() {
+                    for ready in prepared_sessions {
+                        ready.abort_handover();
+                    }
+                    return (Err("A live terminal could not be paused for handover".into()), false);
                 }
             }
             match crate::handover::push_sessions_to_target(target_socket, target_token, &prepared) {
@@ -1240,9 +1285,12 @@ fn dispatch_rpc(
                     for s in prepared_sessions {
                         s.finish_handover();
                     }
+                    if retire {
+                        spawn_gate.retiring = true;
+                    }
                     (
-                        Ok(json!({ "exported": exported, "sessionIds": ids })),
-                        false,
+                        Ok(json!({ "exported": exported, "sessionIds": ids, "retiring": retire })),
+                        retire,
                     )
                 }
                 Err(err) => {
@@ -1314,7 +1362,9 @@ fn dispatch_rpc(
             // Commit retirement while spawn_lock is held so createOrAttach cannot race past it.
             let retiring = match state.spawn_lock.try_lock() {
                 Ok(mut gate) => {
-                    if state.live_session_count() == 0 {
+                    if state.handover_imports.load(Ordering::Acquire) == 0
+                        && state.live_session_count() == 0
+                    {
                         gate.retiring = true;
                         true
                     } else {

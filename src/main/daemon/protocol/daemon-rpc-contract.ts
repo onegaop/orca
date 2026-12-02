@@ -195,7 +195,7 @@ export type SessionNoticeRequest = {
 
 export type ExportSessionsRequest = {
   id: string
-  type: 'exportSessions'
+  type: 'exportSessions' | 'exportSessionsAndRetire'
   payload: {
     targetSocketPath: string
     targetToken: string
