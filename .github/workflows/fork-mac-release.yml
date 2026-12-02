@@ -368,6 +368,22 @@ jobs:
             }
           '
 
+      - name: Verify Apple Silicon updater ZIP signing compatibility
+        shell: bash
+        env:
+          OUT: ${{ runner.temp }}/orca-release-out
+          VERSION: ${{ needs.resolve.outputs.version }}
+          SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == true && -z "$SIGNING_FINGERPRINT" ]]; then
+            echo '::notice::Skipping updater identity verification for an unsigned dry run.'
+            exit 0
+          fi
+          bash config/scripts/desktop-distribution/macos/verify-fork-updater-zip.sh \
+            "$OUT/Orca-${VERSION}-arm64-mac.zip" "$SIGNING_FINGERPRINT"
+
       - name: Generate release notes
         shell: bash
         env:
@@ -480,18 +496,27 @@ jobs:
             [[ "$(gh api "repos/$repo/commits/$TAG" --jq .sha)" == "$SOURCE_SHA" ]]
           fi
           shopt -s nullglob
-          inbox=(release/arm64/Orca-Inbox-*-arm64-mac.zip)
-          [[ "${#inbox[@]}" -eq 1 ]]
+          arm64_assets=release/arm64/orca-release-out
+          inbox=("$arm64_assets"/Orca-Inbox-*-arm64-mac.zip)
+          if [[ "${#inbox[@]}" -ne 1 ]]; then
+            echo "::error::Expected one Orca Inbox ZIP in $arm64_assets; found ${#inbox[@]}."
+            exit 1
+          fi
           assets=(
-            release/arm64/latest-mac.yml
-            "release/arm64/Orca-${VERSION}-arm64-mac.zip"
-            "release/arm64/Orca-${VERSION}-arm64-mac.zip.blockmap"
-            release/arm64/orca-macos-arm64.dmg
-            release/arm64/orca-macos-arm64.dmg.blockmap
+            "$arm64_assets/latest-mac.yml"
+            "$arm64_assets/Orca-${VERSION}-arm64-mac.zip"
+            "$arm64_assets/Orca-${VERSION}-arm64-mac.zip.blockmap"
+            "$arm64_assets/orca-macos-arm64.dmg"
+            "$arm64_assets/orca-macos-arm64.dmg.blockmap"
             "${inbox[0]}"
             release/intel/orca-macos-x64.dmg
           )
-          for asset in "${assets[@]}"; do test -s "$asset"; done
+          for file in "${assets[@]}" release/arm64/release-notes.md; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Missing or empty release file: $file"
+              exit 1
+            fi
+          done
           if state="$(gh release view "$TAG" -R "$repo" --json isDraft,targetCommitish 2>/dev/null)"; then
             jq -e --arg sha "$SOURCE_SHA" '.isDraft and .targetCommitish == $sha' <<<"$state" >/dev/null
           else

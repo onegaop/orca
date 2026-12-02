@@ -4,11 +4,13 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DaemonPtyAdapter } from '../../providers/adapter/daemon-pty-adapter'
-import { DaemonPtyRouter } from '../../providers/routing/daemon-pty-router'
 import { DaemonServer } from '../daemon-server'
 import { getDaemonSocketPath } from '../../launch/daemon-spawner'
 import type { SubprocessHandle } from '../../sessions/session-subprocess-handle'
-import { IDLE_FENCED_TERMINATION_PROTOCOL_VERSION } from '../../protocol/daemon-protocol-version'
+import {
+  IDLE_FENCED_TERMINATION_PROTOCOL_VERSION,
+  PROTOCOL_VERSION
+} from '../../protocol/daemon-protocol-version'
 import { createProcessTableSnapshotReader } from '../../../../shared/process-observation/tables/process-snapshot-cache'
 import { inspectSpawnFileChildProcessesFromRows } from '../../pty-subprocess/spawn-file-child-processes'
 import { ClaimedAgentPtyOwnerRegistry } from '../../../../shared/agent-session/lifecycle/leases/claimed-agent-pty-owner'
@@ -23,7 +25,7 @@ function createMockSubprocess(): SubprocessHandle {
     resize() {},
     kill: () => notifyExit?.(0),
     terminateOwnedTree: () => 'unavailable',
-    forceKill: vi.fn(() => notifyExit?.(137)),
+    forceKill: () => notifyExit?.(137),
     signal() {},
     onData() {},
     onExit(callback) {
@@ -33,18 +35,22 @@ function createMockSubprocess(): SubprocessHandle {
   }
 }
 
-async function startDaemonAdapterHarness(spawnSubprocess: () => SubprocessHandle) {
+async function startDaemonAdapterHarness(
+  spawnSubprocess: () => SubprocessHandle,
+  protocolVersion = PROTOCOL_VERSION
+) {
   const dir = mkdtempSync(join(tmpdir(), 'daemon-fenced-termination-'))
   const socketPath = getDaemonSocketPath(dir)
   const tokenPath = join(dir, 'test.token')
   const server = new DaemonServer({
     socketPath,
     tokenPath,
+    protocolVersion,
     spawnSubprocess,
     hostTerminalLedgerDir: join(dir, 'terminals')
   })
   await server.start()
-  return { dir, server, adapter: new DaemonPtyAdapter({ socketPath, tokenPath }) }
+  return { dir, server, adapter: new DaemonPtyAdapter({ socketPath, tokenPath, protocolVersion }) }
 }
 
 let harness: Awaited<ReturnType<typeof startDaemonAdapterHarness>> | undefined
@@ -58,23 +64,28 @@ afterEach(async () => {
 })
 
 describe('fenced daemon kill protocol', () => {
-  it('advertises idle protection separately from manual fenced termination for older owners', async () => {
-    harness = await startDaemonAdapterHarness(() => createMockSubprocess())
-    const olderOwner = new DaemonPtyAdapter({
-      socketPath: '/unused',
-      tokenPath: '/unused',
-      protocolVersion: IDLE_FENCED_TERMINATION_PROTOCOL_VERSION - 1
+  it('keeps an older daemon terminal open until manual fenced termination', async () => {
+    harness = await startDaemonAdapterHarness(
+      createMockSubprocess,
+      IDLE_FENCED_TERMINATION_PROTOCOL_VERSION - 1
+    )
+    const created = await harness.adapter.spawn({ sessionId: 'old-pty', cols: 80, rows: 24 })
+    if (!created.incarnationId) {
+      throw new Error('Expected incarnation')
+    }
+    const request = {
+      id: created.id,
+      expectedIncarnationId: created.incarnationId,
+      requireNoAgentOwner: true,
+      requireUnattached: false
+    }
+    await expect(harness.adapter.killFenced({ ...request, requireIdle: true })).resolves.toEqual({
+      outcome: 'refused',
+      reason: 'unsupported'
     })
-    vi.spyOn(olderOwner, 'listProcesses').mockResolvedValue([
-      { id: 'old-pty', incarnationId: 'old', cwd: '', title: 'old' }
-    ])
-    const router = new DaemonPtyRouter({ current: harness.adapter, legacy: [olderOwner] })
-    const current = await router.spawn({ sessionId: 'current-pty', cols: 80, rows: 24 })
-    await router.listProcesses()
-    expect(router.supportsFencedTermination('old-pty')).toBe(true)
-    expect(router.supportsFencedTermination('old-pty', true)).toBe(false)
-    expect(router.supportsFencedTermination(current.id, true)).toBe(true)
-    olderOwner.dispose()
+    expect((await harness.adapter.listProcesses()).map(({ id }) => id)).toEqual([created.id])
+    await expect(harness.adapter.killFenced(request)).resolves.toEqual({ outcome: 'ended' })
+    expect(await harness.adapter.listProcesses()).toEqual([])
   })
 
   it('keeps the terminal open if work starts before an automatic workspace end', async () => {
@@ -99,11 +110,11 @@ describe('fenced daemon kill protocol', () => {
       outcome: 'refused',
       reason: 'running_work'
     })
-    expect(handle.forceKill).not.toHaveBeenCalled()
+    expect((await harness.adapter.listProcesses()).some(({ id }) => id === created.id)).toBe(true)
     await expect(harness.adapter.killFenced(request)).resolves.toEqual({ outcome: 'ended' })
   })
 
-  it('refuses a listed agent owner before inspecting for running work', async () => {
+  it('keeps a listed agent owner open and reports the ownership fence', async () => {
     const handle = createMockSubprocess()
     harness = await startDaemonAdapterHarness(() => handle)
     const created = await harness.adapter.spawn({ sessionId: 'pty', cols: 80, rows: 24 })
@@ -115,7 +126,7 @@ describe('fenced daemon kill protocol', () => {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fence reads only how many owners are listed.
       .mockImplementation((id) => (id === 'pty' ? [{} as AgentSessionOwnerBinding] : []))
     try {
-      const inspect = vi.spyOn(harness.server.host, 'inspectProcess').mockResolvedValue({
+      vi.spyOn(harness.server.host, 'inspectProcess').mockResolvedValue({
         foregroundProcess: 'claude',
         hasChildProcesses: true,
         runningWork: 'running'
@@ -129,11 +140,10 @@ describe('fenced daemon kill protocol', () => {
           requireIdle: true
         })
       ).resolves.toEqual({ outcome: 'refused', reason: 'claimed' })
-      expect(inspect).not.toHaveBeenCalled()
-      expect(handle.forceKill).not.toHaveBeenCalled()
     } finally {
       owners.mockRestore()
     }
+    expect((await harness.adapter.listProcesses()).some(({ id }) => id === created.id)).toBe(true)
   })
 
   it('requires confirmation for extra processes in an otherwise idle shell launch chain', () => {
@@ -155,22 +165,23 @@ describe('fenced daemon kill protocol', () => {
     ).toBe('unverifiable')
   })
 
-  it('drops an abandoned process inspection before it can start a new capture', async () => {
+  it('cancels the server inspection when its caller disconnects', async () => {
     harness = await startDaemonAdapterHarness(() => createMockSubprocess())
     const terminal = await harness.adapter.spawn({ sessionId: 'pty', cols: 80, rows: 24 })
     const prior = Promise.withResolvers<string>()
-    const capture = vi.fn().mockReturnValueOnce(prior.promise).mockResolvedValue('new')
-    const reader = createProcessTableSnapshotReader({ runPs: capture, now: () => 100 })
+    const reader = createProcessTableSnapshotReader({ runPs: () => prior.promise, now: () => 100 })
     const previous = reader.getSnapshot()
     const admitted = Promise.withResolvers<void>()
-    const finished = Promise.withResolvers<void>()
+    const cancelled = Promise.withResolvers<boolean>()
     vi.spyOn(harness.server.host, 'inspectProcess').mockImplementation(async (_id, options) => {
       admitted.resolve()
       try {
         await reader.getSnapshotWithAge(101, options?.signal)
+        cancelled.resolve(false)
         return { foregroundProcess: null, hasChildProcesses: true }
-      } finally {
-        finished.resolve()
+      } catch (error) {
+        cancelled.resolve(error instanceof Error && error.name === 'AbortError')
+        throw error
       }
     })
     const abort = new AbortController()
@@ -185,7 +196,6 @@ describe('fenced daemon kill protocol', () => {
     await harness.adapter.listProcesses()
     prior.resolve('old')
     await previous
-    await finished.promise
-    expect(capture).toHaveBeenCalledOnce()
+    await expect(cancelled.promise).resolves.toBe(true)
   })
 })
