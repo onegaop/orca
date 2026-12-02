@@ -23,41 +23,44 @@ export async function exportTerminalHostSessions(
     return { session, fd }
   })
   const prepared: { session: Session; fd: number; meta: Record<string, unknown> }[] = []
-  for (const { session, fd } of exportable) {
-    session.pauseProducer()
-    const snap = session.getSnapshot()
-    const size = session.getAppliedSize() ?? { cols: snap?.cols ?? 80, rows: snap?.rows ?? 24 }
-    prepared.push({
-      session,
-      fd,
-      meta: {
-        sessionId: session.sessionId,
-        incarnationId: session.incarnationId,
-        pid: session.pid,
-        cols: size.cols,
-        rows: size.rows,
-        createdAt: Date.now(),
-        cwd: snap?.cwd ?? session.getCwd(),
-        launchAgent: session.launchAgent,
-        paneKey: null,
-        launchNote: null,
-        snapshotAnsi: snap?.snapshotAnsi ?? '',
-        scrollbackAnsi: snap?.scrollbackAnsi ?? '',
-        rehydrateSequences: snap?.rehydrateSequences ?? '',
-        pendingEscapeTailAnsi: snap?.pendingEscapeTailAnsi ?? '',
-        outputSequence: snap?.outputSequence ?? 0
-      }
-    })
-  }
-  if (prepared.length === 0) {
-    return { exported: 0, sessionIds: [] }
-  }
-  const manifest = prepared.map((item, idx) => ({
-    fd: 3 + idx,
-    ...item.meta
-  }))
-  const stdio: ('pipe' | number)[] = ['pipe', 'pipe', 'pipe', ...prepared.map((p) => p.fd)]
   try {
+    for (const { session, fd } of exportable) {
+      if (session.pauseProducer('handover') !== true) {
+        throw new Error('Could not pause the terminal for handover')
+      }
+      await session.flushParsedOutput()
+      const snap = session.getSnapshot()
+      const size = session.getAppliedSize() ?? { cols: snap?.cols ?? 80, rows: snap?.rows ?? 24 }
+      prepared.push({
+        session,
+        fd,
+        meta: {
+          sessionId: session.sessionId,
+          incarnationId: session.incarnationId,
+          pid: session.pid,
+          cols: size.cols,
+          rows: size.rows,
+          createdAt: Date.now(),
+          cwd: snap?.cwd ?? session.getCwd(),
+          launchAgent: session.launchAgent,
+          paneKey: null,
+          launchNote: null,
+          snapshotAnsi: snap?.snapshotAnsi ?? '',
+          scrollbackAnsi: snap?.scrollbackAnsi ?? '',
+          rehydrateSequences: snap?.rehydrateSequences ?? '',
+          pendingEscapeTailAnsi: snap?.pendingEscapeTailAnsi ?? '',
+          outputSequence: snap?.outputSequence ?? 0
+        }
+      })
+    }
+    if (prepared.length === 0) {
+      return { exported: 0, sessionIds: [] }
+    }
+    const manifest = prepared.map((item, idx) => ({
+      fd: 3 + idx,
+      ...item.meta
+    }))
+    const stdio: ('pipe' | number)[] = ['pipe', 'pipe', 'pipe', ...prepared.map((p) => p.fd)]
     await new Promise<void>((resolve, reject) => {
       const helper = spawnProcess({
         program: senderBinPath,
@@ -85,8 +88,8 @@ export async function exportTerminalHostSessions(
       helper.stdin?.end(JSON.stringify(manifest))
     })
   } catch (error) {
-    for (const item of prepared) {
-      item.session.resumeProducer()
+    for (const { session } of exportable) {
+      session.resumeProducer('handover')
     }
     throw error
   }

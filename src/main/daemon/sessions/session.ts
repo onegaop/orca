@@ -161,13 +161,13 @@ export class Session extends SessionProcessInspection {
   }
 
   /** Apply PTY backpressure with separate lost-resume and stream-stall protection. */
-  pauseProducer(source?: 'stream', onStall?: StreamStallHandler) {
+  pauseProducer(source?: 'stream' | 'handover', onStall?: StreamStallHandler) {
     const exited = this._state === 'exited' || this._disposed
     const canPause = this.termination.streamPauseAnswer(this.hasAttachedClients)
     return exited ? 'exited' : this.producerPause.pause(source, canPause, onStall)
   }
 
-  resumeProducer(source?: 'stream'): void {
+  resumeProducer(source?: 'stream' | 'handover'): void {
     this.producerPause.resumeClient(source)
   }
 
@@ -256,9 +256,12 @@ export class Session extends SessionProcessInspection {
   getMasterFd = (): number | null =>
     this.isAlive && !this._disposed ? (this.subprocess.getMasterFd?.() ?? null) : null
 
+  flushParsedOutput = (): Promise<void> => this.output.flushParsedWrites()
+
   finishHandover(): void {
     this._state = 'exited'
     this._disposed = true
+    this.producerPause.release({ resume: false, reason: 'exited' })
     this.shellReady.dispose()
     this.recoveryBarrier.dispose()
     this.output.disposeEmulator()
@@ -369,7 +372,5 @@ export class Session extends SessionProcessInspection {
     this.onSessionExit?.(code)
   }
 
-  closeStartupQueryAuthority(): number {
-    return this.startupIngress.closeQueryAuthority()
-  }
+  closeStartupQueryAuthority = (): number => this.startupIngress.closeQueryAuthority()
 }
