@@ -155,22 +155,23 @@ describe('fenced daemon kill protocol', () => {
     ).toBe('unverifiable')
   })
 
-  it('drops an abandoned process inspection before it can start a new capture', async () => {
+  it('cancels the server inspection when its caller disconnects', async () => {
     harness = await startDaemonAdapterHarness(() => createMockSubprocess())
     const terminal = await harness.adapter.spawn({ sessionId: 'pty', cols: 80, rows: 24 })
     const prior = Promise.withResolvers<string>()
-    const capture = vi.fn().mockReturnValueOnce(prior.promise).mockResolvedValue('new')
-    const reader = createProcessTableSnapshotReader({ runPs: capture, now: () => 100 })
+    const reader = createProcessTableSnapshotReader({ runPs: () => prior.promise, now: () => 100 })
     const previous = reader.getSnapshot()
     const admitted = Promise.withResolvers<void>()
-    const finished = Promise.withResolvers<void>()
+    const cancelled = Promise.withResolvers<boolean>()
     vi.spyOn(harness.server.host, 'inspectProcess').mockImplementation(async (_id, options) => {
       admitted.resolve()
       try {
         await reader.getSnapshotWithAge(101, options?.signal)
+        cancelled.resolve(false)
         return { foregroundProcess: null, hasChildProcesses: true }
-      } finally {
-        finished.resolve()
+      } catch (error) {
+        cancelled.resolve(error instanceof Error && error.name === 'AbortError')
+        throw error
       }
     })
     const abort = new AbortController()
@@ -185,7 +186,6 @@ describe('fenced daemon kill protocol', () => {
     await harness.adapter.listProcesses()
     prior.resolve('old')
     await previous
-    await finished.promise
-    expect(capture).toHaveBeenCalledOnce()
+    await expect(cancelled.promise).resolves.toBe(true)
   })
 })
