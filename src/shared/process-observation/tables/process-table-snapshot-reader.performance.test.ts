@@ -3,6 +3,7 @@ import { monotonicNow } from '../../concurrency/deadline-settle-notifier'
 import { readPsStdoutInProcess } from '../darwin/libproc-process-table'
 import { PS_ARGS } from './process-table-snapshot'
 
+// Guards one fresh argv recovery for the Resource Manager PTY list (stablyai/orca#46270).
 vi.mock('../darwin/libproc-process-table', () => ({
   readPsStdoutBudgeted: vi.fn(),
   readPsStdoutInProcess: vi.fn()

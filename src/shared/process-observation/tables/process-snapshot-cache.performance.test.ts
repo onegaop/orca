@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createProcessTableSnapshotReader } from './process-snapshot-cache'
 
+// Guards bounded process recapture for the Resource Manager PTY list (stablyai/orca#46270).
 it('waits for fresh evidence only while the newer check is active', async () => {
   let now = 100
   const oldCapture = Promise.withResolvers<string>()

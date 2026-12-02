@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { getProcessTableIndex } from '../../../../shared/process-observation/tables/process-table-index'
 import { isWindowsShellAloneInJob } from './shell-alone-in-job'
 
+// Guards linear Git Bash job traversal for the Resource Manager PTY list (stablyai/orca#46270).
 it.each([
   [300, 600],
   [3_000, 6_000]
