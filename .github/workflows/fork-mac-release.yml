@@ -368,6 +368,22 @@ jobs:
             }
           '
 
+      - name: Verify Apple Silicon updater ZIP signing compatibility
+        shell: bash
+        env:
+          OUT: ${{ runner.temp }}/orca-release-out
+          VERSION: ${{ needs.resolve.outputs.version }}
+          SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == true && -z "$SIGNING_FINGERPRINT" ]]; then
+            echo '::notice::Skipping updater identity verification for an unsigned dry run.'
+            exit 0
+          fi
+          bash config/scripts/desktop-distribution/macos/verify-fork-updater-zip.sh \
+            "$OUT/Orca-${VERSION}-arm64-mac.zip" "$SIGNING_FINGERPRINT"
+
       - name: Generate release notes
         shell: bash
         env:

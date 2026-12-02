@@ -2,11 +2,11 @@
 
 `onegaop/orca:main` is the release source. Upstream sync uses `fork-sync-upstream.yml` (09:37 Asia/Shanghai); it dispatches `fork-mac-release.yml` for the verified source. Do not create another publishing schedule. Check published versions and running jobs before dispatching manually.
 
-| Platform | Installer in GitHub Release | Update method |
-| --- | --- | --- |
-| macOS Apple Silicon (arm64) | `orca-macos-arm64.dmg` | Existing signed in-app update via `latest-mac.yml` and arm64 ZIP |
-| macOS Intel (x64) | `orca-macos-x64.dmg` | Manual download; ad hoc signed, not notarized |
-| Windows (x64) | Not published | Disabled until Authenticode signing is configured and verified |
+| Platform                    | Installer in GitHub Release | Update method                                                    |
+| --------------------------- | --------------------------- | ---------------------------------------------------------------- |
+| macOS Apple Silicon (arm64) | `orca-macos-arm64.dmg`      | Existing signed in-app update via `latest-mac.yml` and arm64 ZIP |
+| macOS Intel (x64)           | `orca-macos-x64.dmg`        | Manual download; ad hoc signed, not notarized                    |
+| Windows (x64)               | Not published               | Disabled until Authenticode signing is configured and verified   |
 
 ## Validate, then publish
 
@@ -18,6 +18,8 @@ gh workflow run fork-mac-release.yml -R onegaop/orca --ref main \
 ```
 
 Check that both build jobs passed and uploaded artifacts from the same source and version. For an authorized manual release, after checking that the sync workflow has not already dispatched it and that `main` still points to that SHA, use the same command with `dry_run=false`. `fork-platform-builds.yml` is the reusable Intel build workflow; dispatching it by itself only creates Actions artifacts and is not a public release.
+
+Before artifact upload, the Apple Silicon job unpacks the final updater ZIP into a private temporary directory. It checks the Orca and Orca Computer Use bundles for strict signature validity, expected bundle IDs, the imported certificate fingerprint, and compatibility with the designated requirements recorded from the installed fork v1.4.322. The baseline binds both bundles to the established Apple Development certificate name and team. Signed dry runs exercise this gate. Dry runs without a configured certificate skip the identity gate, and formal releases require it. If a signing identity change fails the gate, keep the previous Latest and review compatibility against the installed baseline before changing the requirement.
 
 The publish job verifies all seven expected assets, checks the exact asset inventory and uploaded digests on a draft, and checks the source again before making the Release public. Check that the published tag resolves to the intended SHA, the public installer links work without a GitHub login, and the arm64 manifest and referenced assets are present. Report iOS TestFlight upload separately: accepted upload does not mean Apple has processed it. Build verification is not an installation or in-app update test.
 
