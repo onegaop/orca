@@ -15,7 +15,7 @@ import {
   getLineageGroupKey,
   getWorktreeLineageGroupKey
 } from '../../../../shared/sidebar-list/sections/group-keys'
-import { squadIdForEntryKey } from '../../../../shared/bots/bot-squads'
+import { unfoldBotSidebarSquad } from './bot-sidebar-squad-source'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import {
   botWorkerLineRowKey,
@@ -230,11 +230,7 @@ export function useBotsSidebarReveal(
           store.toggleCollapsedGroup(key)
         }
       }
-      // Auto-expand the containing Squad when revealing a member bot or its linked Squad Chat.
-      const containingSquadId = squadIdForEntryKey(store.botSquads, target.entryKey)
-      if (containingSquadId && store.botSquadFolds[containingSquadId] === 'folded') {
-        store.setBotSquadFold(containingSquadId, 'open')
-      }
+      unfoldBotSidebarSquad(target.entryKey)
       stop(live.current)
       nonceRef.current += 1
       const next: BotsRevealRequest = {

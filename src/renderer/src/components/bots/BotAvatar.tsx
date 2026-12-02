@@ -1,4 +1,3 @@
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { PairedBotAvatarAnimation } from './avatar-packs/PairedBotAvatarAnimation'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { cn } from '@/lib/class-names'
@@ -37,7 +36,7 @@ export function BotAvatar({
   const animatedPack = useResolvedAvatarPack(bot, animationState)
   const fallbackText = botFallback(bot)
 
-  if (animatedPack?.active) {
+  if (animatedPack) {
     const fallback = look.src ? (
       <img src={look.src} alt="" draggable={false} className="size-full object-cover" />
     ) : (
@@ -54,7 +53,7 @@ export function BotAvatar({
           className
         )}
       >
-        {isWebClientLocation() ? (
+        {animatedPack.source === 'paired' ? (
           <PairedBotAvatarAnimation bot={bot} state={animatedPack.state} fallback={fallback} />
         ) : (
           <AnimatedBotAvatar

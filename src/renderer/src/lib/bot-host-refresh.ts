@@ -78,6 +78,7 @@ async function withPairedReadSlot<T>(read: () => Promise<T>): Promise<T> {
 
 type BotsListAnswer = {
   bots: Bot[]
+  botSquads?: unknown
   threadReplies?: boolean
   webhooks?: boolean
   waits?: BotListWaits
@@ -119,6 +120,7 @@ async function readBotHost(hostId: ExecutionHostId, state: HostRefresh): Promise
         threadReplies: result.threadReplies === true,
         webhooks: result.webhooks,
         waits: result.waits,
+        squads: result.botSquads,
         needsYou: result.needsYou,
         needsYouAt: result.needsYouAt,
         needsYouStaleInMs: result.needsYouStaleInMs,

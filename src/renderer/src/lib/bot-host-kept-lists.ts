@@ -4,6 +4,7 @@ import * as z from 'zod'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotGroup } from '../../../shared/bots/bot-group'
 import type { BotListWaits } from '../../../shared/bots/bot-list-waits'
+import { normalizeBotSquads, type BotSquad } from '../../../shared/bots/bot-squads'
 import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../shared/folder-workspaces/folder-workspace-types'
 import type { BotHostConnectorStatus } from './bot-catalog-snapshot'
@@ -33,13 +34,18 @@ const keptListSchema = z.object({
     .optional()
     .catch(undefined),
   waits: z.custom<BotListWaits>(someObject).catch({}),
+  squads: z.unknown().optional().transform(normalizeBotSquads),
   groups: z.array(z.custom<BotGroup>(someObject)).catch([]),
   homes: z.array(z.custom<KeptBotHome>(someObject)).catch([])
 })
 
-export type KeptBotHostList = Omit<z.infer<typeof keptListSchema>, 'bots' | 'groups' | 'homes'> & {
+export type KeptBotHostList = Omit<
+  z.infer<typeof keptListSchema>,
+  'bots' | 'groups' | 'homes' | 'squads'
+> & {
   bots: readonly Bot[]
   groups: readonly BotGroup[]
+  squads: readonly BotSquad[]
   homes: readonly KeptBotHome[]
 }
 
@@ -54,6 +60,7 @@ const EMPTY: KeptBotHostList = {
   connectorStatus: undefined,
   waits: {},
   groups: [],
+  squads: [],
   homes: []
 }
 
