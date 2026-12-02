@@ -714,24 +714,20 @@ mod unix_tests {
                         "cols": 80,
                         "rows": 24,
                         "shellOverride": "/bin/sh",
-                        "cwd": dir.to_str().unwrap()
+                        "terminalShellArgs": ["-i"],
+                        "cwd": dir.to_str().unwrap(),
+                        "command": format!("export HANDOVER_TOKEN=SECRET_{i}; printf '\\033]7;file://localhost/tmp/ho-{i}\\007BEFORE_%s\\n' {i}")
                     }
                 }),
             );
             let resp = read_json_line(&mut r1);
             assert_eq!(resp["ok"], true);
             orig_pids.push(resp["payload"]["pid"].as_u64().unwrap());
-            orig_incs.push(resp["payload"]["incarnationId"].as_str().unwrap().to_string());
-            send_json(
-                &mut c1,
-                &json!({
-                    "id": format!("notify_w-{i}"),
-                    "type": "write",
-                    "payload": {
-                        "sessionId": format!("live-{i}"),
-                        "data": format!("export HANDOVER_TOKEN=SECRET_{i}; printf '\\033]7;file://localhost/tmp/ho-{i}\\007BEFORE_{i}\\n'\n")
-                    }
-                }),
+            orig_incs.push(
+                resp["payload"]["incarnationId"]
+                    .as_str()
+                    .unwrap()
+                    .to_string(),
             );
         }
         // Wait until all 10 shells have emitted BEFORE_i into Daemon 1's VT emulator.
@@ -750,10 +746,75 @@ mod unix_tests {
                 {
                     break;
                 }
-                assert!(Instant::now() < deadline, "timed out waiting for BEFORE_{i}");
+                assert!(
+                    Instant::now() < deadline,
+                    "timed out waiting for BEFORE_{i}"
+                );
                 thread::sleep(Duration::from_millis(20));
             }
         }
+
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "notify_alt", "type": "write",
+                "payload": { "sessionId": "live-0", "data": "printf '\\033[?1049h\\033[?2004hALT_%s' ACTIVE\n" }
+            }),
+        );
+        loop {
+            send_json(
+                &mut c1,
+                &json!({
+                    "id": "mode", "type": "getSnapshot", "payload": { "sessionId": "live-0" }
+                }),
+            );
+            let response = read_json_line(&mut r1);
+            if response["payload"]["snapshot"]["snapshotAnsi"]
+                .as_str()
+                .is_some_and(|text| text.contains("ALT_ACTIVE"))
+            {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "alternate screen never activated"
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+
+        let (mut occupied, occupied_sock, occupied_token) = spawn_daemon("occupied");
+        let (mut occupied_control, mut occupied_reader) =
+            connect_ctrl(&occupied_sock, &occupied_token, "occupied");
+        send_json(
+            &mut occupied_control,
+            &json!({
+                "id": "occupied-create", "type": "createOrAttach",
+                "payload": { "sessionId": "live-0", "cols": 80, "rows": 24, "shellOverride": "/bin/sh" }
+            }),
+        );
+        let occupied_session = read_json_line(&mut occupied_reader);
+        assert_eq!(occupied_session["ok"], true);
+
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "occupied-export", "type": "exportSessions",
+                "payload": { "targetSocketPath": occupied_sock.to_str().unwrap(), "targetToken": occupied_token }
+            }),
+        );
+        let refusal = read_json_line(&mut r1);
+        assert_eq!(refusal["ok"], false, "overlapping handover accepted: {refusal}");
+        send_json(&mut occupied_control, &json!({ "id": "occupied-list", "type": "listSessions" }));
+        let listing = read_json_line(&mut occupied_reader);
+        let sessions = listing["payload"]["sessions"].as_array().unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0]["pid"], occupied_session["payload"]["pid"]);
+        send_json(
+            &mut occupied_control,
+            &json!({ "id": "occupied-shutdown", "type": "shutdown", "payload": { "killSessions": true } }),
+        );
+        assert_eq!(read_json_line(&mut occupied_reader)["ok"], true);
+        assert!(occupied.0.wait().unwrap().success());
 
         // HOP 1: Export all 10 live PTYs from Daemon 1 -> Daemon 2, then shut down Daemon 1 completely!
         send_json(
@@ -813,10 +874,24 @@ mod unix_tests {
             assert_eq!(att["payload"]["pid"].as_u64().unwrap(), orig_pids[i]);
             assert_eq!(att["payload"]["incarnationId"], orig_incs[i]);
             assert_eq!(att["payload"]["snapshot"]["cwd"], format!("/tmp/ho-{i}"));
-            assert!(att["payload"]["snapshot"]["snapshotAnsi"]
-                .as_str()
-                .unwrap()
-                .contains(&format!("BEFORE_{i}")));
+            let snapshot = &att["payload"]["snapshot"];
+            if i == 0 {
+                assert_eq!(snapshot["modes"]["alternateScreen"], true);
+                assert_eq!(snapshot["modes"]["bracketedPaste"], true);
+                assert!(snapshot["snapshotAnsi"]
+                    .as_str()
+                    .unwrap()
+                    .contains("ALT_ACTIVE"));
+                assert!(snapshot["scrollbackAnsi"]
+                    .as_str()
+                    .unwrap()
+                    .contains("BEFORE_0"));
+            } else {
+                assert!(snapshot["snapshotAnsi"]
+                    .as_str()
+                    .unwrap()
+                    .contains(&format!("BEFORE_{i}")));
+            }
 
             // Resize adopted PTY + write a command proving the EXACT same shell process is alive!
             send_json(
@@ -826,7 +901,7 @@ mod unix_tests {
             assert_eq!(read_json_line(&mut r3)["ok"], true);
             send_json(
                 &mut c3,
-                &json!({ "id": format!("notify_after-{i}"), "type": "write", "payload": { "sessionId": sid, "data": "echo AFTER_${HANDOVER_TOKEN}_PID=$$\n" } }),
+                &json!({ "id": format!("notify_after-{i}"), "type": "write", "payload": { "sessionId": sid, "data": "printf '\\033[?1049l'; echo AFTER_${HANDOVER_TOKEN}_PID=$$\n" } }),
             );
         }
 

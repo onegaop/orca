@@ -39,6 +39,7 @@ export async function exportTerminalHostSessions(
         launchNote: null,
         snapshotAnsi: snap?.snapshotAnsi ?? '',
         scrollbackAnsi: snap?.scrollbackAnsi ?? '',
+        rehydrateSequences: snap?.rehydrateSequences ?? '',
         outputSequence: snap?.outputSequence ?? 0
       }
     })

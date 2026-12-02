@@ -623,6 +623,15 @@ impl PtySession {
             session.kill();
             return Err(format!("spawn PTY reader thread failed: {err}"));
         }
+        #[cfg(unix)]
+        if let Some(command) = req.command.as_deref().filter(|command| !command.is_empty()) {
+            // Send the startup line through the PTY so the user's shell stays open afterward.
+            let input = format!("{command}\r");
+            if let Err(err) = session.write_raw(input.as_bytes()) {
+                session.kill();
+                return Err(format!("write PTY startup command failed: {err}"));
+            }
+        }
 
         Ok(session)
     }
@@ -634,7 +643,7 @@ impl PtySession {
         meta: HandoverSessionMeta,
         sink: StreamSink,
         on_exit: ExitCallback,
-    ) -> Result<Arc<Self>, String> {
+    ) -> Result<(Arc<Self>, std::sync::mpsc::Sender<()>), String> {
         let cols = meta.cols.clamp(1, MAX_TERMINAL_COLS);
         let rows = meta.rows.clamp(1, MAX_TERMINAL_ROWS);
         // Enable O_NONBLOCK on the adopted PTY master FD so XOFF/SIGSTOP never wedges write_raw().
@@ -663,6 +672,7 @@ impl PtySession {
         if !meta.scrollback_ansi.is_empty() {
             emulator.feed(meta.scrollback_ansi.as_bytes());
         }
+        emulator.feed(meta.rehydrate_sequences.as_bytes());
         if !meta.snapshot_ansi.is_empty() {
             emulator.feed(meta.snapshot_ansi.as_bytes());
         }
@@ -706,10 +716,15 @@ impl PtySession {
             killer: Mutex::new(killer),
         });
 
+        let (activate, ready) = std::sync::mpsc::channel();
         let session_ref = session.clone();
         let spawn_res = thread::Builder::new()
             .name(format!("orca-pty-{session_id}"))
             .spawn(move || {
+                // A dropped sender rolls back the staged reader without touching the PTY.
+                if ready.recv().is_err() {
+                    return;
+                }
                 let mut buf = [0u8; 16 * 1024];
                 let mut utf8_carry: Vec<u8> = Vec::new();
                 loop {
@@ -832,7 +847,7 @@ impl PtySession {
             session.is_alive.store(false, Ordering::Release);
             return Err(format!("spawn adopted PTY reader thread failed: {err}"));
         }
-        Ok(session)
+        Ok((session, activate))
     }
 
     #[cfg(unix)]
@@ -878,6 +893,7 @@ impl PtySession {
             launch_note: self.launch_note(),
             snapshot_ansi: snap.snapshot_ansi,
             scrollback_ansi: snap.scrollback_ansi,
+            rehydrate_sequences: snap.rehydrate_sequences,
             output_sequence: snap.output_sequence.unwrap_or(0),
         };
         Some((fd, meta))
@@ -1553,30 +1569,17 @@ fn resolve_shell(req: &CreateOrAttachPayload, wsl_distro: Option<&str>) -> (Stri
     #[cfg(unix)]
     {
         let _ = wsl_distro;
-        if let Some(ref command) = req.command {
-            if !command.is_empty() {
-                let sh = req
-                    .shell_override
-                    .clone()
-                    .or_else(|| std::env::var("SHELL").ok())
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| "/bin/sh".to_string());
-                return (sh, vec!["-c".into(), command.clone()]);
-            }
-        }
-        if let Some(ref override_shell) = req.shell_override {
-            if !override_shell.is_empty() {
-                return (
-                    override_shell.clone(),
-                    req.terminal_shell_args.clone().unwrap_or_default(),
-                );
-            }
-        }
-        let sh = std::env::var("SHELL")
-            .ok()
-            .filter(|s| !s.is_empty())
+        let shell = req
+            .shell_override
+            .clone()
+            .filter(|path| !path.is_empty())
+            .or_else(|| std::env::var("SHELL").ok().filter(|path| !path.is_empty()))
             .unwrap_or_else(|| "/bin/sh".to_string());
-        (sh, req.terminal_shell_args.clone().unwrap_or_default())
+        let args = req
+            .terminal_shell_args
+            .clone()
+            .unwrap_or_else(|| vec!["-l".to_string()]);
+        (shell, args)
     }
 }
 

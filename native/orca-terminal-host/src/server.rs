@@ -553,20 +553,24 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
                         }
                     }
                     Ok(None) => {
-                        let mut adopted_count = 0usize;
+                        let mut adopted = HashMap::with_capacity(staged.len());
                         for (fd, meta) in staged {
                             let sid = meta.session_id.clone();
+                            if adopted.contains_key(&sid) {
+                                let _ = write_ndjson_line(
+                                    &mut writer,
+                                    &json!({ "ok": false, "sessionId": sid, "error": "duplicate session" }),
+                                );
+                                return;
+                            }
                             let state_sink = state.clone();
                             let sink: StreamSink = Arc::new(move |ev| state_sink.broadcast(ev));
                             let state_exit = state.clone();
                             let on_exit: ExitCallback =
                                 Arc::new(move |s, inc| state_exit.record_session_exited(s, inc));
                             match PtySession::adopt_from_fd(fd, meta, sink, on_exit) {
-                                Ok(session) => {
-                                    if let Ok(mut map) = state.sessions.lock() {
-                                        map.insert(sid, session);
-                                    }
-                                    adopted_count += 1;
+                                Ok(prepared) => {
+                                    adopted.insert(sid, prepared);
                                 }
                                 Err(err) => {
                                     let _ = write_ndjson_line(
@@ -577,10 +581,37 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
                                 }
                             }
                         }
-                        let _ = write_ndjson_line(
+                        let Ok(mut sessions) = state.sessions.lock() else {
+                            let _ = write_ndjson_line(
+                                &mut writer,
+                                &json!({ "ok": false, "error": "session state unavailable" }),
+                            );
+                            return;
+                        };
+                        if adopted.keys().any(|id| sessions.contains_key(id)) {
+                            let _ = write_ndjson_line(
+                                &mut writer,
+                                &json!({ "ok": false, "error": "session already exists" }),
+                            );
+                            return;
+                        }
+                        if write_ndjson_line(
                             &mut writer,
-                            &json!({ "ok": true, "adopted": adopted_count }),
-                        );
+                            &json!({ "ok": true, "adopted": adopted.len() }),
+                        )
+                        .is_err()
+                        {
+                            return;
+                        }
+                        let mut readers = Vec::with_capacity(adopted.len());
+                        for (id, (session, activate)) in adopted {
+                            sessions.insert(id, session);
+                            readers.push(activate);
+                        }
+                        drop(sessions);
+                        for activate in readers {
+                            let _ = activate.send(());
+                        }
                         return;
                     }
                     Err(err) => {

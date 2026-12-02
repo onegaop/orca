@@ -14,9 +14,16 @@ export type AgentPendingApproval = {
 export function agentPendingApproval(
   prompts: readonly AgentJournalRenderItem[] | undefined
 ): AgentPendingApproval | null {
-  const item = prompts?.find(
-    ({ body }) => body.kind === 'approval' && body.resolution.state === 'pending'
-  )
+  let item: AgentJournalRenderItem | undefined
+  for (const prompt of prompts ?? []) {
+    if (
+      prompt.body.kind === 'approval' &&
+      prompt.body.resolution.state === 'pending' &&
+      (!item || prompt.observedAt < item.observedAt)
+    ) {
+      item = prompt
+    }
+  }
   if (!item || item.body.kind !== 'approval') {
     return null
   }

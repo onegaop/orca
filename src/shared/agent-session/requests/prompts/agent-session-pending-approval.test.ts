@@ -69,7 +69,12 @@ describe('agentPendingApproval', () => {
     })
     expect(agentPendingApproval([question, settled])).toBeNull()
     expect(
-      agentPendingApproval([question, settled, approval('a2', 4, { detail: 'make' })])
+      agentPendingApproval([
+        question,
+        settled,
+        approval('later', 8, { detail: 'make clean' }),
+        approval('earlier', 4, { detail: 'make' })
+      ])
     ).toEqual({ tool: 'Approval', summary: 'Approve a tool request', requestedAt: 4 })
   })
 })
