@@ -5350,46 +5350,6 @@ private func permissionStatusJSON() -> String {
     return #"{"accessibility":"\#(accessibility)","screenshots":"\#(screenshots)","sessionLocked":\#(sessionLocked)}"#
 }
 
-private func printPermissionStatus() {
-    print(permissionStatusJSON())
-}
-
-private let selfResponsibleMarker = "ORCA_COMPUTER_USE_SELF_RESPONSIBLE"
-
-// Why: TCC judges the spawner's responsible app, so the probe and dev agents disclaim it to be judged as this helper.
-private func becomeSelfResponsible(required: Bool) {
-    typealias ResponsiblePid = @convention(c) (pid_t) -> pid_t
-    typealias SetDisclaim = @convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Bool) -> Int32
-    func fail(_ message: String) {
-        fputs("\(message)\n", stderr)
-        if required {
-            exit(70)
-        }
-    }
-    let defaultHandle = UnsafeMutableRawPointer(bitPattern: -2)
-    guard let responsibleSymbol = dlsym(defaultHandle, "responsibility_get_pid_responsible_for_pid"),
-          let disclaimSymbol = dlsym(defaultHandle, "responsibility_spawnattrs_setdisclaim")
-    else {
-        return fail("computer-use helper needs macOS responsibility disclaim")
-    }
-    if unsafeBitCast(responsibleSymbol, to: ResponsiblePid.self)(getpid()) == getpid() {
-        return
-    }
-    guard getenv(selfResponsibleMarker) == nil else {
-        return fail("computer-use helper is still attributed to its parent")
-    }
-    setenv(selfResponsibleMarker, "1", 1)
-    var attributes: posix_spawnattr_t?
-    posix_spawnattr_init(&attributes)
-    // SETEXEC replaces this image in place, so the PID Orca owns stays the helper's PID.
-    posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETEXEC))
-    _ = unsafeBitCast(disclaimSymbol, to: SetDisclaim.self)(&attributes, true)
-    let executable = Bundle.main.executablePath ?? CommandLine.arguments[0]
-    let status = posix_spawn(nil, executable, nil, &attributes, CommandLine.unsafeArgv, environ)
-    posix_spawnattr_destroy(&attributes)
-    fail("failed to re-exec computer-use helper: \(String(cString: strerror(status)))")
-}
-
 private func runStdio() {
     fputs("Orca Computer Use provider must be launched by Orca in app-agent mode.\n", stderr)
     exit(13)
@@ -5497,9 +5457,6 @@ let permissionLocale = arguments.firstIndex(of: "--locale").flatMap { index -> S
 }
 let permissionCopy = PermissionWindowCopy(localeIdentifier: permissionLocale)
 if arguments.first == "--agent" {
-    if arguments.contains("--self-responsible") {
-        becomeSelfResponsible(required: false)
-    }
     guard arguments.count >= 2 else {
         fputs("usage: orca-computer-use-macos --agent <socket-path> --token-file <token-path>\n", stderr)
         exit(2)
@@ -5524,9 +5481,8 @@ if arguments.first == "--agent" {
         initialPermission: PermissionKind.parse(arguments.dropFirst().first),
         copy: permissionCopy
     )
-} else if arguments.first == "--permission-status" {
-    becomeSelfResponsible(required: true)
-    printPermissionStatus()
+} else if arguments.first == "--status-output", arguments.count == 2 {
+    try permissionStatusJSON().write(toFile: arguments[1], atomically: true, encoding: .utf8)
 } else {
     runStdio()
 }
