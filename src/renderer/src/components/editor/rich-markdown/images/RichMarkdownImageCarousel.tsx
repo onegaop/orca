@@ -14,6 +14,7 @@ import {
 } from './rich-markdown-image-context'
 
 function RichMarkdownCarouselImage({
+  alt = '',
   src,
   imageContext: { filePath, runtimeContext },
   ...props
@@ -25,7 +26,7 @@ function RichMarkdownCarouselImage({
     runtimeContext,
     documentResourceAccess(filePath)
   )
-  return <img {...props} src={resolved} />
+  return <img {...props} src={resolved} alt={alt} />
 }
 
 export function RichMarkdownImageCarousel({

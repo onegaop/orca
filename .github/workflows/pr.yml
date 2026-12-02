@@ -757,6 +757,14 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
+      - name: Fetch pinned upstream migration fixture for the fork
+        if: github.repository == 'onegaop/orca'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --filter=blob:none https://github.com/stablyai/orca.git refs/tags/v1.4.199:refs/tags/v1.4.199
+          test "$(git rev-parse 'v1.4.199^{commit}')" = 28957d6004dd191b6f0baff493a9fd3d37405d9d
+
       - uses: ./.github/actions/install-node-dependencies
         with:
           native-runtime: node

@@ -210,6 +210,11 @@ it('tracks active swarm workers via hooks and 1s metadata polls while preserving
   ])
 
   writeMembers('mentions', 'mentions')
+  // A parked coordinator must resume before its idle hook can end the turn.
+  await agyHook(
+    { conversationId: rootId, transcriptPath: rootBrain.transcriptPath },
+    'PreInvocation'
+  )
   await agyHook(
     {
       conversationId: rootId,

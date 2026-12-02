@@ -275,11 +275,12 @@ describe('TerminalHost foreground agent exit watch', () => {
       jobMembershipOnly: true
     })
     expect(idle.idleShellProven).toBe(true)
-    // A shell that just printed cannot be proven idle, so it keeps main's job-only read instead of a census.
     emitOutput('tick\r\n')
-    inspectChildProcesses.mockClear()
-    await windowsHost.inspectProcess('pane-store', { steadyState: true, jobMembershipOnly: true })
-    expect(inspectChildProcesses).toHaveBeenCalledWith(false, false, true)
+    const active = await windowsHost.inspectProcess('pane-store', {
+      steadyState: true,
+      jobMembershipOnly: true
+    })
+    expect(active.idleShellProven).toBeUndefined()
     await windowsHost.dispose()
   })
 })
