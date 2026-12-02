@@ -28,6 +28,7 @@ import {
 import type { BotSidebarEntry } from '../../../../shared/bots/bot-sidebar-entries'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
+import type { BotSquad } from '../../../../shared/bots/bot-squads'
 
 export type BotHomeWorkersEntry = {
   own: WorktreeStatus
@@ -120,11 +121,11 @@ export type DesktopBotSidebarDisplayRow = BotSidebarSquadDisplayRow<Bot, BotGrou
 /** Arranges bots, group chats, and squads into the virtualized flat sidebar row list. */
 export function useBotSidebarSquadRows(
   entries: readonly Entry[],
+  squads: readonly BotSquad[],
   homeWorkers: readonly BotHomeWorkersEntry[],
   factsByBotKey: ReadonlyMap<string, BotPreviewFacts>
 ): DesktopBotSidebarDisplayRow[] {
   const view = useAppStore((s) => s.botSidebarView)
-  const squads = useAppStore((s) => s.botSquads)
   const squadFolds = useAppStore((s) => s.botSquadFolds)
   const readsActivity = view.sortBy !== 'manual' && view.sortBy !== 'name'
   const worktreeActivityStamps = useAppStore((s) =>

@@ -7,6 +7,7 @@ import {
 } from '@/components/sidebar/worktree-list/drag/project-group-header-drop'
 import { updateBot } from '@/lib/bot-catalog'
 import { readBotHostState } from '@/lib/bot-catalog-snapshot'
+import { isPairedBotSquad } from '@/lib/bot-catalog-host-entry'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store'
 import { reorderBotSquad } from '../../../../shared/bots/bot-squads'
@@ -21,7 +22,12 @@ export function useBotSidebarDrag(
   const setBotSquads = useAppStore((s) => s.setBotSquads)
   // Expanded squad children stay out of the root bucket so dragging a header never leaves members behind.
   const topLevelDraggableRows = useMemo(
-    () => displayRows.filter((row) => row.depth === 0 && (row.kind !== 'squad' || row.folded)),
+    () =>
+      displayRows.filter(
+        (row) =>
+          row.depth === 0 &&
+          (row.kind !== 'squad' || (row.folded && !isPairedBotSquad(row.squad.id)))
+      ),
     [displayRows]
   )
   const dragIndexById = useMemo(
