@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { createContext, useContext, useRef, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { HostRowIcon } from '@/components/host-picker/host-row-icon'
 import {
@@ -9,6 +9,24 @@ import {
 import { isRepoHeaderActionTarget } from '../drag/project-header-drag-contract'
 import type { ProjectHeaderHostContext } from './project-header-host-context'
 import { useTranslate } from '@/i18n/use-translate'
+import type { GroupHeaderRow } from '../../../../../../shared/sidebar-list/row-types'
+import StatusIndicator, { type Status } from '../../workspace-card/surface/StatusIndicator'
+import { getWorktreeStatusLabel } from '@/lib/workspace/activity/worktree-status'
+import { useCollapsedProjectAgentStatus } from './use-collapsed-project-agent-status'
+
+const ProjectAgentStatus = createContext<Status | null>(null)
+
+export function CollapsedProjectAgentStatus(): React.JSX.Element | null {
+  const status = useContext(ProjectAgentStatus)
+  return status ? (
+    <StatusIndicator
+      status={status}
+      showTooltip={false}
+      aria-hidden="true"
+      data-collapsed-project-agent-status={status}
+    />
+  ) : null
+}
 
 export function ProjectHeaderHostLabel({
   context
@@ -31,14 +49,16 @@ export function ProjectHeaderHostLabel({
 export function ProjectHeaderHostTooltip({
   context,
   label,
+  projectRow,
   children
 }: {
   context: ProjectHeaderHostContext | undefined
   label: string
-  children: React.JSX.Element
+  projectRow?: GroupHeaderRow
+  children: React.ReactElement<{ 'aria-label'?: string }>
 }): React.JSX.Element {
-  return context ? (
-    <ProjectHeaderIdentityTooltip context={context} label={label}>
+  return context || projectRow ? (
+    <ProjectHeaderIdentityTooltip context={context} label={label} projectRow={projectRow}>
       {children}
     </ProjectHeaderIdentityTooltip>
   ) : (
@@ -49,52 +69,65 @@ export function ProjectHeaderHostTooltip({
 function ProjectHeaderIdentityTooltip({
   context,
   label,
+  projectRow,
   children
 }: {
-  context: ProjectHeaderHostContext
+  context: ProjectHeaderHostContext | undefined
   label: string
-  children: React.JSX.Element
+  projectRow?: GroupHeaderRow
+  children: React.ReactElement<{ 'aria-label'?: string }>
 }): React.JSX.Element {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const actionOwnsTooltip = useRef(false)
-  const wslDistro = useWslHostDistro(context.hostId)
+  const wslDistro = useWslHostDistro(context?.hostId)
+  const status = useCollapsedProjectAgentStatus(projectRow)
+  const agentStatusLabel = status ? getWorktreeStatusLabel(status) : undefined
+  const hasTooltip = Boolean(context || agentStatusLabel)
   return (
-    <Tooltip
-      open={open}
-      onOpenChange={(nextOpen) => setOpen(nextOpen && !actionOwnsTooltip.current)}
-    >
-      <TooltipTrigger
-        asChild
-        onFocus={(event) => {
-          // Nested actions keep their own tooltip.
-          actionOwnsTooltip.current = event.target !== event.currentTarget
-          if (actionOwnsTooltip.current) {
-            setOpen(false)
-            event.preventDefault()
-          }
-        }}
-        onPointerMove={(event) => {
-          const wasOverAction = actionOwnsTooltip.current
-          actionOwnsTooltip.current = isRepoHeaderActionTarget(event.target, event.currentTarget)
-          if (actionOwnsTooltip.current) {
-            setOpen(false)
-            event.preventDefault()
-          } else if (wasOverAction) {
-            setOpen(true)
-          }
-        }}
+    <ProjectAgentStatus.Provider value={status}>
+      <Tooltip
+        open={hasTooltip && open}
+        onOpenChange={(nextOpen) => setOpen(hasTooltip && nextOpen && !actionOwnsTooltip.current)}
       >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent
-        side="right"
-        sideOffset={8}
-        className="max-w-80 whitespace-normal break-words text-left"
-      >
-        {label} — {wslDistro ? wslHostRunsOnLabel(wslDistro, t) : context.label}
-        {context.detail !== context.label ? <div>{context.detail}</div> : null}
-      </TooltipContent>
-    </Tooltip>
+        <TooltipTrigger
+          asChild
+          onFocus={(event) => {
+            // Nested actions keep their own tooltip.
+            actionOwnsTooltip.current = event.target !== event.currentTarget
+            if (actionOwnsTooltip.current) {
+              setOpen(false)
+              event.preventDefault()
+            }
+          }}
+          onPointerMove={(event) => {
+            const wasOverAction = actionOwnsTooltip.current
+            actionOwnsTooltip.current = isRepoHeaderActionTarget(event.target, event.currentTarget)
+            if (actionOwnsTooltip.current) {
+              setOpen(false)
+              event.preventDefault()
+            } else if (hasTooltip && wasOverAction) {
+              setOpen(true)
+            }
+          }}
+        >
+          {agentStatusLabel
+            ? React.cloneElement(children, {
+                'aria-label': `${children.props['aria-label'] ?? label} — ${agentStatusLabel}`
+              })
+            : children}
+        </TooltipTrigger>
+        <TooltipContent
+          side="right"
+          sideOffset={8}
+          className="max-w-80 whitespace-normal break-words text-left"
+        >
+          {label}
+          {context ? ` — ${wslDistro ? wslHostRunsOnLabel(wslDistro, t) : context.label}` : null}
+          {context && context.detail !== context.label ? <div>{context.detail}</div> : null}
+          {agentStatusLabel ? <div>{agentStatusLabel}</div> : null}
+        </TooltipContent>
+      </Tooltip>
+    </ProjectAgentStatus.Provider>
   )
 }

@@ -179,6 +179,9 @@ function createLineageSlotSummarySelector(source: WorktreeLineageSource, collaps
     latestAt: null
   }
   return (state: AppState) => {
+    if (source.length === 0) {
+      return summary
+    }
     const next = worktreeAgentProjectionInputs(state)
     if (!next.every((value, index) => value === inputs[index])) {
       inputs = next

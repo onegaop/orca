@@ -1,7 +1,11 @@
 import { getRootProjectHeaderOccurrenceKey } from '../drag/root-project-header-drop'
 import React from 'react'
 import { ChevronDown } from 'lucide-react'
-import { ProjectHeaderHostLabel, ProjectHeaderHostTooltip } from './ProjectHeaderHostLabel'
+import {
+  CollapsedProjectAgentStatus,
+  ProjectHeaderHostLabel,
+  ProjectHeaderHostTooltip
+} from './ProjectHeaderHostLabel'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { cn } from '@/lib/class-names'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
@@ -165,7 +169,11 @@ export function renderWorktreeSectionHeaderRow(
       style={isActiveStickyHeader ? undefined : { transform: getVirtualRowTransform(vItem.start) }}
     >
       <ProjectFrameEdge piece={args.projectFrame && { ...args.projectFrame, separated }} />
-      <ProjectHeaderHostTooltip label={label} context={hostContext}>
+      <ProjectHeaderHostTooltip
+        label={label}
+        context={hostContext}
+        projectRow={isRepoHeader ? row : undefined}
+      >
         <div
           id={getWorktreeOptionId(row.key)}
           role="button"
@@ -324,6 +332,7 @@ export function renderWorktreeSectionHeaderRow(
                 <RepoForkIndicator upstream={row.repo?.upstream} />
                 <FolderPathStatusIndicator status={projectGroupPathStatus} />
                 {isRepoHeader ? <RepoScanUnavailableIndicator repo={row.repo!} /> : null}
+                {isRepoHeader && isHeaderCollapsed ? <CollapsedProjectAgentStatus /> : null}
               </div>
             </div>
           </div>

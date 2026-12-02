@@ -13,26 +13,13 @@ import { useNow } from '@/lib/window-activity/use-now'
 import { formatShortTimeAgo } from '../../../../../../shared/time-format/short-time-ago'
 import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
-import StatusIndicator from '../../workspace-card/surface/StatusIndicator'
-import { selectWorktreeActivityStatus } from '../../workspace-card/activity/use-worktree-activity-status'
 import { useAgentPresentation } from '../../workspace-card/activity/useWorktreeAgentRows'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
-import type { WorktreeStatus } from '../../../../../../shared/worktree/row-display/worktree-status-rollup'
 import { headerHostId, isProjectHome, mainCheckoutOf } from '../listing/project-chat-rows'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-
-// The sidebar dot's priority order; a collapsed project shows its most urgent workspace.
-const STATUS_PRIORITY: readonly WorktreeStatus[] = [
-  'permission',
-  'failed',
-  'working',
-  'monitoring',
-  'unconfirmed',
-  'interrupted'
-]
 
 export function HeaderChevron({ collapsed }: { collapsed: boolean }): React.JSX.Element {
   return (
@@ -46,7 +33,7 @@ export function HeaderChevron({ collapsed }: { collapsed: boolean }): React.JSX.
   )
 }
 
-/** A collapsed project's one-line summary: most urgent status, chat and worktree counts, last activity. */
+/** A collapsed project's chat and worktree counts and last activity. */
 export const ProjectSummary = React.memo(function ProjectSummary({
   repo,
   hostId
@@ -60,11 +47,6 @@ export const ProjectSummary = React.memo(function ProjectSummary({
     ? allCopies.filter((worktree) => (worktree.hostId ?? LOCAL_EXECUTION_HOST_ID) === hostId)
     : allCopies
   const mainId = worktrees.find(isProjectHome)?.id
-  const ids = worktrees.map((worktree) => worktree.id).join('\n')
-  const status = useAppStore((s) => {
-    const present = new Set(ids.split('\n').map((id) => selectWorktreeActivityStatus(s, id)))
-    return STATUS_PRIORITY.find((candidate) => present.has(candidate)) ?? null
-  })
   const chats = useAgentPresentation(
     `roots\0${mainId ?? ''}`,
     useCallback((p) => (mainId ? p.display.roots(mainId).length : 0), [mainId])
@@ -75,7 +57,6 @@ export const ProjectSummary = React.memo(function ProjectSummary({
   return (
     // Hidden under the hover actions, which would otherwise cover it only in part.
     <span className="ml-auto flex shrink-0 items-center gap-2 pl-2 text-[11px] font-normal text-muted-foreground group-hover:invisible">
-      {status ? <StatusIndicator status={status} /> : null}
       {chats > 0 ? (
         <span className="flex items-center gap-0.5">
           <MessageSquare className="size-3" aria-hidden />
