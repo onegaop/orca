@@ -1473,30 +1473,25 @@ fn decode_utf8_stream(carry: &mut Vec<u8>, chunk: &[u8]) -> String {
     out
 }
 
+fn split_wsl_unc_path(cwd: &str) -> Option<(&str, &str)> {
+    let lower = cwd.to_ascii_lowercase();
+    let rest = [r"\\wsl.localhost\", r"\\wsl$\"]
+        .into_iter()
+        .find(|prefix| lower.starts_with(prefix))
+        .map(|prefix| &cwd[prefix.len()..])?;
+    let (distro, guest_path) = rest.split_once(['\\', '/']).unwrap_or((rest, ""));
+    (!distro.trim().is_empty()).then_some((distro, guest_path))
+}
+
 fn resolve_wsl_distro(req: &CreateOrAttachPayload) -> Option<String> {
-    if let Some(ref explicit) = req.terminal_windows_wsl_distro {
-        let trimmed = explicit.trim();
-        if !trimmed.is_empty() {
-            return Some(trimmed.to_string());
-        }
+    if let Some((distro, _)) = req.cwd.as_deref().and_then(split_wsl_unc_path) {
+        return Some(distro.to_string());
     }
-    if let Some(ref cwd) = req.cwd {
-        let lower = cwd.to_ascii_lowercase();
-        let rest = if lower.starts_with(r"\\wsl.localhost\") {
-            &cwd[r"\\wsl.localhost\".len()..]
-        } else if lower.starts_with(r"\\wsl$\") {
-            &cwd[r"\\wsl$\".len()..]
-        } else {
-            ""
-        };
-        if !rest.is_empty() {
-            let distro = rest.split(['\\', '/']).next().unwrap_or("").trim();
-            if !distro.is_empty() {
-                return Some(distro.to_string());
-            }
-        }
-    }
-    None
+    req.terminal_windows_wsl_distro
+        .as_deref()
+        .map(str::trim)
+        .filter(|distro| !distro.is_empty())
+        .map(str::to_owned)
 }
 
 #[cfg_attr(unix, allow(dead_code))]
@@ -1505,12 +1500,20 @@ fn resolve_windows_shell_command_args(
     command: Option<&str>,
     extra_args: Option<&[String]>,
     wsl_distro: Option<&str>,
+    cwd: Option<&str>,
     ps_impl: Option<&str>,
 ) -> (String, Vec<String>) {
     if let Some(distro) = wsl_distro {
         let mut args = vec!["-d".to_string(), distro.to_string()];
+        if let Some(cwd) = cwd.filter(|cwd| !cwd.is_empty()) {
+            let directory = match split_wsl_unc_path(cwd) {
+                Some((_, guest_path)) => format!("/{}", guest_path.replace('\\', "/")),
+                None => cwd.to_string(),
+            };
+            args.extend(["--cd".to_string(), directory]);
+        }
         if let Some(cmd) = command.filter(|c| !c.is_empty()) {
-            args.push("--".to_string());
+            args.push("--exec".to_string());
             args.push("sh".to_string());
             args.push("-lc".to_string());
             args.push(cmd.to_string());
@@ -1589,6 +1592,7 @@ fn resolve_shell(req: &CreateOrAttachPayload, wsl_distro: Option<&str>) -> (Stri
             req.command.as_deref(),
             req.terminal_shell_args.as_deref(),
             wsl_distro,
+            req.cwd.as_deref(),
             req.terminal_windows_power_shell_implementation.as_deref(),
         )
     }
@@ -1743,10 +1747,45 @@ mod tests {
     }
 
     #[test]
+    fn wsl_launch_keeps_unc_guest_paths_and_explicit_guest_paths() {
+        for (cwd, preferred, distro, directory) in [
+            (r"\\wsl$\Debian", Some("Ubuntu"), "Debian", "/"),
+            ("/home/alice/$repo", Some("Ubuntu"), "Ubuntu", "/home/alice/$repo"),
+            (r"C:\Users\Alice\repo", Some("Ubuntu"), "Ubuntu", r"C:\Users\Alice\repo"),
+        ] {
+            let payload = serde_json::from_value(serde_json::json!({
+                "sessionId": "wsl", "cols": 80, "rows": 24,
+                "cwd": cwd, "terminalWindowsWslDistro": preferred
+            }))
+            .unwrap();
+            let resolved_distro = super::resolve_wsl_distro(&payload);
+            assert_eq!(resolved_distro.as_deref(), Some(distro));
+            assert_eq!(
+                resolve_windows_shell_command_args(
+                    "wsl.exe",
+                    None,
+                    None,
+                    resolved_distro.as_deref(),
+                    Some(cwd),
+                    None,
+                ),
+                (
+                    "wsl.exe".to_string(),
+                    ["-d", distro, "--cd", directory]
+                        .into_iter()
+                        .map(str::to_owned)
+                        .collect()
+                )
+            );
+        }
+    }
+
+    #[test]
     fn windows_shell_args_respect_powershell_bash_cmd_and_wsl() {
         let (sh, args) = resolve_windows_shell_command_args(
             "powershell.exe",
             Some("echo hi"),
+            None,
             None,
             None,
             Some("pwsh"),
@@ -1760,12 +1799,13 @@ mod tests {
             None,
             None,
             None,
+            None,
         );
         assert_eq!(sh, r"C:\Program Files\Git\bin\bash.exe");
         assert_eq!(args, vec!["-c", "echo hi"]);
 
         let (sh, args) =
-            resolve_windows_shell_command_args("cmd.exe", Some("echo hi"), None, None, None);
+            resolve_windows_shell_command_args("cmd.exe", Some("echo hi"), None, None, None, None);
         assert_eq!(sh, "cmd.exe");
         assert_eq!(args, vec!["/d", "/c", "echo hi"]);
 
@@ -1774,9 +1814,16 @@ mod tests {
             Some("echo hi"),
             None,
             Some("Ubuntu"),
+            Some(r"\\WSL.LOCALHOST\Ubuntu\home\me\project's files"),
             None,
         );
         assert_eq!(sh, "wsl.exe");
-        assert_eq!(args, vec!["-d", "Ubuntu", "--", "sh", "-lc", "echo hi"]);
+        assert_eq!(
+            args,
+            vec![
+                "-d", "Ubuntu", "--cd", "/home/me/project's files",
+                "--exec", "sh", "-lc", "echo hi"
+            ]
+        );
     }
 }

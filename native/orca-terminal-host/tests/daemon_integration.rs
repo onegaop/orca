@@ -998,7 +998,9 @@ mod unix_tests {
                         "id": "utf8", "type": "getSnapshot", "payload": { "sessionId": sid }
                     }));
                     let response = read_json_line(&mut r3);
-                    let snapshot = response["payload"]["snapshot"]["snapshotAnsi"].as_str().unwrap();
+                    let snapshot = response["payload"]["snapshot"]["snapshotAnsi"]
+                    .as_str()
+                    .unwrap();
                     if snapshot.contains("中") {
                         assert!(!snapshot.contains("\u{fffd}"));
                         break;
@@ -1119,6 +1121,81 @@ mod windows_tests {
         serde_json::from_slice(&buf).expect("parse json")
     }
 
+    fn verify_wsl_worktree(ctrl: &mut Stream, distro: &str) {
+        let output = Command::new("wsl.exe")
+            .args([
+                "-d", distro, "--exec", "mktemp", "-d", "/tmp/orca Rust WSL.XXXXXXXX",
+            ])
+            .output()
+            .expect("create an isolated guest worktree");
+        assert!(
+            output.status.success(),
+            "WSL mktemp failed: {:?}",
+            output.stderr
+        );
+        let guest_directory = std::str::from_utf8(&output.stdout).unwrap().trim();
+        assert!(
+            guest_directory.starts_with("/tmp/orca Rust WSL."),
+            "{guest_directory:?}"
+        );
+        let unc_directory = format!(
+            r"\\wsl.localhost\{distro}{}",
+            guest_directory.replace('/', "\\")
+        );
+
+        let mut request = |id: &str, kind: &str, payload: Value| {
+            let message = format!("{}\n", json!({ "id": id, "type": kind, "payload": payload }));
+            ctrl.write_all(message.as_bytes()).unwrap();
+            let result = read_line_bytes(ctrl);
+            assert_eq!(result["ok"], true, "{kind}: {result}");
+            result
+        };
+        for (session, cwd, startup) in [
+            (
+                "wsl-startup",
+                guest_directory,
+                Some("printf 'STARTUP_CWD=%s\\n' \"$PWD\"; read -r hold"),
+            ),
+            ("wsl-interactive", unc_directory.as_str(), None),
+        ] {
+            request("wsl-create", "createOrAttach", json!({
+                "sessionId": session, "cols": 120, "rows": 24,
+                "cwd": cwd, "terminalWindowsWslDistro": distro, "command": startup
+            }));
+            let marker = if startup.is_some() {
+                "STARTUP_CWD"
+            } else {
+                request("wsl-write", "write", json!({
+                    "sessionId": session, "data": "printf 'SHELL_CWD=%s\\n' \"$PWD\"\r"
+                }));
+                "SHELL_CWD"
+            };
+            let expected = format!("{marker}={guest_directory}");
+            let deadline = Instant::now() + Duration::from_secs(10);
+            loop {
+                let response = request("wsl-snapshot", "getSnapshot", json!({ "sessionId": session }));
+                let snapshot = response["payload"]["snapshot"]["snapshotAnsi"]
+                    .as_str()
+                    .unwrap();
+                if snapshot.contains(&expected) {
+                    println!("Verified Rust/ConPTY WSL {session}: {expected}");
+                    break;
+                }
+                assert!(
+                    Instant::now() < deadline,
+                    "expected {expected:?}, got {snapshot:?}"
+                );
+                thread::sleep(Duration::from_millis(25));
+            }
+            request("wsl-kill", "kill", json!({ "sessionId": session }));
+        }
+        let cleanup = Command::new("wsl.exe")
+            .args(["-d", distro, "--exec", "rmdir", guest_directory])
+            .status()
+            .expect("remove isolated guest worktree");
+        assert!(cleanup.success());
+    }
+
     #[test]
     fn windows_named_pipe_conpty_and_binary_v1_stream_no_deadlock() {
         let nanos = SystemTime::now()
@@ -1144,7 +1221,7 @@ mod windows_tests {
         let watchdog_done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let wd_flag = watchdog_done.clone();
         thread::spawn(move || {
-            for _ in 0..200 {
+            for _ in 0..450 {
                 if wd_flag.load(std::sync::atomic::Ordering::Acquire) {
                     return;
                 }
@@ -1153,7 +1230,7 @@ mod windows_tests {
             let _ = Command::new("taskkill")
                 .args(["/F", "/PID", &daemon_pid.to_string()])
                 .status();
-            panic!("windows_named_pipe_conpty_and_binary_v1_stream_no_deadlock timed out after 20s");
+            panic!("windows_named_pipe_conpty_and_binary_v1_stream_no_deadlock timed out after 45s");
         });
 
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -1226,6 +1303,10 @@ mod windows_tests {
             collected.contains("ORCA_WIN_OK"),
             "expected ORCA_WIN_OK over Windows binary-v1 pipe, got: {collected:?}"
         );
+
+        if let Ok(distro) = std::env::var("ORCA_TEST_WSL_DISTRO") {
+            verify_wsl_worktree(&mut ctrl, &distro);
+        }
 
         let sd = format!(
             "{}\n",

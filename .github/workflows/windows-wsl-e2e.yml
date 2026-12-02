@@ -36,6 +36,12 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup-wsl-test-runtime
+      - name: Verify Rust terminal worktree directory in WSL
+        env:
+          ORCA_TEST_WSL_DISTRO: Ubuntu
+        run: >-
+          cargo test --locked --manifest-path native/orca-terminal-host/Cargo.toml
+          --test daemon_integration windows_named_pipe_conpty_and_binary_v1_stream_no_deadlock -- --nocapture
       - uses: ./.github/actions/install-node-dependencies
         with:
           native-runtime: electron
