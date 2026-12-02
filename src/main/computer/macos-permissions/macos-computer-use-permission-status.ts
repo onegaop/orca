@@ -1,4 +1,7 @@
-import { runProcess } from '@orca/process-host'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import type {
   ComputerUsePermissionId,
   ComputerUsePermissionStatus,
@@ -8,6 +11,10 @@ import {
   resolveMacOSComputerUseAppPath,
   resolveMacOSComputerUseExecutablePath
 } from '../macos-native/macos-native-provider-paths'
+import {
+  materializeMacOSComputerUseApp,
+  startMacOSComputerUseJob
+} from '../macos-native/macos-computer-use-launch'
 import { RuntimeClientError } from '../runtime-client-error'
 
 // Covers both settled TCC reads (up to ~2 s each, run in parallel) with room for a slow spawn.
@@ -49,11 +56,12 @@ async function getComputerUsePermissionStatusAsync(
     )
   }
 
-  const raw = await readPermissionStatusFromHelper(executablePath, onHelperSpawn)
+  const standaloneApp = await materializeMacOSComputerUseApp(helperAppPath)
+  const raw = await readPermissionStatusFromHelper(standaloneApp, onHelperSpawn)
 
   return {
     platform: process.platform,
-    helperAppPath,
+    helperAppPath: standaloneApp,
     helperUnavailableReason: null,
     permissions: [
       { id: 'accessibility', status: raw.accessibility ?? 'not-granted' },
@@ -91,31 +99,33 @@ function createUnavailablePermissionStatus(
 }
 
 async function readPermissionStatusFromHelper(
-  executablePath: string,
+  appPath: string,
   onHelperSpawn: () => void
 ): Promise<HelperPermissionStatus> {
-  // A direct child, so a timeout stops this probe by PID; the helper disclaims Orca so TCC checks its own grant.
-  const probe = runProcess({
-    program: executablePath,
-    args: ['--permission-status'],
-    timeoutMs: PERMISSION_STATUS_HELPER_TIMEOUT_MS,
-    maxOutputBytes: 64 * 1024,
-    stdio: ['ignore', 'pipe', 'pipe']
-  })
-  onHelperSpawn()
-  const result = await probe.catch(() => {
-    throw new RuntimeClientError(
-      'accessibility_error',
-      'Could not check permissions: failed to launch helper'
-    )
-  })
-  if (result.timedOut) {
+  const directory = await mkdtemp(join(tmpdir(), 'orca-computer-use-status-'))
+  const output = join(directory, 'status.json')
+  const probe = startMacOSComputerUseJob(appPath, ['--status-output', output], directory)
+  try {
+    await probe.started
+    onHelperSpawn()
+    const deadline = performance.now() + PERMISSION_STATUS_HELPER_TIMEOUT_MS
+    while (performance.now() < deadline) {
+      try {
+        const status: HelperPermissionStatus = JSON.parse(await readFile(output, 'utf8'))
+        return status
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
+          throw error
+        }
+      }
+      await delay(100)
+    }
     throw new RuntimeClientError('accessibility_error', 'Timed out checking permissions')
+  } finally {
+    try {
+      await probe.stop()
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
   }
-  if (result.code !== 0) {
-    const detail = result.stderr.trim() || `exit ${result.code ?? result.signal ?? 'unknown'}`
-    throw new RuntimeClientError('accessibility_error', `Could not check permissions: ${detail}`)
-  }
-  const status: HelperPermissionStatus = JSON.parse(result.stdout)
-  return status
 }

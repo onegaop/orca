@@ -1,4 +1,3 @@
-import { rmSync } from 'node:fs'
 import type net from 'node:net'
 import type {
   ComputerActionResult,
@@ -18,8 +17,7 @@ import {
   type PendingNativeRequest,
   writeNativeProviderLine
 } from './macos-native-provider-contract'
-import { resolveMacOSComputerUseExecutablePath } from './macos-native-provider-paths'
-import { MacOSProviderProcessOwner } from './macos-native-provider-process-reaping'
+import { resolveMacOSComputerUseAppPath } from './macos-native-provider-paths'
 import {
   attachMacOSNativeProviderSocketListeners,
   NativeProviderLineBuffer,
@@ -33,17 +31,14 @@ const REQUEST_TIMEOUT_MS = 60_000
 
 export class MacOSNativeProviderClient {
   private socket: net.Socket | null = null
-  private readonly providerProcess = new MacOSProviderProcessOwner()
+  private providerLaunch: AbortController | null = null
   private socketStartPromise: Promise<net.Socket> | null = null
-  private socketPath: string | null = null
-  private socketDirectory: string | null = null
   private socketToken: string | null = null
   private nextId = 1
   private pending = new Map<number, PendingNativeRequest>()
   private readonly socketBuffer = new NativeProviderLineBuffer()
   private providerCapabilities: ComputerProviderCapabilities | null = null
   private socketListenerCleanup: (() => void) | null = null
-  private socketStartGeneration = 0
   async listApps(): Promise<ComputerListAppsResult> {
     return (await this.call('listApps', {})) as ComputerListAppsResult
   }
@@ -76,7 +71,6 @@ export class MacOSNativeProviderClient {
     const token = this.socketToken
     this.socket = null
     this.socketStartPromise = null
-    this.socketStartGeneration++
     this.providerCapabilities = null
     this.socketBuffer.clear()
     this.cleanupActiveSocketListeners()
@@ -102,11 +96,11 @@ export class MacOSNativeProviderClient {
   }
   private async send(method: NativeMethod, params: unknown): Promise<unknown> {
     const id = this.nextId++
-    const helperExecutablePath = resolveMacOSComputerUseExecutablePath()
-    if (!helperExecutablePath) {
+    const helperAppPath = resolveMacOSComputerUseAppPath()
+    if (!helperAppPath) {
       throw new RuntimeClientError('accessibility_error', 'Orca Computer Use.app was not found')
     }
-    const transport = await this.ensureSocketStarted(helperExecutablePath)
+    const transport = await this.ensureSocketStarted(helperAppPath)
     const token = this.socketToken
     const line = `${JSON.stringify({ id, method, params, token })}\n`
     const result = new Promise<unknown>((resolve, reject) => {
@@ -175,7 +169,7 @@ export class MacOSNativeProviderClient {
   private async ensureActionSupported(method: NativeActionMethod): Promise<void> {
     await this.ensureCapability('actions', macOSActionCapabilityKey(method))
   }
-  private async ensureSocketStarted(helperExecutablePath: string): Promise<net.Socket> {
+  private async ensureSocketStarted(helperAppPath: string): Promise<net.Socket> {
     if (this.socket && !this.socket.destroyed) {
       return this.socket
     }
@@ -184,7 +178,7 @@ export class MacOSNativeProviderClient {
     if (this.socketStartPromise) {
       return await this.socketStartPromise
     }
-    const socketStartPromise = this.startSocket(helperExecutablePath)
+    const socketStartPromise = this.startSocket(helperAppPath)
     this.socketStartPromise = socketStartPromise
     try {
       return await socketStartPromise
@@ -194,17 +188,20 @@ export class MacOSNativeProviderClient {
       }
     }
   }
-  private async startSocket(helperExecutablePath: string): Promise<net.Socket> {
-    const startGeneration = ++this.socketStartGeneration
+  private async startSocket(helperAppPath: string): Promise<net.Socket> {
+    const launch = new AbortController()
+    this.providerLaunch = launch
     const started = await startMacOSNativeProviderSocket({
-      helperExecutablePath,
-      isCurrent: (socketPath) =>
-        this.socketStartGeneration === startGeneration &&
-        (this.socketPath === null || this.socketPath === socketPath),
-      providerProcess: this.providerProcess
+      helperAppPath,
+      signal: launch.signal
     })
-    this.socketDirectory = started.socketDirectory
-    this.socketPath = started.socketPath
+    if (launch.signal.aborted) {
+      started.socket.destroy()
+      throw new RuntimeClientError(
+        'accessibility_error',
+        'native macOS provider startup was superseded'
+      )
+    }
     this.socketToken = started.socketToken
     const socket = started.socket
     socket.setEncoding('utf8')
@@ -277,14 +274,8 @@ export class MacOSNativeProviderClient {
     this.rejectPending(error)
   }
   private releaseHelperGeneration(): void {
-    // A wedged helper may never read terminate; also reap its process.
-    this.providerProcess.reap()
-    if (!this.socketDirectory) {
-      return
-    }
-    rmSync(this.socketDirectory, { recursive: true, force: true })
-    this.socketDirectory = null
-    this.socketPath = null
+    this.providerLaunch?.abort()
+    this.providerLaunch = null
   }
   private rejectPending(error: Error): void {
     for (const [id, pending] of this.pending) {

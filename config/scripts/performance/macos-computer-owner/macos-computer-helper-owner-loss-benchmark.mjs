@@ -165,9 +165,11 @@ async function waitForHelper(sidecarPid) {
       const match = line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/)
       if (
         match &&
-        Number(match[2]) === sidecarPid &&
         Number(match[3]) === Number(match[1]) &&
         match[4].includes(helperPath) &&
+        (Number(match[2]) === sidecarPid ||
+          (Number(match[2]) === 1 &&
+            socketPathFromCommandOrNull(match[4])?.startsWith(`${tmpdir()}/orca-computer-use-`))) &&
         match[4].includes(' --agent ')
       ) {
         return { pid: Number(match[1]), pgid: Number(match[3]), command: match[4] }
@@ -179,11 +181,15 @@ async function waitForHelper(sidecarPid) {
 }
 
 function socketPathFromCommand(command) {
-  const match = command.match(/ --agent (.+?) --token-file /)
-  if (!match) {
+  const socketPath = socketPathFromCommandOrNull(command)
+  if (!socketPath) {
     throw new Error(`Could not read helper socket path from command: ${command}`)
   }
-  return match[1]
+  return socketPath
+}
+
+function socketPathFromCommandOrNull(command) {
+  return / --agent (.+?) --token-file /.exec(command)?.[1] ?? null
 }
 
 function connectInvalidPeer(socketPath) {

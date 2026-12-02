@@ -1,23 +1,18 @@
-import { spawn, type ChildProcess } from 'node:child_process'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import type net from 'node:net'
 import { release, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { connectMacOSProviderSocket } from './macos-native-provider-socket'
 import {
-  reapMacOSProviderProcess,
-  type MacOSProviderProcessOwner
-} from './macos-native-provider-process-reaping'
-import { RuntimeClientError } from '../runtime-client-error'
-import { COMPUTER_SIDECAR_DEV_BUILD_ENV } from '../sidecar-transport/computer-sidecar-dev-build-env'
+  materializeMacOSComputerUseApp,
+  startMacOSComputerUseJob
+} from './macos-computer-use-launch'
 
 const HELPER_CONNECT_TIMEOUT_MS = 10_000
 
 export type StartedMacOSProviderSocket = {
   socket: net.Socket
-  socketDirectory: string
-  socketPath: string
   socketToken: string
 }
 
@@ -90,100 +85,46 @@ export function consumeNativeProviderLines(
 }
 
 export async function startMacOSNativeProviderSocket({
-  helperExecutablePath,
-  isCurrent,
-  providerProcess
+  helperAppPath,
+  signal
 }: {
-  helperExecutablePath: string
-  isCurrent: (socketPath: string) => boolean
-  providerProcess: MacOSProviderProcessOwner
+  helperAppPath: string
+  signal: AbortSignal
 }): Promise<StartedMacOSProviderSocket> {
-  const socketDirectory = mkdtempSync(join(tmpdir(), 'orca-computer-use-'))
-  chmodSync(socketDirectory, 0o700)
+  const standaloneApp = await materializeMacOSComputerUseApp(helperAppPath)
+  signal.throwIfAborted()
+  const socketDirectory = await mkdtemp(join(tmpdir(), 'orca-computer-use-'))
   const socketPath = join(socketDirectory, 'provider.sock')
   const socketToken = randomUUID()
   const socketTokenPath = join(socketDirectory, 'provider.token')
-  writeFileSync(socketTokenPath, socketToken, { encoding: 'utf8', mode: 0o600 })
-  // Spawn the signed helper directly so TCC does not charge LaunchServices activity to Orca.app.
-  const provider = spawnProvider(helperExecutablePath, socketPath, socketTokenPath)
-  // Own the helper before connecting so shutdown during startup cannot strand it.
-  providerProcess.adopt(provider)
-  const providerFailure = waitForProviderLaunchFailure(provider)
-  const connectAbort = new AbortController()
+  let job: ReturnType<typeof startMacOSComputerUseJob> | undefined
+  let socket: net.Socket | undefined
+  const cleanup = async (): Promise<void> => {
+    await job?.stop()
+    await rm(socketDirectory, { recursive: true, force: true })
+  }
+  const stop = (): void => {
+    void cleanup().catch((error) => {
+      console.error('[computer-use] Could not remove the macOS provider job:', error)
+    })
+  }
   try {
-    const socket = await Promise.race([
-      connectMacOSProviderSocket(socketPath, HELPER_CONNECT_TIMEOUT_MS, connectAbort.signal),
-      providerFailure.promise
-    ])
-    providerFailure.cleanup()
-    rmSync(socketTokenPath, { force: true })
-    if (!isCurrent(socketPath)) {
-      socket.destroy()
-      throw new RuntimeClientError(
-        'accessibility_error',
-        'native macOS provider startup was superseded'
-      )
-    }
-    return { socket, socketDirectory, socketPath, socketToken }
+    await writeFile(socketTokenPath, socketToken, { mode: 0o600, flag: 'wx' })
+    signal.throwIfAborted()
+    job = startMacOSComputerUseJob(
+      standaloneApp,
+      ['--agent', socketPath, '--token-file', socketTokenPath],
+      socketDirectory
+    )
+    await job.started
+    socket = await connectMacOSProviderSocket(socketPath, HELPER_CONNECT_TIMEOUT_MS, signal)
+    await rm(socketTokenPath, { force: true })
+    signal.throwIfAborted()
+    signal.addEventListener('abort', stop, { once: true })
+    return { socket, socketToken }
   } catch (error) {
-    connectAbort.abort()
-    providerFailure.cleanup()
-    // Escalate cleanup after failed or superseded startup, even if the helper ignores SIGTERM.
-    reapMacOSProviderProcess(provider)
-    cleanupSocketDirectory(socketDirectory)
+    socket?.destroy()
+    stop()
     throw error
   }
-}
-
-function cleanupSocketDirectory(socketDirectory: string): void {
-  rmSync(socketDirectory, { recursive: true, force: true })
-}
-
-function spawnProvider(
-  helperExecutablePath: string,
-  socketPath: string,
-  socketTokenPath: string
-): ChildProcess {
-  const args = ['--agent', socketPath, '--token-file', socketTokenPath]
-  // Why: a dev helper is not nested in Orca.app, so TCC must judge the helper, not the dev spawner.
-  if (process.env[COMPUTER_SIDECAR_DEV_BUILD_ENV] === '1') {
-    args.push('--self-responsible')
-  }
-  const provider = spawn(helperExecutablePath, args, { detached: true, stdio: 'ignore' })
-  provider.unref()
-  return provider
-}
-
-function waitForProviderLaunchFailure(provider: ChildProcess): {
-  promise: Promise<never>
-  cleanup: () => void
-} {
-  let cleanup = (): void => {}
-  const promise = new Promise<never>((_resolve, reject) => {
-    const fail = (error: Error) => {
-      reject(
-        new RuntimeClientError(
-          'accessibility_error',
-          `native macOS helper app failed to start: ${error.message}`
-        )
-      )
-    }
-    const exit = (code: number | null, signal: NodeJS.Signals | null) => {
-      reject(
-        new RuntimeClientError(
-          'accessibility_error',
-          `native macOS helper app exited before connecting: ${
-            typeof code === 'number' ? `code ${code}` : `signal ${signal ?? 'unknown'}`
-          }`
-        )
-      )
-    }
-    provider.once('error', fail)
-    provider.once('exit', exit)
-    cleanup = () => {
-      provider.off('error', fail)
-      provider.off('exit', exit)
-    }
-  })
-  return { promise, cleanup }
 }

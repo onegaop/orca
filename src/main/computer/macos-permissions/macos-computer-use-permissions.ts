@@ -178,10 +178,6 @@ async function openComputerUsePermissionsAsync(
     }
   }
 
-  const helperAppPath = resolveMacOSComputerUseAppPath()
-  if (!helperAppPath) {
-    throw new RuntimeClientError('accessibility_error', 'Orca Computer Use.app was not found')
-  }
   // Wait out a reset before reading status, so this Open never sees pre-reset grants.
   while (resetInProgress) {
     await resetInProgress.catch(() => {})
@@ -189,8 +185,12 @@ async function openComputerUsePermissionsAsync(
   assertTeamAllowsComputerUse()
   const status = await computerUsePermissionStatusGate.peek()
   assertTeamAllowsComputerUse()
-  if (status.helperUnavailableReason) {
-    throw new RuntimeClientError('accessibility_error', status.helperUnavailableReason)
+  const helperAppPath = status.helperAppPath
+  if (status.helperUnavailableReason || !helperAppPath) {
+    throw new RuntimeClientError(
+      'accessibility_error',
+      status.helperUnavailableReason ?? 'Orca Computer Use.app was not found'
+    )
   }
   // Why: behind the lock screen macOS reports Accessibility as untrusted, so setup would open Settings for nothing.
   if (status.sessionLocked) {
