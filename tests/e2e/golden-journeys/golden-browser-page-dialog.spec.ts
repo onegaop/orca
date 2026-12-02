@@ -14,6 +14,9 @@ test('browser page dialogs return the selected answer @golden', async ({ orcaPag
     server.once('error', reject)
     server.listen(0, '127.0.0.1', resolve)
   })
+  // Let Orca answer guest dialogs instead of Playwright's automatic dismissal.
+  const leaveDialogToOrca = (): void => {}
+  orcaPage.context().on('dialog', leaveDialogToOrca)
   try {
     const address = server.address()
     if (!address || typeof address === 'string') {
@@ -86,6 +89,7 @@ test('browser page dialogs return the selected answer @golden', async ({ orcaPag
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await result('null')
   } finally {
+    orcaPage.context().off('dialog', leaveDialogToOrca)
     server.closeAllConnections()
     await new Promise<void>((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve()))

@@ -1121,7 +1121,22 @@ mod windows_tests {
         serde_json::from_slice(&buf).expect("parse json")
     }
 
-    fn verify_wsl_worktree(ctrl: &mut Stream, distro: &str) {
+    fn read_terminal_frame(stream: &mut Stream) -> (Value, String) {
+        let mut header = [0u8; 5];
+        stream.read_exact(&mut header).expect("read binary frame header");
+        let body_len = u32::from_be_bytes(header[1..5].try_into().unwrap()) as usize;
+        let mut body = vec![0u8; body_len];
+        stream.read_exact(&mut body).expect("read binary frame");
+        if header[0] == 2 {
+            let meta_len = u16::from_be_bytes(body[0..2].try_into().unwrap()) as usize;
+            let event = serde_json::from_slice(&body[2..2 + meta_len]).unwrap();
+            return (event, String::from_utf8_lossy(&body[2 + meta_len..]).into_owned());
+        }
+        assert_eq!(header[0], 1);
+        (serde_json::from_slice(&body).unwrap(), String::new())
+    }
+
+    fn verify_wsl_worktree(ctrl: &mut Stream, stream: &mut Stream, distro: &str) {
         let output = Command::new("wsl.exe")
             .args([
                 "-d", distro, "--exec", "mktemp", "-d", "/tmp/orca Rust WSL.XXXXXXXX",
@@ -1138,6 +1153,12 @@ mod windows_tests {
             guest_directory.starts_with("/tmp/orca Rust WSL."),
             "{guest_directory:?}"
         );
+        let result = Command::new("wsl.exe")
+            .args(["-d", distro, "--cd", guest_directory, "--exec", "pwd"])
+            .output()
+            .expect("verify the runner supports WSL --cd");
+        assert!(result.status.success(), "WSL --cd probe failed: {:?}", result.stderr);
+        assert_eq!(std::str::from_utf8(&result.stdout).unwrap().trim(), guest_directory);
         let unc_directory = format!(
             r"\\wsl.localhost\{distro}{}",
             guest_directory.replace('/', "\\")
@@ -1154,7 +1175,7 @@ mod windows_tests {
             (
                 "wsl-startup",
                 guest_directory,
-                Some("printf 'STARTUP_CWD=%s\\n' \"$PWD\"; read -r hold"),
+                Some("printf 'STARTUP_CWD=%s\\n' \"$PWD\""),
             ),
             ("wsl-interactive", unc_directory.as_str(), None),
         ] {
@@ -1171,23 +1192,30 @@ mod windows_tests {
                 "SHELL_CWD"
             };
             let expected = format!("{marker}={guest_directory}");
-            let deadline = Instant::now() + Duration::from_secs(10);
-            loop {
-                let response = request("wsl-snapshot", "getSnapshot", json!({ "sessionId": session }));
-                let snapshot = response["payload"]["snapshot"]["snapshotAnsi"]
-                    .as_str()
-                    .unwrap();
-                if snapshot.contains(&expected) {
-                    println!("Verified Rust/ConPTY WSL {session}: {expected}");
+            let mut output = String::new();
+            let mut exited = false;
+            for _ in 0..256 {
+                let (event, chunk) = read_terminal_frame(stream);
+                if event["sessionId"] != session {
+                    continue;
+                }
+                if event["event"] == "exit" {
+                    exited = true;
                     break;
                 }
-                assert!(
-                    Instant::now() < deadline,
-                    "expected {expected:?}, got {snapshot:?}"
-                );
-                thread::sleep(Duration::from_millis(25));
+                output.push_str(&chunk);
+                if output.contains(&expected) {
+                    break;
+                }
             }
-            request("wsl-kill", "kill", json!({ "sessionId": session }));
+            assert!(
+                output.contains(&expected),
+                "expected {expected:?} from Rust/ConPTY WSL {session}, exited={exited}, output={output:?}"
+            );
+            println!("Verified Rust/ConPTY WSL {session}: {expected}");
+            if startup.is_none() {
+                request("wsl-kill", "kill", json!({ "sessionId": session }));
+            }
         }
         let cleanup = Command::new("wsl.exe")
             .args(["-d", distro, "--exec", "rmdir", guest_directory])
@@ -1278,25 +1306,11 @@ mod windows_tests {
 
         // Must receive binary-v1 DATA_FRAME without deadlocking on Windows synchronous named pipe.
         let mut collected = String::new();
-        let mut hdr = [0u8; 5];
         for _ in 0..256 {
-            stream.read_exact(&mut hdr).expect("read binary frame hdr");
-            let kind = hdr[0];
-            let body_len = u32::from_be_bytes(hdr[1..5].try_into().unwrap()) as usize;
-            let mut body = vec![0u8; body_len];
-            stream.read_exact(&mut body).expect("read binary frame body");
-            if kind == 2 {
-                let meta_len = u16::from_be_bytes(body[0..2].try_into().unwrap()) as usize;
-                let data = String::from_utf8_lossy(&body[2 + meta_len..]);
-                collected.push_str(&data);
-                if collected.contains("ORCA_WIN_OK") {
-                    break;
-                }
-            } else if kind == 1 {
-                let ev: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
-                if ev["event"] == "exit" {
-                    break;
-                }
+            let (event, output) = read_terminal_frame(&mut stream);
+            collected.push_str(&output);
+            if collected.contains("ORCA_WIN_OK") || event["event"] == "exit" {
+                break;
             }
         }
         assert!(
@@ -1305,7 +1319,7 @@ mod windows_tests {
         );
 
         if let Ok(distro) = std::env::var("ORCA_TEST_WSL_DISTRO") {
-            verify_wsl_worktree(&mut ctrl, &distro);
+            verify_wsl_worktree(&mut ctrl, &mut stream, &distro);
         }
 
         let sd = format!(
