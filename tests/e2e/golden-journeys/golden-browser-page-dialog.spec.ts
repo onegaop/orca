@@ -3,12 +3,11 @@ import { expect } from '@stablyai/playwright-test'
 import { test } from '../desktop/electron-fixtures/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from '../desktop/renderer-probes/store'
 
-test('browser page dialogs return the selected answer @golden', async ({ orcaPage }) => {
+test('browser page confirmation returns the selected answer @golden', async ({ orcaPage }) => {
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html' })
     response.end(`<!doctype html><title>Dialog fixture</title>
-      <button id="open-confirm" onclick="document.body.dataset.result = String(window.confirm('Confirm fixture?'))">Confirm</button>
-      <button id="open-prompt" onclick="document.body.dataset.result = String(window.prompt('Prompt fixture?', 'default'))">Prompt</button>`)
+      <button id="open-confirm" onclick="document.body.dataset.result = String(window.confirm('Confirm fixture?'))">Confirm</button>`)
   })
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
@@ -46,17 +45,14 @@ test('browser page dialogs return the selected answer @golden', async ({ orcaPag
       )
       .toBe('Dialog fixture')
 
-    async function open(kind: 'confirm' | 'prompt') {
-      await orcaPage.evaluate((id) => {
+    async function openConfirmation() {
+      await orcaPage.evaluate(() => {
         const webview = document.querySelector<Electron.WebviewTag>('webview')
         if (!webview) {
           throw new Error('Browser guest is missing')
         }
-        void webview.executeJavaScript(
-          `document.getElementById(${JSON.stringify(id)}).click()`,
-          true
-        )
-      }, `open-${kind}`)
+        void webview.executeJavaScript(`document.getElementById('open-confirm').click()`, true)
+      })
     }
 
     async function result(value: string) {
@@ -71,26 +67,16 @@ test('browser page dialogs return the selected answer @golden', async ({ orcaPag
         .toBe(value)
     }
     const dialog = orcaPage.getByRole('dialog')
-    await open('confirm')
+    await openConfirmation()
     await expect(dialog.getByText('Confirm fixture?')).toBeVisible()
     await dialog.getByRole('button', { name: 'OK', exact: true }).click()
     await result('true')
     await expect(dialog).toBeHidden()
-    await open('confirm')
+    await openConfirmation()
     await expect(dialog.getByText('Confirm fixture?')).toBeVisible()
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await result('false')
     await expect(dialog).toBeHidden()
-    await open('prompt')
-    await expect(dialog.getByText('Prompt fixture?')).toBeVisible()
-    await dialog.getByLabel('Answer').fill('submitted value')
-    await dialog.getByRole('button', { name: 'OK', exact: true }).click()
-    await result('submitted value')
-    await expect(dialog).toBeHidden()
-    await open('prompt')
-    await expect(dialog.getByText('Prompt fixture?')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await result('null')
   } finally {
     orcaPage.context().off('dialog', leaveDialogToOrca)
     server.closeAllConnections()

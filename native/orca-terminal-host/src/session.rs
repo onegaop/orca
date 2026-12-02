@@ -1495,6 +1495,23 @@ fn resolve_wsl_distro(req: &CreateOrAttachPayload) -> Option<String> {
 }
 
 #[cfg_attr(unix, allow(dead_code))]
+const WSL_WORKTREE_BOOTSTRAP: &str = r#"
+directory=$1
+shift
+case "$directory" in
+    /*) ;;
+    *) directory=$(wslpath -a -u "$directory") || exit ;;
+esac
+cd -- "$directory" || exit
+if [ "$#" -gt 0 ]; then
+    exec "$@"
+fi
+shell=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)
+[ -x "$shell" ] || shell=${SHELL:-/bin/sh}
+exec "$shell" -l
+"#;
+
+#[cfg_attr(unix, allow(dead_code))]
 fn resolve_windows_shell_command_args(
     shell: &str,
     command: Option<&str>,
@@ -1505,20 +1522,37 @@ fn resolve_windows_shell_command_args(
 ) -> (String, Vec<String>) {
     if let Some(distro) = wsl_distro {
         let mut args = vec!["-d".to_string(), distro.to_string()];
+        let command = command.filter(|c| !c.is_empty());
         if let Some(cwd) = cwd.filter(|cwd| !cwd.is_empty()) {
             let directory = match split_wsl_unc_path(cwd) {
                 Some((_, guest_path)) => format!("/{}", guest_path.replace('\\', "/")),
                 None => cwd.to_string(),
             };
-            args.extend(["--cd".to_string(), directory]);
-        }
-        if let Some(cmd) = command.filter(|c| !c.is_empty()) {
-            args.push("--exec".to_string());
-            args.push("sh".to_string());
-            args.push("-lc".to_string());
-            args.push(cmd.to_string());
+            let guest_args = if let Some(cmd) = command {
+                vec!["sh".to_string(), "-lc".to_string(), cmd.to_string()]
+            } else {
+                let extra = extra_args.unwrap_or_default();
+                if let Some(index) = extra.iter().position(|arg| {
+                    matches!(arg.as_str(), "--exec" | "-e" | "--")
+                }) {
+                    args.extend_from_slice(&extra[..index]);
+                    extra[index + 1..].to_vec()
+                } else {
+                    args.extend_from_slice(extra);
+                    Vec::new()
+                }
+            };
+            // Server's inbox WSL can reject --cd. Enter the directory in the guest instead.
+            args.extend(
+                ["--exec", "sh", "-c", WSL_WORKTREE_BOOTSTRAP, "orca-wsl"]
+                    .map(str::to_owned),
+            );
+            args.push(directory);
+            args.extend(guest_args);
+        } else if let Some(cmd) = command {
+            args.extend(["--exec", "sh", "-lc", cmd].map(str::to_owned));
         } else if let Some(extra) = extra_args {
-            args.extend(extra.iter().cloned());
+            args.extend_from_slice(extra);
         }
         return ("wsl.exe".to_string(), args);
     }
@@ -1771,7 +1805,8 @@ mod tests {
                 ),
                 (
                     "wsl.exe".to_string(),
-                    ["-d", distro, "--cd", directory]
+                    ["-d", distro, "--exec", "sh", "-c", super::WSL_WORKTREE_BOOTSTRAP,
+                        "orca-wsl", directory]
                         .into_iter()
                         .map(str::to_owned)
                         .collect()
@@ -1821,8 +1856,8 @@ mod tests {
         assert_eq!(
             args,
             vec![
-                "-d", "Ubuntu", "--cd", "/home/me/project's files",
-                "--exec", "sh", "-lc", "echo hi"
+                "-d", "Ubuntu", "--exec", "sh", "-c", super::WSL_WORKTREE_BOOTSTRAP,
+                "orca-wsl", "/home/me/project's files", "sh", "-lc", "echo hi"
             ]
         );
     }

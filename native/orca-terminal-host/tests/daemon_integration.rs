@@ -1153,12 +1153,6 @@ mod windows_tests {
             guest_directory.starts_with("/tmp/orca Rust WSL."),
             "{guest_directory:?}"
         );
-        let result = Command::new("wsl.exe")
-            .args(["-d", distro, "--cd", guest_directory, "--exec", "pwd"])
-            .output()
-            .expect("verify the runner supports WSL --cd");
-        assert!(result.status.success(), "WSL --cd probe failed: {:?}", result.stderr);
-        assert_eq!(std::str::from_utf8(&result.stdout).unwrap().trim(), guest_directory);
         let unc_directory = format!(
             r"\\wsl.localhost\{distro}{}",
             guest_directory.replace('/', "\\")
