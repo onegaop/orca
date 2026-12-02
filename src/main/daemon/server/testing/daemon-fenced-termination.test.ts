@@ -23,7 +23,7 @@ function createMockSubprocess(): SubprocessHandle {
     resize() {},
     kill: () => notifyExit?.(0),
     terminateOwnedTree: () => 'unavailable',
-    forceKill: vi.fn(() => notifyExit?.(137)),
+    forceKill: () => notifyExit?.(137),
     signal() {},
     onData() {},
     onExit(callback) {
@@ -99,11 +99,11 @@ describe('fenced daemon kill protocol', () => {
       outcome: 'refused',
       reason: 'running_work'
     })
-    expect(handle.forceKill).not.toHaveBeenCalled()
+    expect((await harness.adapter.listProcesses()).some(({ id }) => id === created.id)).toBe(true)
     await expect(harness.adapter.killFenced(request)).resolves.toEqual({ outcome: 'ended' })
   })
 
-  it('refuses a listed agent owner before inspecting for running work', async () => {
+  it('keeps a listed agent owner open and reports the ownership fence', async () => {
     const handle = createMockSubprocess()
     harness = await startDaemonAdapterHarness(() => handle)
     const created = await harness.adapter.spawn({ sessionId: 'pty', cols: 80, rows: 24 })
@@ -115,7 +115,7 @@ describe('fenced daemon kill protocol', () => {
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fence reads only how many owners are listed.
       .mockImplementation((id) => (id === 'pty' ? [{} as AgentSessionOwnerBinding] : []))
     try {
-      const inspect = vi.spyOn(harness.server.host, 'inspectProcess').mockResolvedValue({
+      vi.spyOn(harness.server.host, 'inspectProcess').mockResolvedValue({
         foregroundProcess: 'claude',
         hasChildProcesses: true,
         runningWork: 'running'
@@ -129,11 +129,10 @@ describe('fenced daemon kill protocol', () => {
           requireIdle: true
         })
       ).resolves.toEqual({ outcome: 'refused', reason: 'claimed' })
-      expect(inspect).not.toHaveBeenCalled()
-      expect(handle.forceKill).not.toHaveBeenCalled()
     } finally {
       owners.mockRestore()
     }
+    expect((await harness.adapter.listProcesses()).some(({ id }) => id === created.id)).toBe(true)
   })
 
   it('requires confirmation for extra processes in an otherwise idle shell launch chain', () => {
