@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { BOT_IMPORT_REPLY_FILE } from '../../shared/bots/bot-import'
 import { BOT_MEMORY_SEED_INTRO } from '../../shared/bot-memory-lines'
 import type { Bot } from '../../shared/bot-types'
 import { starterSoul } from '../../shared/bot-soul'
@@ -242,4 +243,19 @@ export async function assertBotOwnsHome(
   if (typeof id === 'string' && id !== botId) {
     throw new Error('bot_folder_not_owned')
   }
+}
+
+/** Store the original reply as data, without sending it as a turn. */
+export async function writeImportedBotReply(
+  deps: { filesystem: BotHomeFilesystem; botsRoot: () => string },
+  bot: Bot,
+  input: string | undefined
+): Promise<void> {
+  const reply = input?.trim()
+  if (!reply) {
+    return
+  }
+  const home = botHomeFolder(bot, deps.botsRoot())
+  await deps.filesystem.makeDirectory(join(home, 'import'))
+  await deps.filesystem.writeText(join(home, BOT_IMPORT_REPLY_FILE), `${reply}\n`)
 }

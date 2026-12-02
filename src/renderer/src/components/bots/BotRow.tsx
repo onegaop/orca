@@ -46,6 +46,7 @@ type BotRowProps = {
   dragHandle?: boolean
   beginRename?: boolean
   onBeginRenameConsumed?: () => void
+  onCreateSquadWithBot?: (botKey: string) => void
 }
 
 export function BotRow({
@@ -56,7 +57,8 @@ export function BotRow({
   fold = null,
   dragHandle = false,
   beginRename = false,
-  onBeginRenameConsumed
+  onBeginRenameConsumed,
+  onCreateSquadWithBot
 }: BotRowProps): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -148,7 +150,14 @@ export function BotRow({
           onOpenHome={() => openBotHomePanelFromSidebar(bot, onOpen)}
         />
       )}
-      menuItems={<BotRowMenuItems bot={bot} home={home} offline={offline} />}
+      menuItems={
+        <BotRowMenuItems
+          bot={bot}
+          home={home}
+          offline={offline}
+          onCreateSquadWithBot={onCreateSquadWithBot}
+        />
+      }
       menuFooter={<BotRowMenuFooter bot={bot} offline={offline} />}
     />
   )

@@ -31,6 +31,7 @@ type StructuredAgentSessionTab = Tab & {
 
 const EMPTY_UNIFIED_TABS: readonly Tab[] = []
 const EMPTY_GROUPS: readonly TabGroup[] = []
+const EMPTY_STRUCTURED_TABS: readonly StructuredAgentSessionTab[] = []
 
 const StructuredAgentSessionOverlaySlot = memo(function StructuredAgentSessionOverlaySlot({
   tab,
@@ -143,11 +144,14 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
   function StructuredAgentSessionPaneOverlayLayer({
     worktreeId,
     isWorktreeActive,
-    isWorktreeFocused = isWorktreeActive
+    isWorktreeFocused = isWorktreeActive,
+    useWindowChatSurface = false
   }: {
     worktreeId: string
     isWorktreeActive: boolean
     isWorktreeFocused?: boolean
+    /** When true, window-level NativeChatSurfaceHost mounts structured chats; this layer only tracks closed tabs and rooms. */
+    useWindowChatSurface?: boolean
   }): React.JSX.Element {
     const { unifiedTabs, groups, activeGroupId, preparingHandoff } = useAppStore(
       useShallow((state) => ({
@@ -209,11 +213,13 @@ const StructuredAgentSessionPaneOverlayLayer = memo(
     useLayoutEffect(() => () => forgetChatLayer(layerId, worktreeId), [layerId, worktreeId])
     // Why: only shown chats and open annotations stay mounted, so memory doesn't grow with chats visited.
     const retainedKey = useRetainedChatViewKey(ownedTabIds)
-    const mountedTabs = [...new Set([...shownKey.split('\n'), ...retainedKey.split('\n')])]
-      .map((id) => tabIndexById.get(id))
-      .filter((index): index is number => index !== undefined)
-      .sort((a, b) => a - b)
-      .map((index) => structuredTabs[index]!)
+    const mountedTabs = useWindowChatSurface
+      ? EMPTY_STRUCTURED_TABS
+      : [...new Set([...shownKey.split('\n'), ...retainedKey.split('\n')])]
+          .map((id) => tabIndexById.get(id))
+          .filter((index): index is number => index !== undefined)
+          .sort((a, b) => a - b)
+          .map((index) => structuredTabs[index]!)
 
     return (
       <>

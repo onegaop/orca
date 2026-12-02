@@ -1,4 +1,5 @@
 import type { Section, WorkspaceListItem } from '../worktree/workspace-list/workspace-list-types'
+import { visibleWithOverflow } from '../../../src/shared/list-overflow'
 import type { DrawnBotEntry } from './host-bot-entries'
 import { mobileBotRowNeedsYou } from './mobile-bot-row-line'
 
@@ -16,19 +17,27 @@ export function capHostBotEntries(
   entries: readonly { entry: DrawnBotEntry; items: WorkspaceListItem[] }[],
   now: number
 ): HostBotsCap | null {
-  if (entries.length <= HOST_BOTS_SHOWN) {
-    return null
+  const isPriority = ({ entry, items }: { entry: DrawnBotEntry; items: WorkspaceListItem[] }) =>
+    entry.activity.needsYou ||
+    (entry.preview !== undefined &&
+      mobileBotRowNeedsYou(entry.preview.needs.line, entry.preview.needs.agents, now) > 0) ||
+    entry.live ||
+    items.some((item) => item.row.isActive === true)
+
+  // Retain the parent Squad header whenever a depth-1 member is kept so it never renders orphaned.
+  const requiredParentSquadKeys = new Set<string>()
+  for (let index = 0; index < entries.length; index += 1) {
+    const candidate = entries[index]!
+    if (candidate.entry.parentSquadKey && (index < HOST_BOTS_SHOWN || isPriority(candidate))) {
+      requiredParentSquadKeys.add(candidate.entry.parentSquadKey)
+    }
   }
-  const kept = entries.filter(
-    ({ entry, items }, index) =>
-      index < HOST_BOTS_SHOWN ||
-      entry.activity.needsYou ||
-      (entry.preview !== undefined &&
-        mobileBotRowNeedsYou(entry.preview.needs.line, entry.preview.needs.agents, now) > 0) ||
-      entry.live ||
-      items.some((item) => item.row.isActive === true)
+
+  const { visible: kept, hiddenCount: hidden } = visibleWithOverflow(
+    entries,
+    HOST_BOTS_SHOWN,
+    (candidate) => isPriority(candidate) || requiredParentSquadKeys.has(candidate.entry.hostKey)
   )
-  const hidden = entries.length - kept.length
   if (hidden === 0) {
     return null
   }

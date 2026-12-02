@@ -1,6 +1,11 @@
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useMemo } from 'react'
 import { useAppStore } from '@/store'
+import {
+  NO_ACTIVITY_STAMPS,
+  selectActivityStampsFor,
+  selectWorkspaceLastActivityAt
+} from '@/store/slices/worktrees/session/workspace-activity-stamps'
 import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import { useWorktreeActivityStatuses } from '@/components/sidebar/workspace-card/activity/use-worktree-activity-statuses'
 import { useBotWorkerWorkspaceStatuses } from './use-bot-worker-statuses'
@@ -11,8 +16,15 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { WorktreeStatus } from '../../../../shared/worktree/row-display/worktree-status-rollup'
-import { botStatusNeedsAttention } from '../../../../shared/bots/bot-collapsed-preview'
+import {
+  botStatusNeedsAttention,
+  type BotPreviewFacts
+} from '../../../../shared/bots/bot-collapsed-preview'
 import { arrangeBotSidebarEntries } from '../../../../shared/bots/bot-sidebar-view'
+import {
+  buildBotSidebarSquadRows,
+  type BotSidebarSquadDisplayRow
+} from '../../../../shared/bots/bot-squad-layout'
 import type { BotSidebarEntry } from '../../../../shared/bots/bot-sidebar-entries'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
@@ -63,6 +75,15 @@ export function useBotSidebarArrangement(
   homeWorkers: readonly BotHomeWorkersEntry[]
 ): Entry[] {
   const view = useAppStore((s) => s.botSidebarView)
+  // Why gated: Manual and Name order read no activity, so stamps must not rerank them.
+  const readsActivity = view.sortBy !== 'manual' && view.sortBy !== 'name'
+  const worktreeActivityStamps = useAppStore((s) =>
+    readsActivity ? s.worktreeActivityStamps : NO_ACTIVITY_STAMPS
+  )
+  const folderActivityStamps = useAppStore((s) =>
+    readsActivity ? s.folderActivityStamps : NO_ACTIVITY_STAMPS
+  )
+  const activityStamps = { worktreeActivityStamps, folderActivityStamps }
   const ranked = arrangeBotSidebarEntries(
     entries.map((entry, index) => ({ ...entry, index })),
     view,
@@ -71,9 +92,18 @@ export function useBotSidebarArrangement(
       return {
         needsYou: [own, ...workerStatuses].some(botStatusNeedsAttention),
         activityAt: Math.max(
-          entry.home.lastActivityAt,
+          selectWorkspaceLastActivityAt(
+            folderActivityStamps,
+            entry.home,
+            getFolderWorkspaceHostIdentity(entry.home)
+          ),
           entry.kind === 'group' ? (entry.group.latest?.at ?? 0) : 0,
-          ...workers.map((worker) => worker.lastActivityAt)
+          ...workers.map((worker) =>
+            selectWorkspaceLastActivityAt(
+              selectActivityStampsFor(activityStamps, worker.id),
+              worker
+            )
+          )
         )
       }
     }
@@ -83,4 +113,121 @@ export function useBotSidebarArrangement(
     const byId = new Map(entries.map((entry) => [entry.id, entry]))
     return shownIds.flatMap((id) => byId.get(id) ?? [])
   }, [entries, shownIds])
+}
+
+export type DesktopBotSidebarDisplayRow = BotSidebarSquadDisplayRow<Bot, BotGroup, FolderWorkspace>
+
+/** Arranges bots, group chats, and squads into the virtualized flat sidebar row list. */
+export function useBotSidebarSquadRows(
+  entries: readonly Entry[],
+  homeWorkers: readonly BotHomeWorkersEntry[],
+  factsByBotKey: ReadonlyMap<string, BotPreviewFacts>
+): DesktopBotSidebarDisplayRow[] {
+  const view = useAppStore((s) => s.botSidebarView)
+  const squads = useAppStore((s) => s.botSquads)
+  const squadFolds = useAppStore((s) => s.botSquadFolds)
+  const readsActivity = view.sortBy !== 'manual' && view.sortBy !== 'name'
+  const worktreeActivityStamps = useAppStore((s) =>
+    readsActivity ? s.worktreeActivityStamps : NO_ACTIVITY_STAMPS
+  )
+  const folderActivityStamps = useAppStore((s) =>
+    readsActivity ? s.folderActivityStamps : NO_ACTIVITY_STAMPS
+  )
+  const indexById = useMemo(
+    () => new Map(entries.map((entry, index) => [entry.id, index])),
+    [entries]
+  )
+  const rankedRows = useMemo(() => {
+    const activityStamps = { worktreeActivityStamps, folderActivityStamps }
+    return buildBotSidebarSquadRows({
+      entries,
+      squads,
+      view,
+      activityOf: (entry) => {
+        const index = indexById.get(entry.id)
+        const hw = index !== undefined ? homeWorkers[index] : undefined
+        if (!hw) {
+          return { needsYou: false, activityAt: 0 }
+        }
+        return {
+          needsYou: [hw.own, ...hw.workerStatuses].some(botStatusNeedsAttention),
+          activityAt: Math.max(
+            selectWorkspaceLastActivityAt(
+              folderActivityStamps,
+              entry.home,
+              getFolderWorkspaceHostIdentity(entry.home)
+            ),
+            entry.kind === 'group' ? (entry.group.latest?.at ?? 0) : 0,
+            ...hw.workers.map((worker) =>
+              selectWorkspaceLastActivityAt(
+                selectActivityStampsFor(activityStamps, worker.id),
+                worker
+              )
+            )
+          )
+        }
+      },
+      factsOf: (entry) => (entry.kind === 'bot' ? (factsByBotKey.get(entry.id) ?? null) : null),
+      isFolded: (squadId) => squadFolds[squadId] === 'folded'
+    })
+  }, [
+    entries,
+    squads,
+    squadFolds,
+    view,
+    indexById,
+    homeWorkers,
+    folderActivityStamps,
+    worktreeActivityStamps,
+    factsByBotKey
+  ])
+
+  const topLevelIds = useMemo(
+    () => rankedRows.filter((row) => row.depth === 0).map((row) => row.id),
+    [rankedRows]
+  )
+  const memberHoldKeys = useMemo(
+    () =>
+      rankedRows.flatMap((row) =>
+        row.kind !== 'squad' && row.depth === 1 ? [`${row.squadId}:${row.id}`] : []
+      ),
+    [rankedRows]
+  )
+  const shownTopIds = useOrderHeldWhileEngaged(topLevelIds, view.sortBy, 'bots')
+  const shownMemberKeys = useOrderHeldWhileEngaged(memberHoldKeys, view.sortBy, 'bots')
+
+  return useMemo(() => {
+    const topById = new Map<string, DesktopBotSidebarDisplayRow>()
+    const childrenBySquadId = new Map<string, DesktopBotSidebarDisplayRow[]>()
+    const memberKeyOrder = new Map(shownMemberKeys.map((key, index) => [key, index]))
+    for (const row of rankedRows) {
+      if (row.depth === 0) {
+        topById.set(row.id, row)
+      } else if (row.squadId) {
+        const list = childrenBySquadId.get(row.squadId) ?? []
+        list.push(row)
+        childrenBySquadId.set(row.squadId, list)
+      }
+    }
+    const ordered: DesktopBotSidebarDisplayRow[] = []
+    for (const id of shownTopIds) {
+      const top = topById.get(id)
+      if (!top) {
+        continue
+      }
+      ordered.push(top)
+      if (top.kind === 'squad') {
+        const children = childrenBySquadId.get(top.squad.id)
+        if (children) {
+          children.sort(
+            (a, b) =>
+              (memberKeyOrder.get(`${top.squad.id}:${a.id}`) ?? 0) -
+              (memberKeyOrder.get(`${top.squad.id}:${b.id}`) ?? 0)
+          )
+          ordered.push(...children)
+        }
+      }
+    }
+    return ordered
+  }, [rankedRows, shownTopIds, shownMemberKeys])
 }

@@ -178,7 +178,7 @@ export function useLocalImageSrcResult(
     generation,
     owned: Boolean(cacheKey && displaySrc && blobUrlCache.get(cacheKey) === displaySrc)
   })
-  return { src: displaySrc, status }
+  return { src: externalSrc ?? (cacheKey ? displaySrc : undefined), status }
 }
 
 /** Load through the same IPC/blob cache outside React, including ProseMirror node views. */

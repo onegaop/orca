@@ -8,7 +8,8 @@ import type {
   MobileBotChatPagingFacts,
   MobileBotChatRowFacts,
   MobileBotGroupRowFacts,
-  MobileBotRowFacts
+  MobileBotRowFacts,
+  MobileBotSquadRowFacts
 } from '../../bots/host-bot-row-facts'
 
 /** Fields every host the phone pairs with sends; the rest are optional because older hosts omit them. */
@@ -70,6 +71,8 @@ export type WorktreeRowView = WorktreeHostContextView & {
   botChatPaging?: MobileBotChatPagingFacts
   /** The Bots list's "Show {n} more" row after its first bots, drawn over the first bot's home row. */
   botsShowMore?: { hidden: number }
+  /** Collapsible Squad header row in the Bots list. */
+  botSquad?: MobileBotSquadRowFacts
   /** A bot worker's workspace under its chat, drawn as one line. */
   botChatLine?: MobileBotChatLineFacts
   /** Drawn faded, as a paused bot and its workspaces are. */

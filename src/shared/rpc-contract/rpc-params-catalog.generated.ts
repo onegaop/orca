@@ -248,7 +248,8 @@ import {
   BotRoster,
   BotRunSendAgainParams,
   BotSessionStart,
-  BotTakeOverParams
+  BotTakeOverParams,
+  BotWorktreeChat
 } from './bots-params'
 import {
   BotSharePartView,
@@ -258,6 +259,12 @@ import {
   BotShareStatusParams,
   BotShareStop
 } from './bots-share-params'
+import {
+  BotSquadAssignParams,
+  BotSquadCreateParams,
+  BotSquadDeleteParams,
+  BotSquadRenameParams
+} from './bots-squads-params'
 import {
   BotToolAdd,
   BotToolFinishSignIn,
@@ -1110,6 +1117,7 @@ import {
   FolderWorkspaceCreate,
   FolderWorkspaceDelete,
   FolderWorkspacePathStatus,
+  FolderWorkspaceSelector,
   FolderWorkspaceUpdate
 } from './workspaces/folder-workspace-params'
 import {
@@ -1138,6 +1146,7 @@ import {
   WorktreeRestore,
   WorktreeRunApprovedSetup,
   WorktreeSet,
+  WorktreeSetBotChat,
   WorktreeShow,
   WorktreeSleepParams,
   WorktreeSortOrder,
@@ -1446,6 +1455,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.slack.setPostAs': BotSlackPostAs,
   'bots.slack.setUpApp': BotSlackSetUp,
   'bots.slack.state': BotSlackBot,
+  'bots.squads.assign': BotSquadAssignParams,
+  'bots.squads.create': BotSquadCreateParams,
+  'bots.squads.delete': BotSquadDeleteParams,
+  'bots.squads.list': null,
+  'bots.squads.rename': BotSquadRenameParams,
   'bots.suggest': BotSuggest,
   'bots.suggestions.dismiss': BotSuggestionAct,
   'bots.suggestions.start': BotSuggestionAct,
@@ -1475,6 +1489,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.update': BotUpdate,
   'bots.work.forget': BotWorkForget,
   'bots.work.list': BotWorkList,
+  'bots.worktreeChat': BotWorktreeChat,
   'browser.addWordToDictionary': PageMenuWord,
   'browser.back': ExpectUrlBrowserTarget,
   'browser.capture.start': BrowserTarget,
@@ -1709,6 +1724,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'folderWorkspace.delete': FolderWorkspaceDelete,
   'folderWorkspace.getPathStatus': FolderWorkspacePathStatus,
   'folderWorkspace.list': null,
+  'folderWorkspace.show': FolderWorkspaceSelector,
   'folderWorkspace.update': FolderWorkspaceUpdate,
   'git.abortMerge': GitAbortOperation,
   'git.abortRebase': GitAbortOperation,
@@ -2359,6 +2375,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'webhooks.sample': WebhookSample,
   'webhooks.secret': WebhookSecret,
   'workspaceCleanup.codexHistoryDiskUsage': WorkspaceCleanupCodexHistoryDiskUsageParams,
+  'workspaceCleanup.getCachedScan': null,
   'workspaceCleanup.preview': WorkspaceCleanupPreviewParams,
   'workspaceCleanup.releaseCodexHistoryDiskUsage':
     WorkspaceCleanupReleaseCodexHistoryDiskUsageParams,
@@ -2366,6 +2383,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'workspaceCleanup.reportUnsavedEditors': WorkspaceCleanupReportUnsavedEditorsParams,
   'workspaceCleanup.runNow': WorkspaceCleanupRunNowParams,
   'workspaceCleanup.scan': WorkspaceCleanupScanParams,
+  'workspaceCleanup.scanStream': WorkspaceCleanupScanParams,
   'workspacePorts.kill': WorkspacePortKillParams,
   'workspacePorts.killHost': WorkspacePortKillHostParams,
   'workspacePorts.probePage': WorkspacePortProbePageParams,
@@ -2396,6 +2414,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'worktree.rm': WorktreeRemove,
   'worktree.runApprovedSetup': WorktreeRunApprovedSetup,
   'worktree.set': WorktreeSet,
+  'worktree.setBotChat': WorktreeSetBotChat,
   'worktree.show': WorktreeShow,
   'worktree.sleep': WorktreeSleepParams,
   'worktree.teardownMissingTerminals': WorktreeTeardownMissingTerminalsParams

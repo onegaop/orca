@@ -1,39 +1,36 @@
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { waitForAiVaultScan } from '../../scan-lifecycle/ai-vault-scan-cancellation'
 import { wslGatedReadFile } from '../../../native-chat/transcript-filesystem/wsl-transcript-fs-access'
 import { WslTranscriptFsError } from '../../../native-chat/transcript-filesystem/wsl-transcript-fs-error'
 import type { AiVaultSession } from '../../../../shared/ai-vault/contracts/ai-vault-types'
 import { kiroV3TranscriptPathForManifest } from '../../../../shared/ai-vault/session-display/ai-vault-session-log-resource'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { extractString } from '../../../../shared/text/trimmed-string'
+import { parseJsonObject } from '../../parsing/session-json-object'
+import { arrayValue, asRecord } from '../../parsing/session-record-fields'
 import {
   createAccumulator,
   finalizeSession,
   updateTimeline
 } from '../../parsing/session-scanner-accumulator'
-import { addSessionContent, addSessionText } from '../../parsing/session-scanner-messages'
 import { consumeCompleteJsonlLines } from '../../parsing/session-scanner-jsonl-reader'
+import { addSessionContent } from '../../parsing/session-scanner-messages'
+import {
+  extractContentText,
+  normalizeTitleText
+} from '../../parsing/session-scanner-text-normalization'
 import type { FileWithMtime, SessionAccumulator } from '../../session-scanner-types'
 import type { TranscriptMessageSink } from '../../transcripts/session-transcript-consumers'
 import type { SkippedTranscriptRecord } from '../../transcripts/session-transcript-record-budget'
-import { arrayValue, asRecord } from '../../parsing/session-record-fields'
-import { extractString } from '../../../../shared/text/trimmed-string'
-import { parseJsonObject } from '../../parsing/session-json-object'
-import { normalizeTitleText } from '../../parsing/session-scanner-text-normalization'
+import { listedKiroMetadata } from './session-scanner-kiro-parser'
 
-type ParserSessionOptions = {
-  executionHostId?: ExecutionHostId
-  executionHostPlatform?: NodeJS.Platform | null
-  messages?: TranscriptMessageSink
-}
-
-// kiro-cli's opt-in V3 engine keeps each session as
-// <sessions>/<workspace-hash>/sess_<uuid>/session.json beside a messages.jsonl transcript.
+// Kiro V3 stores each session at <sessions>/<workspace-hash>/sess_<uuid>/session.json + messages.jsonl.
 const KIRO_V3_MANIFEST_NAME = 'session.json'
 const KIRO_V3_SESSION_DIR_PATTERN =
   /^sess_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const UUID_DIR_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** The manifest's `sess_<uuid>` directory, split on either separator for WSL paths. */
+/** Extract the validated `sess_<uuid>` parent dir, splitting on both separators for Windows/WSL paths. */
 function kiroV3SessionDirName(filePath: string): string | null {
   const [dirName, fileName] = filePath.split(/[\\/]/).slice(-2)
   return fileName === KIRO_V3_MANIFEST_NAME && dirName && KIRO_V3_SESSION_DIR_PATTERN.test(dirName)
@@ -41,23 +38,25 @@ function kiroV3SessionDirName(filePath: string): string | null {
     : null
 }
 
+type ParserSessionOptions = {
+  executionHostId?: ExecutionHostId
+  executionHostPlatform?: NodeJS.Platform | null
+  messages?: TranscriptMessageSink
+}
+
 export function isKiroV3SessionManifestPath(filePath: string): boolean {
   return kiroV3SessionDirName(filePath) !== null
 }
 
-/**
- * Walks only `<workspace-hash>/sess_<uuid>/`. Depth 0 skips `cli/` (the `kiro-cli chat`
- * store, scanned from its own root), UUID dirs (that store's per-session task state, met
- * when this predicate walks the `cli/` root) and dot dirs such as `.index`.
- */
+/** Walk only `<workspace-hash>/sess_<uuid>/`, skipping `cli/`, UUID task dirs, and dot dirs. */
 export function kiroV3SessionDirectoryPredicate(name: string, depth: number): boolean {
   if (depth === 0) {
-    return name !== 'cli' && !name.startsWith('.') && !UUID_DIR_PATTERN.test(name)
+    return name.toLowerCase() !== 'cli' && !name.startsWith('.') && !UUID_DIR_PATTERN.test(name)
   }
   return depth === 1 && KIRO_V3_SESSION_DIR_PATTERN.test(name)
 }
 
-/** V3 manifests carry the workspace in `workspacePaths` instead of the chat store's `cwd`. */
+/** V3 manifests store workspace paths in `workspacePaths` instead of the V2 `cwd` field. */
 export function kiroV3ManifestCwd(manifest: Record<string, unknown>): string | null {
   return arrayValue(manifest.workspacePaths).map(extractString).find(Boolean) ?? null
 }
@@ -67,7 +66,7 @@ function createKiroV3Accumulator(
   manifestContent: string,
   messages?: TranscriptMessageSink
 ): SessionAccumulator | null {
-  const manifest = parseJsonObject(manifestContent)
+  const manifest = listedKiroMetadata(manifestContent)
   const sessionId = kiroV3SessionDirName(file.path)
   if (!manifest || !sessionId) {
     return null
@@ -75,16 +74,16 @@ function createKiroV3Accumulator(
   const accumulator = createAccumulator({
     agent: 'kiro',
     file,
-    // The validated directory name rather than the manifest's `id`: it is what
-    // `--resume-id` takes, and the scanner only admits `sess_<uuid>` directories.
+    // Use the validated `sess_<uuid>` directory name rather than untrusted manifest `id`.
     sessionId,
     messages
   })
-  accumulator.cwd = kiroV3ManifestCwd(manifest)
+  accumulator.cwd = kiroV3ManifestCwd(manifest) ?? extractString(manifest.cwd)
   accumulator.title = normalizeTitleText(extractString(manifest.title) ?? '') || null
-  accumulator.model = extractString(manifest.modelId)
+  accumulator.model = extractString(manifest.modelId) ?? extractString(manifest.model)
   updateTimeline(accumulator, manifest.createdAt)
   updateTimeline(accumulator, manifest.lastModifiedAt)
+  updateTimeline(accumulator, manifest.updatedAt)
   return accumulator
 }
 
@@ -97,19 +96,16 @@ function consumeKiroV3TranscriptLine(accumulator: SessionAccumulator, line: stri
   updateTimeline(accumulator, record.timestamp)
   if (payload.type === 'user') {
     accumulator.messageCount++
-    accumulator.fallbackTitle ??= normalizeTitleText(extractString(payload.content) ?? '')
+    if (!accumulator.title && !accumulator.fallbackTitle) {
+      accumulator.fallbackTitle = extractContentText(payload.content)
+    }
     addSessionContent(accumulator, 'user', payload.content, record.timestamp)
     return
   }
-  // Why only `Say`: Kiro also logs `Reasoning` (thinking) and `Summary` (compaction) as
-  // assistant entries, and neither is a reply the user saw.
+  // Skip Reasoning and Summary assistant entries; only `Say` is a user-visible reply.
   if (payload.type === 'assistant' && payload.operationType === 'Say') {
     accumulator.messageCount++
-    addSessionText(accumulator, {
-      role: 'assistant',
-      text: extractString(payload.content),
-      timestamp: record.timestamp
-    })
+    addSessionContent(accumulator, 'assistant', payload.content, record.timestamp)
   }
 }
 
@@ -127,9 +123,7 @@ export async function parseKiroV3SessionFile(
       signal
     )
   } catch (error) {
-    // Why: only a manifest that is gone is "no session". A gate refusal or a transient read
-    // error (a Windows sharing violation while Kiro rewrites the file) must surface as a scan
-    // issue, or the parse cache keeps the missing row under the unchanged mtime.
+    // Only definitive absence means no session; transient/WSL errors propagate so the cache retries.
     if (!(error instanceof WslTranscriptFsError) && isDefinitiveAbsence(error)) {
       return null
     }
@@ -148,13 +142,11 @@ export async function parseKiroV3SessionFile(
       onLine: (line) => consumeKiroV3TranscriptLine(accumulator, line)
     })
     onSkippedRecords?.(skippedRecords)
-    // A torn final write fails JSON parsing and is dropped; a complete one still counts.
     if (trailingPartialLine) {
       consumeKiroV3TranscriptLine(accumulator, trailingPartialLine)
     }
   } catch (error) {
-    // No transcript yet (a session opened but never prompted) is a valid empty session; any
-    // other failure means the bytes exist but were unreadable, so a partial row must not cache.
+    // A missing transcript is a valid empty session; other read failures propagate.
     if (error instanceof WslTranscriptFsError || !isDefinitiveAbsence(error)) {
       throw error
     }

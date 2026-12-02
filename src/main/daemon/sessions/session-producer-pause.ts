@@ -24,6 +24,7 @@ export const STREAM_STALL_WITH_INPUT_WATCHDOG_MS = 2_000
 
 export class SessionProducerPause {
   private paused = false
+  private handoverPaused = false
   private streamBackpressured = false
   private failsafeTimer: ReturnType<typeof setTimeout> | null = null
   private streamStallTimer: ReturnType<typeof setTimeout> | null = null
@@ -36,10 +37,14 @@ export class SessionProducerPause {
 
   /** Client pauses refresh the lost-resume failsafe; stream pauses use their own stall watchdog. False when a stream pause was declined. */
   pause(
-    source?: 'stream',
+    source?: 'stream' | 'handover',
     canPauseStream: true | 'terminating' | 'detached' = true,
     onStreamStall?: (reason: StreamStallReason) => void
   ): true | 'terminating' | 'detached' {
+    if (source === 'handover') {
+      this.setHandoverPaused(true)
+      return true
+    }
     if (source === 'stream') {
       this.streamOwner = onStreamStall ?? this.streamOwner
       if (canPauseStream !== true) {
@@ -49,7 +54,7 @@ export class SessionProducerPause {
       this.setStreamBackpressured(true)
       return true
     }
-    const wasPaused = this.paused || this.streamBackpressured
+    const wasPaused = this.isPaused()
     this.paused = true
     if (!wasPaused) {
       this.subprocess.pause?.()
@@ -60,7 +65,7 @@ export class SessionProducerPause {
     this.failsafeTimer = setTimeout(() => {
       this.failsafeTimer = null
       this.paused = false
-      if (!this.streamBackpressured) {
+      if (!this.isPaused()) {
         this.subprocess.resume?.()
       }
     }, PRODUCER_PAUSE_FAILSAFE_MS)
@@ -68,7 +73,7 @@ export class SessionProducerPause {
   }
 
   setStreamBackpressured(paused: boolean): void {
-    const wasPaused = this.paused || this.streamBackpressured
+    const wasPaused = this.isPaused()
     const wasStreamBackpressured = this.streamBackpressured
     this.streamBackpressured = paused
     if (paused) {
@@ -79,7 +84,7 @@ export class SessionProducerPause {
     } else {
       this.clearStreamStallWatchdog()
     }
-    const nowPaused = this.paused || this.streamBackpressured
+    const nowPaused = this.isPaused()
     if (nowPaused && !wasPaused) {
       this.subprocess.pause?.()
     } else if (wasPaused && !nowPaused) {
@@ -87,7 +92,11 @@ export class SessionProducerPause {
     }
   }
 
-  resumeClient(source?: 'stream'): void {
+  resumeClient(source?: 'stream' | 'handover'): void {
+    if (source === 'handover') {
+      this.setHandoverPaused(false)
+      return
+    }
     if (source === 'stream') {
       this.setStreamBackpressured(false)
       return
@@ -98,9 +107,24 @@ export class SessionProducerPause {
     }
     const wasPaused = this.paused
     this.paused = false
-    if (wasPaused && !this.streamBackpressured) {
+    if (wasPaused && !this.isPaused()) {
       this.subprocess.resume?.()
     }
+  }
+
+  private setHandoverPaused(paused: boolean): void {
+    const wasPaused = this.isPaused()
+    this.handoverPaused = paused
+    const nowPaused = this.isPaused()
+    if (nowPaused && !wasPaused) {
+      this.subprocess.pause?.()
+    } else if (wasPaused && !nowPaused) {
+      this.subprocess.resume?.()
+    }
+  }
+
+  private isPaused(): boolean {
+    return this.paused || this.streamBackpressured || this.handoverPaused
   }
 
   /** A reason tells the stream owner about the producer's lifecycle, whether or not a pause was held. */
@@ -110,12 +134,14 @@ export class SessionProducerPause {
       this.failsafeTimer = null
     }
     this.clearStreamStallWatchdog()
-    if (this.paused || this.streamBackpressured) {
-      this.paused = false
-      this.streamBackpressured = false
-      if (opts.resume) {
-        this.subprocess.resume?.()
-      }
+    const wasPaused = this.isPaused()
+    this.paused = false
+    this.streamBackpressured = false
+    if (opts.reason === 'exited') {
+      this.handoverPaused = false
+    }
+    if (wasPaused && !this.isPaused() && opts.resume) {
+      this.subprocess.resume?.()
     }
     if (opts.reason) {
       this.report(opts.reason)

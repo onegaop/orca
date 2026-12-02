@@ -139,3 +139,14 @@ export function botStatusLine(status: BotRowStatus, paused: boolean, t: Translat
       return t('bots.row.idle', 'Idle')
   }
 }
+
+export type MobileBotSquadRowFacts = {
+  squadId: string
+  hostKey: string
+  name: string
+  folded: boolean
+  memberCount: number
+  workingCount: number
+  attentionCount: number
+  unreadCount: number
+}

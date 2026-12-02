@@ -1,6 +1,10 @@
 // Every listed host's bots, read from its runtime; the catalog-change bridge refreshes the host that changed.
 import { useContext, useMemo, useSyncExternalStore } from 'react'
 import type { Bot } from '../../../shared/bot-types'
+import {
+  notifyBotSquadAssignmentSkipped,
+  type BotSquadAssignmentSkipReason
+} from './bot-squad-assignment-notice'
 import type { BotMemoryHistoryView } from '../../../shared/bots/bot-memory-history'
 import type { BotListWait } from '../../../shared/bots/bot-list-waits'
 import {
@@ -201,7 +205,15 @@ function botsEnabled(state: AppState): boolean {
 
 /** Makes the bot on `hostId`; it answers stamped with that host, so calls about it go there. */
 export async function createBot(hostId: ExecutionHostId, params: BotCreateParams): Promise<Bot> {
-  const { bot } = await callRuntimeRpc<{ bot: Bot }>(botHostTarget(hostId), 'bots.create', params)
+  const { bot, squadAssignmentSkipped, squadName } = await callRuntimeRpc<{
+    bot: Bot
+    squadAssignmentSkipped?: BotSquadAssignmentSkipReason
+    squadName?: string
+    warning?: string
+  }>(botHostTarget(hostId), 'bots.create', params)
+  if (squadAssignmentSkipped) {
+    notifyBotSquadAssignmentSkipped(squadAssignmentSkipped, squadName)
+  }
   await refreshBotHost(hostId)
   return stampBotHost(hostId, bot)
 }

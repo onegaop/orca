@@ -1,8 +1,8 @@
 import { useNativeChatComposerEditSession } from '../queue/editing/use-native-chat-composer-edit-session'
 import { clearNativeChatImagesKeepingNoted } from '../media/notes/native-chat-attachment-notes'
-import { useNativeChatComposerNotice as useComposerNotice } from './controls/use-native-chat-composer-notice'
-import { useNativeChatMobileHoldNotice } from '../host-access/use-native-chat-mobile-hold-notice'
-import { forwardRef, useCallback, useState, useRef } from 'react'
+import { useNativeChatComposerNoticeWithHold as useComposerNotice } from './controls/use-native-chat-composer-notice'
+import { forwardRef, useCallback, useRef } from 'react'
+import { useNativeChatComposerCaret } from './editor/use-native-chat-composer-caret'
 import { useNativeChatComposerInterrupt } from './submit/use-native-chat-composer-interrupt'
 import { useNativeChatComposerUsage } from '../usage/use-native-chat-composer-usage'
 import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
@@ -74,9 +74,12 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
   ): React.JSX.Element {
     // Own drafts and attachments by pane/conversation so reconnect PTY replacement and UI mode changes cannot discard unsent input.
     const imeEnterGesture = useImeEnterGestureOwnership()
-    const draftState = useNativeChatDraft(draftScopeKey, imeEnterGesture.isComposing)
-    const { draft, setDraft, flushDraftAppends } = draftState
-    const [caret, setCaret] = useState(draft.length)
+    const { draft, setDraft, flushDraftAppends } = useNativeChatDraft(
+      draftScopeKey,
+      imeEnterGesture.isComposing
+    )
+    const caretState = useNativeChatComposerCaret(draftScopeKey, draft.length)
+    const { caret, setCaret, activeSuggestion, setActiveSuggestion } = caretState
     useNativeChatLaunchDraftAdoption({
       terminalTabId,
       agent,
@@ -85,12 +88,8 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setDraft,
       setCaret
     })
-    const [activeSuggestion, setActiveSuggestion] = useState(0)
-    const holdNotice = useNativeChatMobileHoldNotice(
-      structuredTransport ? null : targetPtyId,
-      canSend
-    )
-    const { notices, setNotice } = useComposerNotice(chatNotices, holdNotice, draftScopeKey)
+    const holdPtyId = structuredTransport ? null : targetPtyId
+    const { notices, setNotice } = useComposerNotice(chatNotices, draftScopeKey, holdPtyId, canSend)
     const { textareaRef } = useNativeChatComposerAppMenuSelection(imeEnterGesture.isComposing)
     const recall = useNativeChatComposerRecall({
       draft,

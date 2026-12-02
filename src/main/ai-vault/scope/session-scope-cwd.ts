@@ -136,7 +136,7 @@ export const AI_VAULT_SCOPE_CWD_SOURCES: Record<AiVaultAgent, SessionScopeCwdSou
     return metadata ? rovoSessionCwd(metadata) : null
   }),
   cline: document(clineManifestCwd),
-  // The chat store records `cwd`; V3 engine manifests record `workspacePaths` instead.
+  // V2 records `cwd`; V3 manifests record `workspacePaths`.
   kiro: document((content) => {
     const metadata = listedKiroMetadata(content)
     return metadata ? (extractString(metadata.cwd) ?? kiroV3ManifestCwd(metadata)) : null

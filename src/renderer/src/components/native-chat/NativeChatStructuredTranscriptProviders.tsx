@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import type { NativeChatStructuredViewProps } from './native-chat-view-types'
 import { NativeChatSubagentTranscripts } from './subagents/NativeChatSubagentTranscripts'
 import { NativeChatRowActionsProvider } from './messages/actions/NativeChatRowActionsProvider'
-import { NativeChatUsageLimitActionsProvider } from './usage/NativeChatUsageLimitActions'
+import { NativeChatOrcaStopContext } from './messages/notices/native-chat-orca-stop-context'
 import { NativeChatHostSetupContext } from './host-access/native-chat-host-setup'
 import {
   NativeChatWorkerApprovalTimeline,
@@ -11,16 +11,12 @@ import {
 
 type TranscriptProps = ComponentProps<typeof NativeChatSubagentTranscripts>
 type RowActionsProps = ComponentProps<typeof NativeChatRowActionsProvider>
-type UsageLimitProps = ComponentProps<typeof NativeChatUsageLimitActionsProvider>
 type HostSetupValue = ComponentProps<typeof NativeChatHostSetupContext.Provider>['value']
 
 export function NativeChatStructuredTranscriptProviders({
   pane,
   chat,
   forks,
-  recovery,
-  directory,
-  messages,
   view,
   setup,
   messageListRef,
@@ -30,24 +26,15 @@ export function NativeChatStructuredTranscriptProviders({
   pane: Omit<NativeChatStructuredViewProps, 'mode'>
   chat: RowActionsProps['chat']
   forks: RowActionsProps['forks']
-  recovery: UsageLimitProps['recovery']
-  directory: UsageLimitProps['directory']
-  messages: UsageLimitProps['messages']
-  view: UsageLimitProps['view']
+  view: ComponentProps<typeof NativeChatOrcaStopContext.Provider>['value']
   setup: HostSetupValue
   messageListRef: TranscriptProps['ref']
-  transcriptKey: string
+  transcriptKey: number
   transcriptProps: Omit<TranscriptProps, 'timedRows'>
 }): React.JSX.Element {
   return (
     <NativeChatRowActionsProvider pane={pane} chat={chat} forks={forks}>
-      <NativeChatUsageLimitActionsProvider
-        recovery={recovery}
-        pane={pane}
-        directory={directory}
-        messages={messages}
-        view={view}
-      >
+      <NativeChatOrcaStopContext.Provider value={view}>
         <NativeChatHostSetupContext.Provider value={setup}>
           <NativeChatWorkerApprovalTimeline
             party={nativeChatWorkerApprovalParty(pane)}
@@ -63,7 +50,7 @@ export function NativeChatStructuredTranscriptProviders({
             )}
           </NativeChatWorkerApprovalTimeline>
         </NativeChatHostSetupContext.Provider>
-      </NativeChatUsageLimitActionsProvider>
+      </NativeChatOrcaStopContext.Provider>
     </NativeChatRowActionsProvider>
   )
 }

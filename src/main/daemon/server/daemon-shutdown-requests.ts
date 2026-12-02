@@ -1,3 +1,4 @@
+import type { ExportSessionsRequest } from '../protocol/daemon-rpc-contract'
 import type { DaemonRequestRouterOptions } from './daemon-request-router'
 
 type ShutdownOptions = Pick<
@@ -13,17 +14,46 @@ export function answerShutdownIfIdle(
 ): { retiring: boolean } {
   const client = options.connections.get(clientId)
   const retiring =
-    client !== undefined &&
-    client.streamSocket !== null &&
-    options.connections.size === 1 &&
-    options.admission.inFlight === 0 &&
-    options.host.listSessions().length === 0 &&
-    options.connections.hasOnlyTransportsFor(client) &&
-    options.relays.idle()
+    options.lifecycle.isAcceptingWork() &&
+    canRetireAfterHandover(options, client) &&
+    options.host.listSessions().length === 0
   if (retiring) {
     options.lifecycle.retireAfterIdleReply(clientId, requestId, client.controlSocket)
   }
   return { retiring }
+}
+
+function canRetireAfterHandover(
+  options: ShutdownOptions,
+  client: ReturnType<ShutdownOptions['connections']['get']>
+): client is NonNullable<typeof client> {
+  return (
+    client !== undefined &&
+    client.streamSocket !== null &&
+    options.connections.size === 1 &&
+    options.admission.inFlight === 0 &&
+    options.connections.hasOnlyTransportsFor(client) &&
+    options.relays.idle()
+  )
+}
+
+export async function answerExportAndRetire(
+  options: ShutdownOptions,
+  clientId: string,
+  request: ExportSessionsRequest
+): Promise<{ exported: number; sessionIds: string[]; retiring: boolean }> {
+  const client = options.connections.get(clientId)
+  if (!canRetireAfterHandover(options, client) || !options.lifecycle.reserveHandover()) {
+    return { exported: 0, sessionIds: [], retiring: false }
+  }
+  try {
+    const { targetSocketPath, targetToken, senderBinPath } = request.payload
+    const exported = await options.host.exportSessions(targetSocketPath, targetToken, senderBinPath)
+    options.lifecycle.retireAfterIdleReply(clientId, request.id, client.controlSocket)
+    return { ...exported, retiring: true }
+  } finally {
+    options.lifecycle.releaseHandover()
+  }
 }
 
 export async function answerShutdown(

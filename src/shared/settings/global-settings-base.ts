@@ -49,6 +49,7 @@ type AnimationSettings = {
   /** Use continuous display-refresh rotation for spinners instead of 12 FPS stepped frames (#39119). */
   smoothSpinners?: boolean
 }
+import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -77,6 +78,7 @@ type TabAppearanceSettings = {
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AgentStateAppearanceSettings &
   AntigravityChatAuthSettings &
+  UpdateGlobalSettings &
   WorkspaceChatHistorySettings &
   EmulatorOpeningSettings &
   SshRemoteControlSettings &

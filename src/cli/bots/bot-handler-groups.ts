@@ -3,8 +3,19 @@ import type { HandlerGroup } from '../dispatch/handler-group-manifest'
 export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   {
     name: 'bot',
-    keys: ['bot list', 'bot chats', 'bot new-chat', 'bot memory forget'],
+    keys: ['bot worktree-chat', 'bot list', 'bot chats', 'bot new-chat', 'bot memory forget'],
     load: async () => (await import('./bot.js')).BOT_HANDLERS
+  },
+  {
+    name: 'bot-squads',
+    keys: [
+      'bot squad list',
+      'bot squad create',
+      'bot squad rename',
+      'bot squad delete',
+      'bot squad assign'
+    ],
+    load: async () => (await import('./bot-squads.js')).BOT_SQUAD_HANDLERS
   },
   {
     name: 'bot-create',

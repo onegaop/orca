@@ -26,7 +26,7 @@ export class DaemonServerLifecycle {
   private static readonly SHUTDOWN_REPLY_FLUSH_TIMEOUT_MS = 1_000
   private server: Server | null = null
   private startupFailure: Error | null = null
-  private state: 'running' | 'idle-shutdown-pending' | 'shutting-down' = 'running'
+  private state: 'running' | 'handover' | 'idle-shutdown-pending' | 'shutting-down' = 'running'
   private initialAdoptionTimer: unknown = null
   private initialAdoptionDeadlineMs: number | null = null
   private retirementRequested = false
@@ -38,6 +38,21 @@ export class DaemonServerLifecycle {
 
   isAcceptingWork(): boolean {
     return this.state === 'running'
+  }
+
+  reserveHandover(): boolean {
+    if (!this.isAcceptingWork()) {
+      return false
+    }
+    this.state = 'handover'
+    return true
+  }
+
+  releaseHandover(): void {
+    if (this.state === 'handover') {
+      this.state = 'running'
+      this.reevaluateIdleShutdown()
+    }
   }
 
   async start(handleConnection: (socket: Socket) => void): Promise<void> {
