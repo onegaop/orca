@@ -821,6 +821,29 @@ mod unix_tests {
             thread::sleep(Duration::from_millis(20));
         }
 
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "notify_incomplete_csi", "type": "write",
+                "payload": {
+                    "sessionId": "live-1",
+                    "data": "stty -echo; printf '\\033['; read resume; printf '31m%s%s\\033[0m' COLORED_ TEXT\n"
+                }
+            }),
+        );
+        let csi_deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            send_json(&mut c1, &json!({
+                "id": "csi-before", "type": "getSnapshot", "payload": { "sessionId": "live-1" }
+            }));
+            let response = read_json_line(&mut r1);
+            if response["payload"]["snapshot"]["pendingEscapeTailAnsi"] == "\x1b[" {
+                break;
+            }
+            assert!(Instant::now() < csi_deadline, "CSI never paused between bytes");
+            thread::sleep(Duration::from_millis(20));
+        }
+
         let (mut occupied, occupied_sock, occupied_token) = spawn_daemon("occupied");
         let (mut occupied_control, mut occupied_reader) =
             connect_ctrl(&occupied_sock, &occupied_token, "occupied");
@@ -991,6 +1014,28 @@ mod unix_tests {
                     .filter_map(|record| record["data"].as_str()).collect();
                 assert!(output.contains("中"), "split UTF-8 lost from stream: {output}");
                 assert!(!output.contains("\u{fffd}"));
+            }
+
+            if i == 1 {
+                assert_eq!(snapshot["pendingEscapeTailAnsi"], "\x1b[");
+                send_json(&mut c3, &json!({
+                    "id": "notify_finish_csi", "type": "write",
+                    "payload": { "sessionId": sid, "data": "\n" }
+                }));
+                let csi_deadline = Instant::now() + Duration::from_secs(5);
+                loop {
+                    send_json(&mut c3, &json!({
+                        "id": "csi-after", "type": "getSnapshot", "payload": { "sessionId": sid }
+                    }));
+                    let response = read_json_line(&mut r3);
+                    let ansi = response["payload"]["snapshot"]["snapshotAnsi"].as_str().unwrap();
+                    if ansi.contains("COLORED_TEXT") {
+                        assert!(ansi.contains("\x1b[31mCOLORED_TEXT") || ansi.contains("\x1b[0;31mCOLORED_TEXT"), "split CSI lost: {ansi}");
+                        break;
+                    }
+                    assert!(Instant::now() < csi_deadline, "no continuation after two handovers: {ansi}");
+                    thread::sleep(Duration::from_millis(20));
+                }
             }
 
             // Resize adopted PTY + write a command proving the EXACT same shell process is alive!

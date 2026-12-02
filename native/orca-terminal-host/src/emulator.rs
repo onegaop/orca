@@ -1,3 +1,4 @@
+use crate::escape_tail::PendingEscapeTail;
 use crate::protocol::{
     RuntimeTerminalProjection, RuntimeTerminalRowMetadata, TerminalModes, TerminalOscLinkRange,
     TerminalSnapshot, TerminalVisibleProjectionSnapshot,
@@ -68,6 +69,7 @@ pub struct HeadlessEmulator {
     saved_normal_scrollback_ansi: String,
     saved_normal_scrollback_lines: usize,
     alt_scan_tail: Vec<u8>,
+    pending_escape_tail: PendingEscapeTail,
 }
 
 impl HeadlessEmulator {
@@ -98,11 +100,13 @@ impl HeadlessEmulator {
             saved_normal_scrollback_ansi: String::new(),
             saved_normal_scrollback_lines: 0,
             alt_scan_tail: Vec::new(),
+            pending_escape_tail: PendingEscapeTail::default(),
         }
     }
 
     /// Feeds raw PTY output bytes into the VT emulator.
     pub fn feed(&mut self, bytes: &[u8]) {
+        self.pending_escape_tail.feed(bytes);
         self.scan_osc_cwd(bytes);
         let was_alt = self.term.mode().contains(TermMode::ALT_SCREEN);
         if !was_alt {
@@ -282,7 +286,7 @@ impl HeadlessEmulator {
         let last_title = self.sink.title.lock().ok().and_then(|t| t.clone());
         TerminalSnapshot {
             snapshot_ansi,
-            pending_escape_tail_ansi: None,
+            pending_escape_tail_ansi: self.pending_escape_tail.snapshot(),
             scrollback_ansi,
             osc_links: if osc_links.is_empty() {
                 None
@@ -923,6 +927,53 @@ mod tests {
             .lines
             .iter()
             .any(|l| l.contains("ALT SCREEN")));
+    }
+
+    #[test]
+    fn replaying_a_snapshot_completes_split_escape_sequences() {
+        for (partial, rest, tail) in [
+            (&b"\x1b["[..], &b"31mred"[..], "\x1b["),
+            (&b"\x1b[\r3"[..], &b"1mred"[..], "\x1b[3"),
+            (&b"\x1b]7;file://localhost/tmp/"[..], &b"restored\x07"[..], "\x1b]7;file://localhost/tmp/"),
+            (&b"\x1b]8;;https://example"[..], &b".com\x1b\\link"[..], "\x1b]8;;https://example"),
+            (&b"\x1b]2;title\x1b"[..], &b"\\after"[..], "\x1b"),
+        ] {
+            let mut source = HeadlessEmulator::new(40, 10, None);
+            source.feed(b"before");
+            source.feed(partial);
+            let snap = source.get_snapshot(0, None);
+            assert_eq!(snap.pending_escape_tail_ansi.as_deref(), Some(tail));
+
+            let mut restored = HeadlessEmulator::new(40, 10, snap.cwd);
+            restored.feed(snap.snapshot_ansi.as_bytes());
+            restored.feed(tail.as_bytes());
+            restored.feed(rest);
+            source.feed(rest);
+
+            let actual = restored.get_snapshot(0, None);
+            let expected = source.get_snapshot(0, None);
+            assert_eq!(actual.snapshot_ansi, expected.snapshot_ansi);
+            assert_eq!(actual.cwd, expected.cwd);
+            assert_eq!(actual.pending_escape_tail_ansi, None);
+        }
+    }
+
+    #[test]
+    fn an_oversized_unterminated_osc_keeps_the_replayed_parser_inert() {
+        let mut source = HeadlessEmulator::new(40, 10, None);
+        source.feed(b"\x1b]2;");
+        source.feed(&[b'x'; 4096]);
+        let snap = source.get_snapshot(0, None);
+        assert_eq!(snap.pending_escape_tail_ansi.as_deref(), Some("\x1b]x;"));
+
+        let mut restored = HeadlessEmulator::new(40, 10, None);
+        restored.feed(snap.snapshot_ansi.as_bytes());
+        restored.feed(snap.pending_escape_tail_ansi.unwrap().as_bytes());
+        restored.feed(b"ignored\x07shown");
+        let after = restored.get_snapshot(0, None);
+        assert!(after.snapshot_ansi.contains("shown"));
+        assert!(!after.snapshot_ansi.contains("ignored"));
+        assert_eq!(after.last_title, None);
     }
 
     #[test]

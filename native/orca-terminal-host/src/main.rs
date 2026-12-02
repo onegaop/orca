@@ -1,6 +1,7 @@
 mod cli;
 mod emulator;
 mod endpoint;
+mod escape_tail;
 mod framing;
 mod handover;
 mod process_inspect;
