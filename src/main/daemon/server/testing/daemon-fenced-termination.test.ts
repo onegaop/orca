@@ -4,11 +4,13 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DaemonPtyAdapter } from '../../providers/adapter/daemon-pty-adapter'
-import { DaemonPtyRouter } from '../../providers/routing/daemon-pty-router'
 import { DaemonServer } from '../daemon-server'
 import { getDaemonSocketPath } from '../../launch/daemon-spawner'
 import type { SubprocessHandle } from '../../sessions/session-subprocess-handle'
-import { IDLE_FENCED_TERMINATION_PROTOCOL_VERSION } from '../../protocol/daemon-protocol-version'
+import {
+  IDLE_FENCED_TERMINATION_PROTOCOL_VERSION,
+  PROTOCOL_VERSION
+} from '../../protocol/daemon-protocol-version'
 import { createProcessTableSnapshotReader } from '../../../../shared/process-observation/tables/process-snapshot-cache'
 import { inspectSpawnFileChildProcessesFromRows } from '../../pty-subprocess/spawn-file-child-processes'
 import { ClaimedAgentPtyOwnerRegistry } from '../../../../shared/agent-session/lifecycle/leases/claimed-agent-pty-owner'
@@ -33,18 +35,22 @@ function createMockSubprocess(): SubprocessHandle {
   }
 }
 
-async function startDaemonAdapterHarness(spawnSubprocess: () => SubprocessHandle) {
+async function startDaemonAdapterHarness(
+  spawnSubprocess: () => SubprocessHandle,
+  protocolVersion = PROTOCOL_VERSION
+) {
   const dir = mkdtempSync(join(tmpdir(), 'daemon-fenced-termination-'))
   const socketPath = getDaemonSocketPath(dir)
   const tokenPath = join(dir, 'test.token')
   const server = new DaemonServer({
     socketPath,
     tokenPath,
+    protocolVersion,
     spawnSubprocess,
     hostTerminalLedgerDir: join(dir, 'terminals')
   })
   await server.start()
-  return { dir, server, adapter: new DaemonPtyAdapter({ socketPath, tokenPath }) }
+  return { dir, server, adapter: new DaemonPtyAdapter({ socketPath, tokenPath, protocolVersion }) }
 }
 
 let harness: Awaited<ReturnType<typeof startDaemonAdapterHarness>> | undefined
@@ -58,23 +64,28 @@ afterEach(async () => {
 })
 
 describe('fenced daemon kill protocol', () => {
-  it('advertises idle protection separately from manual fenced termination for older owners', async () => {
-    harness = await startDaemonAdapterHarness(() => createMockSubprocess())
-    const olderOwner = new DaemonPtyAdapter({
-      socketPath: '/unused',
-      tokenPath: '/unused',
-      protocolVersion: IDLE_FENCED_TERMINATION_PROTOCOL_VERSION - 1
+  it('keeps an older daemon terminal open until manual fenced termination', async () => {
+    harness = await startDaemonAdapterHarness(
+      createMockSubprocess,
+      IDLE_FENCED_TERMINATION_PROTOCOL_VERSION - 1
+    )
+    const created = await harness.adapter.spawn({ sessionId: 'old-pty', cols: 80, rows: 24 })
+    if (!created.incarnationId) {
+      throw new Error('Expected incarnation')
+    }
+    const request = {
+      id: created.id,
+      expectedIncarnationId: created.incarnationId,
+      requireNoAgentOwner: true,
+      requireUnattached: false
+    }
+    await expect(harness.adapter.killFenced({ ...request, requireIdle: true })).resolves.toEqual({
+      outcome: 'refused',
+      reason: 'unsupported'
     })
-    vi.spyOn(olderOwner, 'listProcesses').mockResolvedValue([
-      { id: 'old-pty', incarnationId: 'old', cwd: '', title: 'old' }
-    ])
-    const router = new DaemonPtyRouter({ current: harness.adapter, legacy: [olderOwner] })
-    const current = await router.spawn({ sessionId: 'current-pty', cols: 80, rows: 24 })
-    await router.listProcesses()
-    expect(router.supportsFencedTermination('old-pty')).toBe(true)
-    expect(router.supportsFencedTermination('old-pty', true)).toBe(false)
-    expect(router.supportsFencedTermination(current.id, true)).toBe(true)
-    olderOwner.dispose()
+    expect((await harness.adapter.listProcesses()).map(({ id }) => id)).toEqual([created.id])
+    await expect(harness.adapter.killFenced(request)).resolves.toEqual({ outcome: 'ended' })
+    expect(await harness.adapter.listProcesses()).toEqual([])
   })
 
   it('keeps the terminal open if work starts before an automatic workspace end', async () => {
