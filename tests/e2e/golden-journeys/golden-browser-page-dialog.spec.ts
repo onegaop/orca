@@ -7,8 +7,8 @@ test('browser page dialogs return the selected answer @golden', async ({ orcaPag
   const server = createServer((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html' })
     response.end(`<!doctype html><title>Dialog fixture</title>
-      <button id="confirm" onclick="document.body.dataset.result = String(confirm('Confirm fixture?'))">Confirm</button>
-      <button id="prompt" onclick="document.body.dataset.result = String(prompt('Prompt fixture?', 'default'))">Prompt</button>`)
+      <button id="open-confirm" onclick="document.body.dataset.result = String(window.confirm('Confirm fixture?'))">Confirm</button>
+      <button id="open-prompt" onclick="document.body.dataset.result = String(window.prompt('Prompt fixture?', 'default'))">Prompt</button>`)
   })
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
@@ -56,7 +56,7 @@ test('browser page dialogs return the selected answer @golden', async ({ orcaPag
           `document.getElementById(${JSON.stringify(id)}).click()`,
           true
         )
-      }, kind)
+      }, `open-${kind}`)
     }
 
     async function result(value: string) {
@@ -75,15 +75,18 @@ test('browser page dialogs return the selected answer @golden', async ({ orcaPag
     await expect(dialog.getByText('Confirm fixture?')).toBeVisible()
     await dialog.getByRole('button', { name: 'OK', exact: true }).click()
     await result('true')
+    await expect(dialog).toBeHidden()
     await open('confirm')
     await expect(dialog.getByText('Confirm fixture?')).toBeVisible()
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
     await result('false')
+    await expect(dialog).toBeHidden()
     await open('prompt')
     await expect(dialog.getByText('Prompt fixture?')).toBeVisible()
     await dialog.getByLabel('Answer').fill('submitted value')
     await dialog.getByRole('button', { name: 'OK', exact: true }).click()
     await result('submitted value')
+    await expect(dialog).toBeHidden()
     await open('prompt')
     await expect(dialog.getByText('Prompt fixture?')).toBeVisible()
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
