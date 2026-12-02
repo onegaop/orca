@@ -3,6 +3,15 @@ use serde_json::Value;
 #[cfg(unix)]
 use std::io;
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HandoverAgentOwner {
+    pub claim: Value,
+    pub surface: Value,
+    pub generation: String,
+    pub pty_id: String,
+}
+
 #[cfg_attr(not(unix), allow(dead_code))]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +38,10 @@ pub struct HandoverSessionMeta {
     pub rehydrate_sequences: String,
     #[serde(default)]
     pub pending_escape_tail_ansi: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub utf8_carry: Vec<u8>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agent_owners: Vec<HandoverAgentOwner>,
     #[serde(default)]
     pub output_sequence: u64,
 }

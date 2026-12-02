@@ -233,6 +233,8 @@ pub struct SessionInfo {
     pub cols: u16,
     pub rows: u16,
     pub created_at: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub agent_session_owners: Vec<Value>,
 }
 
 #[derive(Debug, Clone, Serialize)]

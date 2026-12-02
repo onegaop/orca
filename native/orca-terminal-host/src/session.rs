@@ -45,6 +45,8 @@ pub enum StreamEvent {
 /// and incremental drains are strictly atomic with zero sequence/grid tearing.
 struct SessionOutputState {
     emulator: HeadlessEmulator,
+    #[cfg(unix)]
+    utf8_carry: Vec<u8>,
     output_seq: u64,
     pending_records: Vec<PendingOutputRecord>,
     pending_bytes: usize,
@@ -435,6 +437,8 @@ impl PtySession {
             background_gate: Mutex::new(false),
             output: Mutex::new(SessionOutputState {
                 emulator,
+                #[cfg(unix)]
+                utf8_carry: Vec::new(),
                 output_seq: 0,
                 pending_records: Vec::new(),
                 pending_bytes: 0,
@@ -544,6 +548,8 @@ impl PtySession {
                             let text = decode_utf8_stream(&mut utf8_carry, chunk);
                             let utf16_len = text.encode_utf16().count();
                             let seq = if let Ok(mut out) = session_ref.output.lock() {
+                                #[cfg(unix)]
+                                out.utf8_carry.clone_from(&utf8_carry);
                                 out.emulator.feed(chunk);
                                 out.output_seq = out.output_seq.saturating_add(utf16_len as u64);
                                 out.push_output(&text);
@@ -562,7 +568,7 @@ impl PtySession {
                         }
                     }
                 }
-                if !utf8_carry.is_empty() {
+                if !session_ref.handed_over.load(Ordering::Acquire) && !utf8_carry.is_empty() {
                     let tail = String::from_utf8_lossy(&utf8_carry).into_owned();
                     let utf16_len = tail.encode_utf16().count();
                     let seq = if let Ok(mut out) = session_ref.output.lock() {
@@ -667,6 +673,14 @@ impl PtySession {
         }
 
         emulator.feed(meta.pending_escape_tail_ansi.as_bytes());
+        let utf8_carry = meta.utf8_carry;
+        if !utf8_carry.is_empty()
+            && (utf8_carry.len() > 3
+                || !std::str::from_utf8(&utf8_carry).is_err_and(|err| err.error_len().is_none()))
+        {
+            return Err("Invalid incomplete UTF-8 in handover".into());
+        }
+        emulator.feed(&utf8_carry);
 
         let session_id = meta.session_id.clone();
         let incarnation_id = meta.incarnation_id.clone();
@@ -697,6 +711,7 @@ impl PtySession {
             background_gate: Mutex::new(false),
             output: Mutex::new(SessionOutputState {
                 emulator,
+                utf8_carry: utf8_carry.clone(),
                 output_seq: meta.output_sequence,
                 pending_records: Vec::new(),
                 pending_bytes: 0,
@@ -718,7 +733,7 @@ impl PtySession {
                     return;
                 }
                 let mut buf = [0u8; 16 * 1024];
-                let mut utf8_carry: Vec<u8> = Vec::new();
+                let mut utf8_carry = utf8_carry;
                 loop {
                     if session_ref.handed_over.load(Ordering::Acquire) {
                         break;
@@ -755,6 +770,8 @@ impl PtySession {
                             let text = decode_utf8_stream(&mut utf8_carry, chunk);
                             let utf16_len = text.encode_utf16().count();
                             let seq = if let Ok(mut out) = session_ref.output.lock() {
+                                #[cfg(unix)]
+                                out.utf8_carry.clone_from(&utf8_carry);
                                 out.emulator.feed(chunk);
                                 out.output_seq = out.output_seq.saturating_add(utf16_len as u64);
                                 out.push_output(&text);
@@ -866,6 +883,8 @@ impl PtySession {
             scrollback_ansi: snap.scrollback_ansi,
             rehydrate_sequences: snap.rehydrate_sequences,
             pending_escape_tail_ansi: snap.pending_escape_tail_ansi.unwrap_or_default(),
+            utf8_carry: self.output.lock().unwrap_or_else(|e| e.into_inner()).utf8_carry.clone(),
+            agent_owners: Vec::new(),
             output_sequence: snap.output_sequence.unwrap_or(0),
         };
         Some((fd, meta))
@@ -1308,7 +1327,7 @@ impl PtySession {
         }
     }
 
-    pub fn session_info(&self) -> SessionInfo {
+    pub fn session_info(&self, agent_session_owners: Vec<Value>) -> SessionInfo {
         let (cols, rows) = self.size();
         let alive = self.is_alive();
         SessionInfo {
@@ -1325,6 +1344,7 @@ impl PtySession {
             cols,
             rows,
             created_at: self.created_at,
+            agent_session_owners,
         }
     }
 

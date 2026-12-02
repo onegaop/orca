@@ -493,6 +493,14 @@ mod unix_tests {
         assert_eq!(created_claim["ok"], true);
         assert_eq!(created_claim["payload"]["agentSessionEnsure"]["disposition"], "created");
         assert_eq!(created_claim["payload"]["agentSessionEnsure"]["owner"]["ptyId"], "claimed-1");
+        send_json(&mut ctrl_w, &json!({ "id": "claimed-list", "type": "listSessions" }));
+        let listing = read_json_line(&mut ctrl_r);
+        let claimed_row = listing["payload"]["sessions"].as_array().unwrap().iter()
+            .find(|row| row["sessionId"] == "claimed-1").unwrap();
+        assert_eq!(
+            claimed_row["agentSessionOwners"],
+            json!([created_claim["payload"]["agentSessionEnsure"]["owner"]])
+        );
 
         // Second request with a different sessionId but same claim must adopt claimed-1.
         send_json(
@@ -718,6 +726,17 @@ mod unix_tests {
         let count = 10usize;
         let mut orig_pids = Vec::new();
         let mut orig_incs = Vec::new();
+        let claim = json!({
+            "claim": {
+                "digestVersion": 1, "keyId": "k1", "identityDigest": "identity",
+                "worktreeScopeDigest": "worktree-scope", "agent": "claude"
+            },
+            "surface": {
+                "worktreeId": "worktree", "tabId": "tab", "leafId": "leaf",
+                "terminalHandle": "handle"
+            }
+        });
+        let mut original_owner = Value::Null;
         for i in 0..count {
             send_json(
                 &mut c1,
@@ -730,6 +749,7 @@ mod unix_tests {
                         "rows": 24,
                         "shellOverride": "/bin/sh",
                         "terminalShellArgs": ["-i"],
+                        "agentSessionEnsure": if i == 0 { claim.clone() } else { Value::Null },
                         "cwd": dir.to_str().unwrap(),
                         "command": format!("export HANDOVER_TOKEN=SECRET_{i}; printf '\\033]7;file://localhost/tmp/ho-{i}\\007BEFORE_%s\\n' {i}")
                     }
@@ -738,6 +758,10 @@ mod unix_tests {
             let resp = read_json_line(&mut r1);
             assert_eq!(resp["ok"], true);
             orig_pids.push(resp["payload"]["pid"].as_u64().unwrap());
+            if i == 0 {
+                original_owner = resp["payload"]["agentSessionEnsure"]["owner"].clone();
+                assert_eq!(original_owner["ptyId"], "live-0");
+            }
             orig_incs.push(
                 resp["payload"]["incarnationId"]
                     .as_str()
@@ -773,7 +797,7 @@ mod unix_tests {
             &mut c1,
             &json!({
                 "id": "notify_alt", "type": "write",
-                "payload": { "sessionId": "live-0", "data": "printf '\\033[?1049h\\033[?2004hALT_%s' ACTIVE\n" }
+                "payload": { "sessionId": "live-0", "data": "stty -echo; printf '\\033[?1049h\\033[?2004hALT_%s\\344\\270' ACTIVE; read resume; printf '\\255'\n" }
             }),
         );
         loop {
@@ -892,7 +916,21 @@ mod unix_tests {
         let (mut c3, mut r3) = connect_ctrl(&sock3, &tok3, "m3");
         send_json(&mut c3, &json!({ "id": "ls3", "type": "listSessions" }));
         let ls3 = read_json_line(&mut r3);
-        assert_eq!(ls3["payload"]["sessions"].as_array().unwrap().len(), count);
+        let sessions = ls3["payload"]["sessions"].as_array().unwrap();
+        assert_eq!(sessions.len(), count);
+        let claimed_row = sessions.iter().find(|row| row["sessionId"] == "live-0").unwrap();
+        assert_eq!(claimed_row["agentSessionOwners"], json!([original_owner]));
+        send_json(&mut c3, &json!({
+            "id": "claim-after", "type": "createOrAttach",
+            "payload": {
+                "sessionId": "duplicate", "cols": 80, "rows": 24,
+                "agentSessionEnsure": claim
+            }
+        }));
+        let claimed = read_json_line(&mut r3);
+        assert_eq!(claimed["payload"]["isNew"], false);
+        assert_eq!(claimed["payload"]["pid"], orig_pids[0]);
+        assert_eq!(claimed["payload"]["agentSessionEnsure"]["owner"], original_owner);
 
         for i in 0..count {
             let sid = format!("live-{i}");
@@ -923,6 +961,36 @@ mod unix_tests {
                     .as_str()
                     .unwrap()
                     .contains(&format!("BEFORE_{i}")));
+            }
+
+            if i == 0 {
+                send_json(&mut c3, &json!({
+                    "id": "finish-utf8", "type": "write",
+                    "payload": { "sessionId": sid, "data": "\n" }
+                }));
+                assert_eq!(read_json_line(&mut r3)["ok"], true);
+                let utf8_deadline = Instant::now() + Duration::from_secs(5);
+                loop {
+                    send_json(&mut c3, &json!({
+                        "id": "utf8", "type": "getSnapshot", "payload": { "sessionId": sid }
+                    }));
+                    let response = read_json_line(&mut r3);
+                    let snapshot = response["payload"]["snapshot"]["snapshotAnsi"].as_str().unwrap();
+                    if snapshot.contains("中") {
+                        assert!(!snapshot.contains("\u{fffd}"));
+                        break;
+                    }
+                    assert!(Instant::now() < utf8_deadline, "split UTF-8 lost: {snapshot}");
+                    thread::sleep(Duration::from_millis(20));
+                }
+                send_json(&mut c3, &json!({
+                    "id": "utf8-output", "type": "takePendingOutput", "payload": { "sessionId": sid }
+                }));
+                let response = read_json_line(&mut r3);
+                let output: String = response["payload"]["records"].as_array().unwrap().iter()
+                    .filter_map(|record| record["data"].as_str()).collect();
+                assert!(output.contains("中"), "split UTF-8 lost from stream: {output}");
+                assert!(!output.contains("\u{fffd}"));
             }
 
             // Resize adopted PTY + write a command proving the EXACT same shell process is alive!

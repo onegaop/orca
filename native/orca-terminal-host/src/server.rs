@@ -76,6 +76,23 @@ struct AgentSessionOwnerRecord {
     surface: Value,
     generation: String,
     pty_id: String,
+    incarnation_id: String,
+}
+
+impl AgentSessionOwnerRecord {
+    fn owns(&self, pty_id: &str, incarnation_id: &str) -> bool {
+        self.pty_id == pty_id && self.incarnation_id == incarnation_id
+    }
+
+    fn binding(&self) -> Value {
+        json!({
+            "claim": self.claim,
+            "generation": self.generation,
+            "phase": "live",
+            "ptyId": self.pty_id,
+            "surface": self.surface,
+        })
+    }
 }
 
 struct DaemonState {
@@ -206,7 +223,7 @@ impl DaemonState {
             }
         }
         if let Ok(mut owners) = self.agent_session_owners.lock() {
-            owners.retain(|_, rec| rec.pty_id != session_id);
+            owners.retain(|_, rec| !rec.owns(session_id, incarnation_id));
         }
         if let Ok(mut tombstones) = self.exited_tombstones.lock() {
             if tombstones.len() >= MAX_EXITED_TOMBSTONES {
@@ -219,11 +236,11 @@ impl DaemonState {
         }
     }
 
-    fn has_agent_owner_for_pty(&self, session_id: &str) -> bool {
+    fn has_agent_owner_for_pty(&self, session_id: &str, incarnation_id: &str) -> bool {
         self.agent_session_owners
             .lock()
             .ok()
-            .is_some_and(|owners| owners.values().any(|rec| rec.pty_id == session_id))
+            .is_some_and(|owners| owners.values().any(|rec| rec.owns(session_id, incarnation_id)))
     }
 
     fn has_exited_tombstone(&self, session_id: &str, incarnation_id: Option<&str>) -> bool {
@@ -575,7 +592,8 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
                     }
                     Ok(None) => {
                         let mut adopted = HashMap::with_capacity(staged.len());
-                        for (fd, meta) in staged {
+                        let mut claimed = HashMap::new();
+                        for (fd, mut meta) in staged {
                             let sid = meta.session_id.clone();
                             if adopted.contains_key(&sid) {
                                 let _ = write_ndjson_line(
@@ -583,6 +601,41 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
                                     &json!({ "ok": false, "sessionId": sid, "error": "duplicate session" }),
                                 );
                                 return;
+                            }
+                            for owner in std::mem::take(&mut meta.agent_owners) {
+                                let ensure = AgentSessionEnsureRequest {
+                                    claim: owner.claim,
+                                    surface: owner.surface,
+                                };
+                                let Ok(key) = validate_agent_session_ensure(&ensure)
+                                    .and_then(|key| {
+                                        if owner.pty_id == sid && !owner.generation.is_empty() {
+                                            Ok(key)
+                                        } else {
+                                            Err("invalid agent owner")
+                                        }
+                                    })
+                                else {
+                                    let _ = write_ndjson_line(
+                                        &mut writer,
+                                        &json!({ "ok": false, "sessionId": sid, "error": "invalid agent owner" }),
+                                    );
+                                    return;
+                                };
+                                let record = AgentSessionOwnerRecord {
+                                    claim: ensure.claim,
+                                    surface: ensure.surface,
+                                    generation: owner.generation,
+                                    pty_id: sid.clone(),
+                                    incarnation_id: meta.incarnation_id.clone(),
+                                };
+                                if claimed.insert(key, record).is_some() {
+                                    let _ = write_ndjson_line(
+                                        &mut writer,
+                                        &json!({ "ok": false, "sessionId": sid, "error": "duplicate agent owner" }),
+                                    );
+                                    return;
+                                }
                             }
                             let state_sink = state.clone();
                             let sink: StreamSink = Arc::new(move |ev| state_sink.broadcast(ev));
@@ -622,6 +675,16 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
                             );
                             return;
                         }
+                        let Ok(mut owners) = state.agent_session_owners.lock() else {
+                            return;
+                        };
+                        if claimed.keys().any(|key| owners.contains_key(key)) {
+                            let _ = write_ndjson_line(
+                                &mut writer,
+                                &json!({ "ok": false, "error": "agent owner already exists" }),
+                            );
+                            return;
+                        }
                         if write_ndjson_line(
                             &mut writer,
                             &json!({ "ok": true, "adopted": adopted.len() }),
@@ -635,6 +698,8 @@ fn handle_connection(stream: DaemonStream, state: Arc<DaemonState>) {
                             sessions.insert(id, session);
                             readers.push(activate);
                         }
+                        owners.extend(claimed);
+                        drop(owners);
                         drop(sessions);
                         drop(spawn_gate);
                         for activate in readers {
@@ -838,7 +903,7 @@ fn dispatch_rpc(
                         .lock()
                         .ok()
                         .and_then(|map| map.get(&owner.pty_id).cloned())
-                        .filter(|s| s.is_alive());
+                        .filter(|s| s.is_alive() && owner.owns(&s.session_id, &s.incarnation_id));
                     if let Some(existing) = adopted_session {
                         existing.attach_client(client_id, conn_id);
                         let mut out = existing.create_or_attach_payload(false);
@@ -866,6 +931,7 @@ fn dispatch_rpc(
                                 surface: ensure.surface,
                                 generation: Uuid::new_v4().to_string(),
                                 pty_id: existing.session_id.clone(),
+                                incarnation_id: existing.incarnation_id.clone(),
                             };
                             if let Ok(mut owners) = state.agent_session_owners.lock() {
                                 owners.insert(claim_key, owner.clone());
@@ -918,6 +984,7 @@ fn dispatch_rpc(
                     surface: ensure.surface,
                     generation: Uuid::new_v4().to_string(),
                     pty_id: session.session_id.clone(),
+                    incarnation_id: session.incarnation_id.clone(),
                 };
                 if let Ok(mut owners) = state.agent_session_owners.lock() {
                     owners.insert(claim_key, owner.clone());
@@ -1029,7 +1096,7 @@ fn dispatch_rpc(
                     }
                     if require_no_agent
                         && (existing.launch_agent.is_some()
-                            || state.has_agent_owner_for_pty(session_id))
+                            || state.has_agent_owner_for_pty(session_id, &existing.incarnation_id))
                     {
                         return (
                             Ok(json!({ "outcome": "refused", "reason": "claimed" })),
@@ -1042,10 +1109,11 @@ fn dispatch_rpc(
                             false,
                         );
                     }
+                    let incarnation_id = existing.incarnation_id.clone();
                     let removed = map.remove(session_id);
                     drop(map);
                     if let Ok(mut owners) = state.agent_session_owners.lock() {
-                        owners.retain(|_, rec| rec.pty_id != session_id);
+                        owners.retain(|_, rec| !rec.owns(session_id, &incarnation_id));
                     }
                     if let Some(s) = removed {
                         s.kill();
@@ -1087,7 +1155,23 @@ fn dispatch_rpc(
             let sessions: Vec<_> = state
                 .sessions
                 .lock()
-                .map(|m| m.values().map(|s| s.session_info()).collect())
+                .map(|map| {
+                    let owners = state.agent_session_owners.lock().ok();
+                    map.values()
+                        .map(|session| {
+                            let bindings = owners
+                                .iter()
+                                .flat_map(|owners| owners.values())
+                                .filter(|owner| {
+                                    session.is_alive()
+                                        && owner.owns(&session.session_id, &session.incarnation_id)
+                                })
+                                .map(AgentSessionOwnerRecord::binding)
+                                .collect();
+                            session.session_info(bindings)
+                        })
+                        .collect()
+                })
                 .unwrap_or_default();
             (
                 Ok(json!({ "sessions": sessions, "liveRelays": 0, "runningRelays": 0 })),
@@ -1258,7 +1342,19 @@ fn dispatch_rpc(
             let mut prepared = Vec::with_capacity(sessions.len());
             let mut prepared_sessions: Vec<Arc<PtySession>> = Vec::with_capacity(sessions.len());
             for session in sessions {
-                if let Some((fd, meta)) = session.prepare_handover() {
+                if let Some((fd, mut meta)) = session.prepare_handover() {
+                    if let Ok(owners) = state.agent_session_owners.lock() {
+                        meta.agent_owners = owners
+                            .values()
+                            .filter(|owner| owner.owns(&session.session_id, &session.incarnation_id))
+                            .map(|owner| crate::handover::HandoverAgentOwner {
+                                claim: owner.claim.clone(),
+                                surface: owner.surface.clone(),
+                                generation: owner.generation.clone(),
+                                pty_id: owner.pty_id.clone(),
+                            })
+                            .collect();
+                    }
                     prepared.push((fd, meta));
                     prepared_sessions.push(session);
                 } else if session.is_alive() {
@@ -1412,13 +1508,7 @@ fn validate_agent_session_ensure(req: &AgentSessionEnsureRequest) -> Result<Stri
 fn agent_session_ensure_result(disposition: &str, owner: &AgentSessionOwnerRecord) -> Value {
     json!({
         "disposition": disposition,
-        "owner": {
-            "claim": owner.claim,
-            "generation": owner.generation,
-            "phase": "live",
-            "ptyId": owner.pty_id,
-            "surface": owner.surface
-        }
+        "owner": owner.binding()
     })
 }
 

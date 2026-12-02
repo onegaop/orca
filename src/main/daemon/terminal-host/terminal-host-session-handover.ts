@@ -1,4 +1,5 @@
 import { spawnProcess } from '@orca/process-host'
+import type { ClaimedAgentPtyOwnerRegistry } from '../../../shared/agent-session/lifecycle/leases/claimed-agent-pty-owner'
 import type { Session } from '../sessions/session'
 
 /** Transfers all live Unix PTY master FDs to a target `orca-terminal-host` via SCM_RIGHTS without killing children. */
@@ -6,7 +7,8 @@ export async function exportTerminalHostSessions(
   sessions: Map<string, Session>,
   targetSocketPath: string,
   targetToken: string,
-  senderBinPath?: string
+  senderBinPath: string | undefined,
+  agentSessionOwners: ClaimedAgentPtyOwnerRegistry
 ): Promise<{ exported: number; sessionIds: string[] }> {
   if (process.platform === 'win32') {
     throw new Error('Live PTY FD handover is only supported on Unix')
@@ -49,7 +51,8 @@ export async function exportTerminalHostSessions(
           scrollbackAnsi: snap?.scrollbackAnsi ?? '',
           rehydrateSequences: snap?.rehydrateSequences ?? '',
           pendingEscapeTailAnsi: snap?.pendingEscapeTailAnsi ?? '',
-          outputSequence: snap?.outputSequence ?? 0
+          outputSequence: snap?.outputSequence ?? 0,
+          agentOwners: agentSessionOwners.listForPty(session.sessionId)
         }
       })
     }
@@ -97,6 +100,7 @@ export async function exportTerminalHostSessions(
   for (const item of prepared) {
     sessionIds.push(item.session.sessionId)
     sessions.delete(item.session.sessionId)
+    agentSessionOwners.release(item.session.sessionId)
     item.session.finishHandover()
   }
   return { exported: sessionIds.length, sessionIds }
