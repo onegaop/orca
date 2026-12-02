@@ -50,7 +50,7 @@ function BotPanelFace({
     bot.avatarColor,
     wornBotOutfit(bot.avatarOutfit)
   )
-  if (!folded && animatedPack?.active) {
+  if (!folded && animatedPack) {
     return <BotAvatar bot={bot} className={FACE_CLASS} />
   }
   return (

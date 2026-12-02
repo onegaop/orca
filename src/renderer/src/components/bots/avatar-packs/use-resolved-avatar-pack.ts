@@ -1,7 +1,10 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useAppStore } from '@/store'
 import { parseBotAvatar } from '../../../../../shared/bot-avatar'
-import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 import {
   resolveAvatarPackCharacterIndex,
   resolveAvatarPackId,
@@ -19,12 +22,10 @@ function hashBotId(str: string): number {
   return Math.abs(hash)
 }
 
-export type ResolvedAvatarPack = {
-  active: boolean
-  pack: string
-  charIndex: number
-  state: AvatarAnimationState
-}
+type ResolvedAvatarPack = { state: AvatarAnimationState } & (
+  | { source: 'paired' }
+  | { source: 'local'; pack: string; charIndex: number }
+)
 
 export function useResolvedAvatarPack(
   bot: {
@@ -41,22 +42,23 @@ export function useResolvedAvatarPack(
   const defaultPack = settings?.avatarDefaultPack
 
   const parsed = parseBotAvatar(bot.avatar ?? null)
-  const web = isWebClientLocation()
+  const paired =
+    (bot.hostId ?? LOCAL_EXECUTION_HOST_ID) !== LOCAL_EXECUTION_HOST_ID || isWebClientLocation()
   const wantsPack =
-    parsed?.kind === 'avatar-pack' || (!web && packsEnabled && parsed?.kind !== 'upload')
-  const { catalog } = useAvatarPackCatalog(wantsPack)
+    parsed?.kind === 'avatar-pack' || (!paired && packsEnabled && parsed?.kind !== 'upload')
+  const { catalog } = useAvatarPackCatalog(wantsPack && !paired)
   const liveState = useBotAnimationState(bot, wantsPack && animationState === undefined)
   const state = animationState ?? liveState
 
+  if (paired) {
+    return parsed?.kind === 'avatar-pack' ? { source: 'paired', state } : null
+  }
   if (parsed?.kind === 'avatar-pack') {
-    if (web) {
-      return { active: true, pack: parsed.pack, charIndex: parsed.charIndex, state }
-    }
     if (!catalog || !catalog[parsed.pack]) {
       return null
     }
     return {
-      active: true,
+      source: 'local',
       pack: parsed.pack,
       charIndex: resolveAvatarPackCharacterIndex(catalog, parsed.pack, parsed.charIndex),
       state
@@ -69,7 +71,7 @@ export function useResolvedAvatarPack(
       return null
     }
     return {
-      active: true,
+      source: 'local',
       pack,
       charIndex: resolveAvatarPackCharacterIndex(catalog, pack, hashBotId(bot.id)),
       state

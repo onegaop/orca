@@ -1,6 +1,7 @@
 // Each listed host's last bot list, held apart from bot-catalog so store code can read it without importing the store.
 import type { Bot } from '../../../shared/bot-types'
 import type { BotListWait, BotListWaits } from '../../../shared/bots/bot-list-waits'
+import type { BotSquad } from '../../../shared/bots/bot-squads'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -11,6 +12,7 @@ import type { BotNeedsYouCounts } from '../../../shared/bots/bot-change-scope'
 import {
   botHostEntryFacts,
   emptyBotHostEntry,
+  projectBotHostSquads,
   sameBotHostEntryFacts,
   stampBotHostEntries,
   startingBotHostEntry,
@@ -32,6 +34,7 @@ const hosts = new Map<ExecutionHostId, BotHostEntry>([
 let hostIds: readonly ExecutionHostId[] = [...hosts.keys()]
 let liveHostIds: readonly ExecutionHostId[] = hostIds
 let flattened: readonly Bot[] = []
+let pairedSquads: readonly BotSquad[] = []
 // Paired servers whose Orca is too old to list bots, for the sidebar's update line.
 let updateNeeded: readonly ExecutionHostId[] = []
 
@@ -45,6 +48,13 @@ function reflatten(): void {
     hostIds.length === 1
       ? (entryOf(hostIds[0])?.bots ?? [])
       : hostIds.flatMap((id) => entryOf(id)?.bots ?? [])
+  const nextSquads = hostIds.flatMap((id) => entryOf(id)?.squads ?? [])
+  if (
+    nextSquads.length !== pairedSquads.length ||
+    nextSquads.some((squad, i) => squad !== pairedSquads[i])
+  ) {
+    pairedSquads = nextSquads
+  }
 }
 
 /** A bot a host answered with, stamped with that host, as its listing would. */
@@ -59,6 +69,7 @@ export function publishBots(
     threadReplies: boolean
     webhooks: boolean | undefined
     waits?: BotListWaits
+    squads?: unknown
     needsYou?: Readonly<Record<string, number>>
     needsYouOthersLast?: Readonly<Record<string, number>>
     needsYouAt?: number
@@ -80,6 +91,9 @@ export function publishBots(
     entry.threadReplies = answer.threadReplies
     entry.webhooks = answer.webhooks
     entry.waits = reuseEqualJson(entry.waits, answer.waits ?? {})
+    if (hostId !== LOCAL_EXECUTION_HOST_ID) {
+      entry.squads = reuseEqualJson(entry.squads, projectBotHostSquads(hostId, answer.squads))
+    }
     if (!answer.needsYou) {
       // An older host never counts; this host counted before, so its count failed: keep the last.
       if (entry.needsYouAt === undefined) {
@@ -109,7 +123,8 @@ export function publishBots(
       webhooks: entry.webhooks,
       connectorNeedsSignIn: entry.connectorNeedsSignIn,
       connectorStatus: entry.connectorStatus,
-      waits: entry.waits
+      waits: entry.waits,
+      squads: entry.squads
     })
   }
   reflatten()
@@ -269,6 +284,10 @@ export function subscribeToBotChanges(listener: () => void): () => void {
 /** Every listed host's bots, for code outside React; the sidebar keeps them loaded. */
 export function readBots(): readonly Bot[] {
   return flattened
+}
+
+export function readPairedBotSquads(): readonly BotSquad[] {
+  return pairedSquads
 }
 
 const NO_HOST_BOTS: readonly Bot[] = []

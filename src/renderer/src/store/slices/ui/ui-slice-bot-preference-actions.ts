@@ -1,4 +1,5 @@
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
+import { readPairedBotSquads } from '@/lib/bot-catalog-snapshot'
 import { normalizeSidebarBotsHeight } from '../../../../../shared/sidebar-bots-height'
 import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../../../shared/bots/bot-sidebar-view'
 import { botChatFoldKey, withBotChatFold } from '../../../../../shared/bots/bot-chat-tree'
@@ -34,7 +35,10 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
     botSquads: [],
     setBotSquads: (squads) => {
       const normalized = normalizeBotSquads(squads)
-      const botSquadFolds = pruneBotSquadFolds(get().botSquadFolds, normalized)
+      const botSquadFolds = pruneBotSquadFolds(get().botSquadFolds, [
+        ...normalized,
+        ...readPairedBotSquads()
+      ])
       set({ botSquads: normalized, botSquadFolds })
       window.api.ui.set({ botSquads: normalized, botSquadFolds }).catch(console.error)
     },

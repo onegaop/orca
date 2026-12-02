@@ -13,7 +13,8 @@ import {
   getActiveSidebarWorkspaceId
 } from '../../../../shared/workspace/identity/workspace-scope'
 import { botGroupMemberBots } from '../../../../shared/bots/bot-sidebar-entries'
-import { squadIdForEntryKey } from '../../../../shared/bots/bot-squads'
+import { isPairedBotSquad } from '@/lib/bot-catalog-host-entry'
+import { unfoldBotSidebarSquad, useBotSidebarSquads } from './bot-sidebar-squad-source'
 import { botSidebarEntryKey, getHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
 import { BotSidebarDragFrame, BotSidebarEntry, type BotSidebarEntryDrag } from './BotSidebarEntry'
 import { BotGroupRow } from './BotGroupRow'
@@ -85,7 +86,7 @@ export function SidebarBotsSection({
   const [editingGroup, setEditingGroup] = useState<BotGroup | 'new' | null>(null)
   const [editingSquad, setEditingSquad] = useState<BotSquadDialogMode | null>(null)
   const [pendingRenameKey, setPendingRenameKey] = useState<string | null>(null)
-  const squads = useAppStore((s) => s.botSquads)
+  const squads = useBotSidebarSquads()
   const toggleBotSquadFold = useAppStore((s) => s.toggleBotSquadFold)
   // Bots and groups share one list and one order; the folded header shows bots only.
   const savedEntries = useMemo(
@@ -132,7 +133,7 @@ export function SidebarBotsSection({
     () => new Map(facts.map((fact) => [botSidebarEntryKey(fact.bot), fact])),
     [facts]
   )
-  const displayRows = useBotSidebarSquadRows(savedEntries, savedHomeWorkers, factsByBotKey)
+  const displayRows = useBotSidebarSquadRows(savedEntries, squads, savedHomeWorkers, factsByBotKey)
   const preview = summarizeBotPreview(facts)
   const { drag, dragIndexById } = useBotSidebarDrag(displayRows, listRef)
   const { openOrCreateSquadChat, removeSquad } = useBotSquadActions({
@@ -148,10 +149,7 @@ export function SidebarBotsSection({
       if (store.collapsedGroups.has(BOTS_GROUP_KEY)) {
         toggleCollapsedGroup(BOTS_GROUP_KEY)
       }
-      const containingSquadId = squadIdForEntryKey(store.botSquads, entryKey)
-      if (containingSquadId && store.botSquadFolds[containingSquadId] === 'folded') {
-        store.setBotSquadFold(containingSquadId, 'open')
-      }
+      unfoldBotSidebarSquad(entryKey)
     },
     [toggleCollapsedGroup]
   )
@@ -288,6 +286,7 @@ export function SidebarBotsSection({
                           }
                         : undefined
                     if (entry.kind === 'squad') {
+                      const paired = isPairedBotSquad(entry.squad.id)
                       const squadMembers = entry.members.map((member) => member.bot)
                       const squadGroup = entry.linkedGroup?.group ?? null
                       return (
@@ -300,20 +299,27 @@ export function SidebarBotsSection({
                             summary={entry.summary}
                             dragHandle={entryDrag !== undefined}
                             onToggleFold={() => toggleBotSquadFold(entry.squad.id)}
-                            onOpenSquadChat={() =>
-                              void openOrCreateSquadChat(entry.squad, squadGroup, bots)
+                            onOpenSquadChat={
+                              !paired || entry.squad.groupKey
+                                ? () => void openOrCreateSquadChat(entry.squad, squadGroup, bots)
+                                : undefined
                             }
-                            onManageMembers={() =>
-                              setEditingSquad({ kind: 'edit', squad: entry.squad })
+                            onManageMembers={
+                              paired
+                                ? undefined
+                                : () => setEditingSquad({ kind: 'edit', squad: entry.squad })
                             }
-                            onRename={() =>
-                              setEditingSquad({
-                                kind: 'edit',
-                                squad: entry.squad,
-                                focusName: true
-                              })
+                            onRename={
+                              paired
+                                ? undefined
+                                : () =>
+                                    setEditingSquad({
+                                      kind: 'edit',
+                                      squad: entry.squad,
+                                      focusName: true
+                                    })
                             }
-                            onDelete={() => removeSquad(entry.squad)}
+                            onDelete={paired ? undefined : () => removeSquad(entry.squad)}
                           />
                         </BotSidebarDragFrame>
                       )
@@ -327,7 +333,10 @@ export function SidebarBotsSection({
                         <BotGroupRow
                           group={entry.group}
                           home={entry.home}
-                          members={botGroupMemberBots(entry.group, bots)}
+                          members={botGroupMemberBots(
+                            entry.group,
+                            bots.filter((bot) => bot.hostId === entry.group.hostId)
+                          )}
                           isActive={activeGroupId === entry.group.id}
                           onOpen={onOpenBot}
                           onManageMembers={() => setEditingGroup(entry.group)}

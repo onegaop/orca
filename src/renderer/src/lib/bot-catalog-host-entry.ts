@@ -9,6 +9,7 @@ import { readKeptBotHostList } from './bot-host-kept-lists'
 import { reuseEqualJson } from '../../../shared/reuse-equal-json'
 import type { BotNeedsYouCounts } from '../../../shared/bots/bot-change-scope'
 import type { ConnectorCloudStatus } from '../../../shared/bots/connector-cloud-status'
+import { normalizeBotSquads, type BotSquad } from '../../../shared/bots/bot-squads'
 
 /** What a host's bots.list says of its link to Orca Cloud. */
 export type BotHostConnectorStatus = ConnectorCloudStatus
@@ -19,6 +20,7 @@ export type BotHostState = 'live' | 'offline'
 export type BotHostEntry = {
   state: BotHostState
   bots: readonly Bot[]
+  squads: readonly BotSquad[]
   // Until the first full read, an empty list says nothing about whether the host has a bot. A list kept
   // from an earlier launch shows, but only this session's read says a bot missing from it is gone.
   listed: 'pending' | 'kept' | 'read' | 'failed'
@@ -47,6 +49,7 @@ export function emptyBotHostEntry(state: BotHostState): BotHostEntry {
   return {
     state,
     bots: [],
+    squads: [],
     listed: 'pending',
     threadReplies: false,
     webhooks: undefined,
@@ -67,6 +70,25 @@ export function stampBotHostEntries(hostId: ExecutionHostId, bots: readonly Bot[
       bots.map((bot) => ({ ...bot, hostId }) as Bot)
 }
 
+/** A paired host can only speak for rows that it owns. */
+export function projectBotHostSquads(hostId: ExecutionHostId, squads: unknown): BotSquad[] {
+  const prefix = `${LOCAL_EXECUTION_HOST_ID}/`
+  const project = (key: string): string[] =>
+    key.startsWith(prefix) && key.length > prefix.length
+      ? [`${hostId}/${key.slice(prefix.length)}`]
+      : []
+  return normalizeBotSquads(squads).map(({ id, memberKeys, groupKey, ...squad }) => ({
+    ...squad,
+    id: `${hostId}/${id}`,
+    memberKeys: memberKeys.flatMap(project),
+    groupKey: groupKey ? (project(groupKey)[0] ?? null) : null
+  }))
+}
+
+export function isPairedBotSquad(id: string): boolean {
+  return id.startsWith('runtime:') && id.includes('/')
+}
+
 /** A paired server first listed this session starts from its kept last read, if any. */
 export function startingBotHostEntry(hostId: ExecutionHostId, state: BotHostState): BotHostEntry {
   const kept = hostId === LOCAL_EXECUTION_HOST_ID ? null : readKeptBotHostList(hostId)
@@ -74,6 +96,7 @@ export function startingBotHostEntry(hostId: ExecutionHostId, state: BotHostStat
     ? {
         state,
         bots: stampBotHostEntries(hostId, kept.bots),
+        squads: kept.squads,
         listed: 'kept',
         threadReplies: kept.threadReplies,
         webhooks: kept.webhooks,
@@ -111,6 +134,7 @@ export function takeBotHostNeedsYou(
 export function botHostEntryFacts(entry: BotHostEntry): unknown[] {
   return [
     entry.bots,
+    entry.squads,
     entry.listed,
     entry.threadReplies,
     entry.webhooks,

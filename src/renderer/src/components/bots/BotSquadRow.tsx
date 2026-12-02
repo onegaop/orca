@@ -43,14 +43,16 @@ export function BotSquadRow({
   summary: BotSquadSummary
   dragHandle?: boolean
   onToggleFold: () => void
-  onOpenSquadChat: () => void
-  onManageMembers: () => void
-  onRename: () => void
-  onDelete: () => void
+  onOpenSquadChat?: () => void
+  onManageMembers?: () => void
+  onRename?: () => void
+  onDelete?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const hasLinkedChat = linkedGroup !== null || Boolean(squad.groupKey)
-  const canOpenChat = hasLinkedChat || members.length >= 2 || squad.memberKeys.length >= 2
+  const canOpenChat =
+    onOpenSquadChat && (hasLinkedChat || members.length >= 2 || squad.memberKeys.length >= 2)
+  const canEdit = onManageMembers && onRename && onDelete
   const chatActionLabel = hasLinkedChat
     ? t('bots.squads.openChat', 'Open Squad Chat')
     : t('bots.squads.startChat', 'Start Squad Chat')
@@ -170,30 +172,36 @@ export function BotSquadRow({
         </div>
       </ContextMenuTrigger>
 
-      <ContextMenuContent className="w-52">
-        {canOpenChat ? (
-          <>
-            <ContextMenuItem onSelect={onOpenSquadChat}>
-              <MessageSquare className="size-3.5" />
-              {chatActionLabel}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-          </>
-        ) : null}
-        <ContextMenuItem onSelect={onManageMembers}>
-          <Users className="size-3.5" />
-          {t('bots.squads.manageMembers', 'Manage members…')}
-        </ContextMenuItem>
-        <ContextMenuItem onSelect={onRename}>
-          <Pencil className="size-3.5" />
-          {t('bots.squads.rename', 'Rename squad…')}
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem variant="destructive" onSelect={onDelete}>
-          <Trash2 className="size-3.5" />
-          {t('bots.squads.delete', 'Delete squad')}
-        </ContextMenuItem>
-      </ContextMenuContent>
+      {canOpenChat || canEdit ? (
+        <ContextMenuContent className="w-52">
+          {canOpenChat ? (
+            <>
+              <ContextMenuItem onSelect={onOpenSquadChat}>
+                <MessageSquare className="size-3.5" />
+                {chatActionLabel}
+              </ContextMenuItem>
+              {canEdit ? <ContextMenuSeparator /> : null}
+            </>
+          ) : null}
+          {canEdit ? (
+            <>
+              <ContextMenuItem onSelect={onManageMembers}>
+                <Users className="size-3.5" />
+                {t('bots.squads.manageMembers', 'Manage members…')}
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={onRename}>
+                <Pencil className="size-3.5" />
+                {t('bots.squads.rename', 'Rename squad…')}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem variant="destructive" onSelect={onDelete}>
+                <Trash2 className="size-3.5" />
+                {t('bots.squads.delete', 'Delete squad')}
+              </ContextMenuItem>
+            </>
+          ) : null}
+        </ContextMenuContent>
+      ) : null}
     </ContextMenu>
   )
 }
