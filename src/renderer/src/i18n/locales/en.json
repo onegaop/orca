@@ -9778,7 +9778,13 @@
           "506f2acf7a": "Resetting access...",
           "statusGranted": "Granted",
           "statusUnsupported": "macOS only",
-          "statusNotEnabled": "Not enabled"
+          "statusNotEnabled": "Not enabled",
+          "revealHelperFailed": "Could not reveal Orca Computer Use in Finder",
+          "copyHelperPathSuccess": "Copied Orca Computer Use path. Click + in System Settings, press ⌘⇧G, and paste.",
+          "copyHelperPathFailed": "Could not copy Orca Computer Use path",
+          "manualFallbackHint": "Can't drag into System Settings? Show Orca Computer Use in Finder or copy its path, then click + and press ⌘⇧G to paste.",
+          "showInFinderButton": "Show in Finder",
+          "copyPathButton": "Copy path"
         },
         "DeveloperPermissionsPane": {
           "4c17304beb": "Refresh",
@@ -9842,7 +9848,10 @@
           "a162df27d5": "Test connection",
           "91f887e323": "USB devices",
           "b8cd05701d": "Open settings",
-          "515baa0f5c": "Screen recording"
+          "515baa0f5c": "Screen recording",
+          "localNetworkBelowMacos15Note": "macOS 14 and earlier do not require a separate Local Network privacy permission; local network access is allowed by default.",
+          "localNetworkNotRequiredNotice": "macOS 14 and earlier do not require Local Network permission",
+          "statusNotRequiredBelowMacos15": "Not required (< macOS 15)"
         },
         "ExperimentalPane": {
           "a20d5ea365": "Keeps a pane-level highlight visible after terminal bell or agent-completion events until you interact with that pane. Experimental while we tune the signal.",

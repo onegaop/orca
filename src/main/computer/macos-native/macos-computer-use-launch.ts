@@ -4,6 +4,10 @@ import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { cloneMacTree } from '../../filesystem/macos-tree-clone'
 import { RuntimeClientError } from '../runtime-client-error'
+import {
+  extractLaunchctlFailureSummary,
+  formatMacOSComputerUseLaunchError
+} from './macos-computer-use-launch-diagnostics'
 import { macOSComputerUseExecutable } from './macos-native-provider-paths'
 
 const JOB_TIMEOUT_MS = 5_000
@@ -29,9 +33,12 @@ export async function materializeMacOSComputerUseApp(source: string): Promise<st
   })
   const hash = /^CDHash=([a-f0-9]{40})$/m.exec(signature.stderr)?.[1]
   if (signature.code !== 0 || !hash) {
+    const detail = signature.stderr.trim()
     throw new RuntimeClientError(
       'accessibility_error',
-      'Could not identify the Computer Use app signature'
+      detail
+        ? `Could not identify the Computer Use app signature: ${detail}`
+        : 'Could not identify the Computer Use app signature'
     )
   }
   const directory = join(root, hash)
@@ -74,11 +81,24 @@ async function verifyCopy(bundle: string, hash: string): Promise<void> {
     maxOutputBytes: 8192
   })
   if (verified.code !== 0) {
+    const detail = verified.stderr.trim()
     throw new RuntimeClientError(
       'accessibility_error',
-      'Could not verify the standalone Computer Use app signature'
+      detail
+        ? `Could not verify the standalone Computer Use app signature: ${detail}`
+        : 'Could not verify the standalone Computer Use app signature'
     )
   }
+}
+
+export async function hasMacOSQuarantineAttribute(appPath: string): Promise<boolean> {
+  const result = await runProcess({
+    program: '/usr/bin/xattr',
+    args: ['-p', 'com.apple.quarantine', appPath],
+    timeoutMs: JOB_TIMEOUT_MS,
+    maxOutputBytes: 1024
+  }).catch(() => null)
+  return result?.code === 0
 }
 
 async function isDirectory(path: string): Promise<boolean> {
@@ -89,7 +109,11 @@ export function startMacOSComputerUseJob(
   appPath: string,
   args: string[],
   directory: string
-): { started: Promise<void>; stop: () => Promise<void> } {
+): {
+  started: Promise<void>
+  stop: () => Promise<void>
+  inspectFailure: () => Promise<string | null>
+} {
   const domain = `gui/${process.getuid!()}`
   const label = `com.stablyai.orca.computer-use.session.${randomUUID()}`
   const service = `${domain}/${label}`
@@ -120,13 +144,28 @@ export function startMacOSComputerUseJob(
       }),
       { mode: 0o600, flag: 'wx' }
     )
-    await runJobCommand('/usr/bin/plutil', ['-convert', 'xml1', jobPath], 'prepare')
+    await runJobCommand('/usr/bin/plutil', ['-convert', 'xml1', jobPath], 'prepare', appPath)
     bootstrapRequested = true
-    await runJobCommand('/bin/launchctl', ['bootstrap', domain, jobPath], 'start')
+    await runJobCommand('/bin/launchctl', ['bootstrap', domain, jobPath], 'start', appPath)
   })()
   process.once('exit', onExit)
   return {
     started,
+    inspectFailure: async () => {
+      if (!bootstrapRequested) {
+        return null
+      }
+      const status = await runProcess({
+        program: '/bin/launchctl',
+        args: ['print', service],
+        timeoutMs: 2_000,
+        maxOutputBytes: 8192
+      }).catch(() => null)
+      if (!status || status.code !== 0) {
+        return null
+      }
+      return extractLaunchctlFailureSummary(status.stdout)
+    },
     stop: () =>
       (stopping ??= started
         .catch(() => {})
@@ -150,7 +189,12 @@ export function startMacOSComputerUseJob(
   }
 }
 
-async function runJobCommand(program: string, args: string[], operation: string): Promise<void> {
+async function runJobCommand(
+  program: string,
+  args: string[],
+  operation: 'prepare' | 'start',
+  appPath: string
+): Promise<void> {
   const result = await runProcess({
     program,
     args,
@@ -158,9 +202,17 @@ async function runJobCommand(program: string, args: string[], operation: string)
     maxOutputBytes: 8192
   })
   if (result.code !== 0) {
+    const quarantined = operation === 'start' ? await hasMacOSQuarantineAttribute(appPath) : false
     throw new RuntimeClientError(
       'accessibility_error',
-      `Could not ${operation} the macOS Computer Use job: ${result.stderr.trim() || 'launch failed'}`
+      formatMacOSComputerUseLaunchError({
+        operation,
+        appPath,
+        stderr: result.stderr,
+        exitCode: result.code,
+        timedOut: result.timedOut,
+        quarantined
+      })
     )
   }
 }

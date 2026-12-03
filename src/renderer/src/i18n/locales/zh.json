@@ -8615,7 +8615,13 @@
           "statusGranted": "已授予",
           "statusUnsupported": "仅限 macOS",
           "statusNotEnabled": "未启用",
-          "794807aa21": "macOS 隐私与安全性已加入队列；较新的请求或重置可能会替换它"
+          "794807aa21": "macOS 隐私与安全性已加入队列；较新的请求或重置可能会替换它",
+          "revealHelperFailed": "无法在 Finder 中显示 Orca Computer Use",
+          "copyHelperPathSuccess": "已复制 Orca Computer Use 路径。请在系统设置点 + 后按 ⌘⇧G 粘贴添加。",
+          "copyHelperPathFailed": "无法复制 Orca Computer Use 路径",
+          "manualFallbackHint": "无法拖入系统设置？可在 Finder 中显示 Orca Computer Use 或复制路径，然后在系统设置点 + 并按 ⌘⇧G 粘贴添加。",
+          "showInFinderButton": "在 Finder 中显示",
+          "copyPathButton": "复制路径"
         },
         "DeveloperPermissionsPane": {
           "4c17304beb": "刷新",
@@ -8679,7 +8685,10 @@
           "a162df27d5": "测试连接",
           "91f887e323": "USB 设备",
           "b8cd05701d": "打开设置",
-          "515baa0f5c": "屏幕录制"
+          "515baa0f5c": "屏幕录制",
+          "localNetworkBelowMacos15Note": "macOS 14 及更早版本无需单独授予「本地网络」隐私权限，默认允许访问局域网。",
+          "localNetworkNotRequiredNotice": "macOS 14 及更早版本无需单独授予本地网络权限",
+          "statusNotRequiredBelowMacos15": "macOS 15 以下无需授权"
         },
         "ExperimentalPane": {
           "a20d5ea365": "在终端响铃或代理完成事件后保持窗格级突出显示可见，直到你与该窗格交互，我们在调整信号时进行实验",

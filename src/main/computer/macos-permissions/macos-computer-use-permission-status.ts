@@ -12,9 +12,11 @@ import {
   resolveMacOSComputerUseExecutablePath
 } from '../macos-native/macos-native-provider-paths'
 import {
+  hasMacOSQuarantineAttribute,
   materializeMacOSComputerUseApp,
   startMacOSComputerUseJob
 } from '../macos-native/macos-computer-use-launch'
+import { formatMacOSComputerUseLaunchError } from '../macos-native/macos-computer-use-launch-diagnostics'
 import { RuntimeClientError } from '../runtime-client-error'
 
 // Covers both settled TCC reads (up to ~2 s each, run in parallel) with room for a slow spawn.
@@ -120,7 +122,19 @@ async function readPermissionStatusFromHelper(
       }
       await delay(100)
     }
-    throw new RuntimeClientError('accessibility_error', 'Timed out checking permissions')
+    const [quarantined, serviceDetail] = await Promise.all([
+      hasMacOSQuarantineAttribute(appPath),
+      probe.inspectFailure()
+    ])
+    throw new RuntimeClientError(
+      'accessibility_error',
+      formatMacOSComputerUseLaunchError({
+        operation: 'status-timeout',
+        appPath,
+        quarantined,
+        serviceDetail
+      })
+    )
   } finally {
     try {
       await probe.stop()

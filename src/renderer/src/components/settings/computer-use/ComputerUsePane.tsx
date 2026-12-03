@@ -1,72 +1,27 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Accessibility, Camera, ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ExternalLink, RefreshCw, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import type {
   ComputerUsePermissionId,
-  ComputerUsePermissionState,
-  ComputerUsePermissionStatus
+  ComputerUsePermissionState
 } from '../../../../../shared/computer/computer-use-permissions-types'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { useAppStore } from '@/store/index'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { Button } from '../../ui/button'
 import { Badge } from '../../ui/badge'
+import { ComputerUseManualFallbackRow } from './ComputerUseManualFallbackRow'
 import { ComputerUseSkillSetupPanel } from './ComputerUseSkillSetupPanel'
+import {
+  COMPUTER_USE_PERMISSIONS,
+  computerUseStatusClass,
+  computerUseStatusLabel
+} from './computer-use-permission-definitions'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { COMPUTER_USE_SETTINGS_TARGET_ID } from './computer-use-search'
 import { translate } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
-
-type PermissionDefinition = {
-  id: ComputerUsePermissionId
-  labelKey: string
-  labelDefault: string
-  descriptionKey: string
-  descriptionDefault: string
-  icon: ReactNode
-}
-
-const PERMISSIONS: PermissionDefinition[] = [
-  {
-    id: 'accessibility',
-    labelKey: 'auto.components.settings.ComputerUsePane.6b5a2cd3a5',
-    labelDefault: 'Accessibility',
-    descriptionKey: 'auto.components.settings.ComputerUsePane.4d03dec2d0',
-    descriptionDefault: 'Read app interface trees and perform requested actions.',
-    icon: <Accessibility className="size-4" />
-  },
-  {
-    id: 'screenshots',
-    labelKey: 'auto.components.settings.ComputerUsePane.07bbe4c4cb',
-    labelDefault: 'Screenshots',
-    descriptionKey: 'auto.components.settings.ComputerUsePane.0c9a33f468',
-    descriptionDefault: 'Capture app windows so agents can inspect visual state.',
-    icon: <Camera className="size-4" />
-  }
-]
-
-function statusLabel(
-  status: ComputerUsePermissionStatus | undefined,
-  t: Translate = translate
-): string {
-  switch (status) {
-    case 'granted':
-      return t('auto.components.settings.ComputerUsePane.statusGranted', 'Granted')
-    case 'unsupported':
-      return t('auto.components.settings.ComputerUsePane.statusUnsupported', 'macOS only')
-    case 'not-granted':
-    case undefined:
-      return t('auto.components.settings.ComputerUsePane.statusNotEnabled', 'Not enabled')
-  }
-}
-
-function statusClass(status: ComputerUsePermissionStatus | undefined): string {
-  if (status === 'granted') {
-    return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-  }
-  return 'border-border bg-muted text-muted-foreground'
-}
+import { useTranslate } from '@/i18n/use-translate'
 
 export function ComputerUsePane(): React.JSX.Element {
   const t = useTranslate()
@@ -87,6 +42,7 @@ export function ComputerUsePane(): React.JSX.Element {
 function ComputerUseSetup(): React.JSX.Element {
   const t = useTranslate()
   const [platform, setPlatform] = useState<NodeJS.Platform | null>(null)
+  const [helperAppPath, setHelperAppPath] = useState<string | null>(null)
   const [states, setStates] = useState<ComputerUsePermissionState[]>([])
   const [loading, setLoading] = useState(true)
   const [pendingId, setPendingId] = useState<ComputerUsePermissionId | null>(null)
@@ -101,10 +57,10 @@ function ComputerUseSetup(): React.JSX.Element {
     () => new Map(states.map((state) => [state.id, state.status] as const)),
     [states]
   )
-  const grantedCount = PERMISSIONS.filter(
+  const grantedCount = COMPUTER_USE_PERMISSIONS.filter(
     (permission) => stateById.get(permission.id) === 'granted'
   ).length
-  const allGranted = grantedCount === PERMISSIONS.length
+  const allGranted = grantedCount === COMPUTER_USE_PERMISSIONS.length
   const checking = loading && states.length === 0
   const setupUnavailable = helperUnavailableReason !== null
   const resetAccessDisabled =
@@ -125,7 +81,7 @@ function ComputerUseSetup(): React.JSX.Element {
             'auto.components.settings.computerUseSummary.permissionsTitle',
             'Finish setup to use local apps.'
           )
-  const missingCount = PERMISSIONS.length - grantedCount
+  const missingCount = COMPUTER_USE_PERMISSIONS.length - grantedCount
   const summaryDescription = checking
     ? t(
         'auto.components.settings.computerUseSummary.checkingDescription',
@@ -176,7 +132,11 @@ function ComputerUseSetup(): React.JSX.Element {
       if (!mountedRef.current) {
         return
       }
+      if (result.helperAppPath) {
+        setHelperAppPath(result.helperAppPath)
+      }
       setPlatform(result.platform)
+      setHelperAppPath(result.helperAppPath)
       setStates(result.permissions)
       setHelperUnavailableReason(result.helperUnavailableReason)
     } catch (error) {
@@ -218,6 +178,9 @@ function ComputerUseSetup(): React.JSX.Element {
       const result = await window.api.computerUsePermissions.openSetup({ id })
       if (!mountedRef.current) {
         return
+      }
+      if (result.helperAppPath) {
+        setHelperAppPath(result.helperAppPath)
       }
       if (result.launchQueued) {
         toast.message(
@@ -280,7 +243,11 @@ function ComputerUseSetup(): React.JSX.Element {
       if (!mountedRef.current) {
         return
       }
+      if (result.helperAppPath) {
+        setHelperAppPath(result.helperAppPath)
+      }
       setPlatform(result.platform)
+      setHelperAppPath(result.helperAppPath)
       setStates(result.permissions)
       setHelperUnavailableReason(result.helperUnavailableReason)
       toast.message(
@@ -341,7 +308,7 @@ function ComputerUseSetup(): React.JSX.Element {
             </Button>
           </div>
 
-          {PERMISSIONS.map((permission) => {
+          {COMPUTER_USE_PERMISSIONS.map((permission) => {
             const status = stateById.get(permission.id)
             const pending = pendingId === permission.id
 
@@ -359,11 +326,11 @@ function ComputerUseSetup(): React.JSX.Element {
                         {t(permission.labelKey, permission.labelDefault)}
                       </span>
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${statusClass(
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${computerUseStatusClass(
                           status
                         )}`}
                       >
-                        {statusLabel(status, t)}
+                        {computerUseStatusLabel(status, t)}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -391,6 +358,13 @@ function ComputerUseSetup(): React.JSX.Element {
               </div>
             )
           })}
+          {!setupUnavailable && helperAppPath ? (
+            <ComputerUseManualFallbackRow
+              helperAppPath={helperAppPath}
+              disabled={resetting}
+              onHelperAppPathUpdated={setHelperAppPath}
+            />
+          ) : null}
           <button
             type="button"
             disabled={resetAccessDisabled}

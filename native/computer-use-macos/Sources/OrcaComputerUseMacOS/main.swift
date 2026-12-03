@@ -1663,6 +1663,11 @@ private func permissionStatusSnapshotSettled() -> PermissionStatusSnapshot {
     )
 }
 
+private func requestAccessibilityAccess() -> Bool {
+    let options = ["AXTrustedCheckOptionPrompt" as CFString: kCFBooleanTrue!] as CFDictionary
+    return AXIsProcessTrustedWithOptions(options)
+}
+
 private func requestScreenCaptureAccess() -> Bool {
     CGRequestScreenCaptureAccess()
 }
@@ -4117,7 +4122,7 @@ private final class PermissionWindowController: NSWindowController {
         terminateWhenDragAssistantCloses: Bool = false
     ) {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 300, height: 315),
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 356),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -4310,6 +4315,9 @@ private enum PermissionKind: CaseIterable {
         }
         switch self {
         case .accessibility:
+            // Why: prompting once registers Orca Computer Use in macOS Accessibility settings
+            // so users can toggle it directly even if drag-and-drop is rejected.
+            _ = requestAccessibilityAccess()
             openAccessibilitySettings()
         case .screenshots:
             _ = requestScreenCaptureAccess()
@@ -4418,6 +4426,9 @@ private final class PermissionView: NSView {
                     self?.showDragAssistant(permission)
                 })
             }
+            let fallbackRow = permissionFallbackActionsRow(appURL: appURL, copy: copy)
+            stack.addArrangedSubview(fallbackRow)
+            fallbackRow.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
 
         contentConstraints = [
@@ -4535,11 +4546,16 @@ private final class PermissionDragAssistantController: NSWindowController {
         let isVisible: Bool
     }
 
-    private static let systemSettingsBundleIdentifier = "com.apple.systempreferences"
+    private struct SettingsWindowObservation {
+        let window: SettingsWindowState?
+        let settingsAppRunning: Bool
+        let protectedOverlayActive: Bool
+    }
+
     private let fallbackVisibleFrame: NSRect?
     private let onRefreshPermissions: () -> Void
     private let onClose: () -> Void
-    private var hasSeenSettingsWindow = false
+    private var lifecycleTracker = PermissionAssistantLifecycleTracker()
     private var followTimer: Timer?
     private var isDismissed = false
     private var scheduledShowWorkItems: [DispatchWorkItem] = []
@@ -4552,7 +4568,7 @@ private final class PermissionDragAssistantController: NSWindowController {
         onClose: @escaping () -> Void
     ) {
         let window = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 390, height: 92),
+            contentRect: NSRect(x: 0, y: 0, width: 410, height: 152),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -4672,16 +4688,24 @@ private final class PermissionDragAssistantController: NSWindowController {
             followTimer = nil
             return
         }
-        let settingsWindow = systemSettingsWindowState()
-        if settingsWindow != nil {
-            hasSeenSettingsWindow = true
-        } else if hasSeenSettingsWindow {
+        let observation = systemSettingsWindowObservation()
+        let settingsWindow = observation.window
+        let action = lifecycleTracker.step(
+            .init(
+                settingsWindowPresent: settingsWindow != nil,
+                settingsWindowVisible: settingsWindow?.isVisible == true,
+                settingsAppRunning: observation.settingsAppRunning,
+                protectedOverlayActive: observation.protectedOverlayActive
+            )
+        )
+        // Why: System Settings can stay visible on one display while the user works on another,
+        // and password/Touch ID/open-panel sheets must never hide or terminate the assistant.
+        switch action {
+        case .terminate:
             NSApp.terminate(nil)
             return
-        }
-        // Why: System Settings can stay visible on one display while the user
-        // works on another; follow actual occlusion instead of app focus.
-        if let settingsWindow, settingsWindow.isVisible {
+        case .showAndFollow:
+            guard let settingsWindow else { return }
             onRefreshPermissions()
             guard !isDismissed else { return }
             positionNearSettingsWindow(settingsWindow.frame)
@@ -4691,14 +4715,20 @@ private final class PermissionDragAssistantController: NSWindowController {
             }
             guard !isDismissed else { return }
             window.orderFrontRegardless()
-        } else if window.isVisible {
-            window.orderOut(nil)
+        case .hide:
+            if window.isVisible {
+                window.orderOut(nil)
+            }
+        case .preserveCurrentVisibility:
+            if observation.protectedOverlayActive {
+                onRefreshPermissions()
+            }
         }
     }
 
     private func systemSettingsIsFrontmost() -> Bool {
         let bundleId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        return bundleId == Self.systemSettingsBundleIdentifier || bundleId == "com.apple.SystemSettings"
+        return PermissionSettingsWindowMatcher.isSystemSettingsBundleIdentifier(bundleId)
     }
 
     private func positionNearSettingsWindow(_ settingsFrame: NSRect) {
@@ -4732,29 +4762,66 @@ private final class PermissionDragAssistantController: NSWindowController {
     }
 
     private func systemSettingsWindowState() -> SettingsWindowState? {
-        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-            return nil
-        }
+        systemSettingsWindowObservation().window
+    }
+
+    private func systemSettingsWindowObservation() -> SettingsWindowObservation {
         let settingsProcessIdentifiers = Set(
-            NSRunningApplication.runningApplications(withBundleIdentifier: Self.systemSettingsBundleIdentifier)
-                .map(\.processIdentifier)
+            PermissionSettingsWindowMatcher.settingsBundleIdentifiers.flatMap { bundleId in
+                NSRunningApplication.runningApplications(withBundleIdentifier: bundleId)
+                    .map(\.processIdentifier)
+            }
         )
+        let protectedOverlayProcessIdentifiers = Set(
+            PermissionSettingsWindowMatcher.protectedOverlayBundleIdentifiers.flatMap { bundleId in
+                NSRunningApplication.runningApplications(withBundleIdentifier: bundleId)
+                    .map(\.processIdentifier)
+            }
+        )
+        let frontmostBundleId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        var protectedOverlayActive = PermissionSettingsWindowMatcher.isProtectedOverlayBundleIdentifier(
+            frontmostBundleId
+        )
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return SettingsWindowObservation(
+                window: nil,
+                settingsAppRunning: !settingsProcessIdentifiers.isEmpty,
+                protectedOverlayActive: protectedOverlayActive
+            )
+        }
+        let ownProcessIdentifier = ProcessInfo.processInfo.processIdentifier
         var occludingFrames: [NSRect] = []
+        var matchedWindow: SettingsWindowState?
         for windowInfo in windows {
+            let pid = windowInfo[kCGWindowOwnerPID as String] as? pid_t
+            if let pid, protectedOverlayProcessIdentifiers.contains(pid),
+               let frame = cgWindowFrame(windowInfo), frame.width > 0, frame.height > 0 {
+                protectedOverlayActive = true
+                continue
+            }
             guard let frame = cgWindowFrame(windowInfo), isNormalWindow(windowInfo), frame.width > 0, frame.height > 0 else {
                 continue
             }
+            if pid == ownProcessIdentifier {
+                continue
+            }
             // Why: kCGWindowOwnerName is UI-localized ("系统设置"), so match the Settings process by bundle id.
-            if let pid = windowInfo[kCGWindowOwnerPID as String] as? pid_t, settingsProcessIdentifiers.contains(pid),
+            if matchedWindow == nil,
+               let pid, settingsProcessIdentifiers.contains(pid),
                frame.width > 520, frame.height > 360 {
-                return SettingsWindowState(
+                matchedWindow = SettingsWindowState(
                     frame: appKitFrameForCGWindowFrame(frame),
                     isVisible: !isWindowFullyCovered(frame, by: occludingFrames)
                 )
+            } else if matchedWindow == nil {
+                occludingFrames.append(frame)
             }
-            occludingFrames.append(frame)
         }
-        return nil
+        return SettingsWindowObservation(
+            window: matchedWindow,
+            settingsAppRunning: !settingsProcessIdentifiers.isEmpty,
+            protectedOverlayActive: protectedOverlayActive
+        )
     }
 
     private func isNormalWindow(_ windowInfo: [String: Any]) -> Bool {
@@ -4906,9 +4973,16 @@ private final class PermissionDragAssistantView: NSView {
         let dragTile = DraggableAppTile(appURL: appURL)
         dragTile.translatesAutoresizingMaskIntoConstraints = false
 
+        let fallbackActions = permissionFallbackActionsRow(appURL: appURL, copy: copy)
+        let fallbackHint = label(copy.manualFallbackHint, size: 10.5, weight: .regular)
+        fallbackHint.textColor = PermissionPalette.secondaryText
+        fallbackHint.maximumNumberOfLines = 2
+
         addSubview(closeButton)
         addSubview(instruction)
         addSubview(dragTile)
+        addSubview(fallbackActions)
+        addSubview(fallbackHint)
 
         NSLayoutConstraint.activate([
             closeButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
@@ -4921,7 +4995,14 @@ private final class PermissionDragAssistantView: NSView {
             dragTile.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             dragTile.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
             dragTile.topAnchor.constraint(equalTo: instruction.bottomAnchor, constant: 8),
-            dragTile.heightAnchor.constraint(equalToConstant: 42)
+            dragTile.heightAnchor.constraint(equalToConstant: 42),
+            fallbackActions.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            fallbackActions.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            fallbackActions.topAnchor.constraint(equalTo: dragTile.bottomAnchor, constant: 8),
+            fallbackHint.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            fallbackHint.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            fallbackHint.topAnchor.constraint(equalTo: fallbackActions.bottomAnchor, constant: 6),
+            fallbackHint.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -10)
         ])
     }
 
@@ -4956,11 +5037,9 @@ private final class DraggableAppTile: NSView, NSDraggingSource {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        let item = NSPasteboardItem()
-        item.setString(appURL.absoluteString, forType: .fileURL)
-        item.setString(appURL.path, forType: .string)
-
-        let draggingItem = NSDraggingItem(pasteboardWriter: item)
+        // Why: NSURL as NSPasteboardWriting writes standard public.file-url, file-reference URL,
+        // and legacy NSFilenamesPboardType so System Settings/Preferences accepts the drop.
+        let draggingItem = NSDraggingItem(pasteboardWriter: appURL.standardizedFileURL as NSURL)
         let iconSize: CGFloat = 64
         let location = convert(event.locationInWindow, from: nil)
         let dragFrame = NSRect(
@@ -5034,6 +5113,57 @@ private enum PermissionPalette {
             return bestMatch == .darkAqua || bestMatch == .accessibilityHighContrastDarkAqua ? dark : light
         }
     }
+}
+
+@MainActor
+private func permissionFallbackActionsRow(appURL: URL, copy: PermissionWindowCopy) -> NSStackView {
+    let revealButton = makeSecondaryActionButton(title: copy.showInFinderButton) {
+        NSWorkspace.shared.activateFileViewerSelecting([appURL.standardizedFileURL])
+    }
+    let copyButton = NSButton(title: copy.copyPathButton, target: nil, action: nil)
+    styleSecondaryActionButton(copyButton)
+    let copyTarget = ButtonTarget { [weak copyButton] in
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(appURL.standardizedFileURL.path, forType: .string)
+        copyButton?.title = copy.copiedPathButton
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak copyButton] in
+            if copyButton?.title == copy.copiedPathButton {
+                copyButton?.title = copy.copyPathButton
+            }
+        }
+    }
+    copyButton.target = copyTarget
+    copyButton.action = #selector(ButtonTarget.run)
+    objc_setAssociatedObject(copyButton, "orca-action", copyTarget, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+
+    let row = NSStackView(views: [revealButton, copyButton])
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.distribution = .fillEqually
+    row.spacing = 8
+    row.translatesAutoresizingMaskIntoConstraints = false
+    row.heightAnchor.constraint(equalToConstant: 24).isActive = true
+    return row
+}
+
+@MainActor
+private func makeSecondaryActionButton(title: String, action: @escaping () -> Void) -> NSButton {
+    let button = NSButton(title: title, target: nil, action: nil)
+    styleSecondaryActionButton(button)
+    let target = ButtonTarget(action)
+    button.target = target
+    button.action = #selector(ButtonTarget.run)
+    objc_setAssociatedObject(button, "orca-action", target, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    return button
+}
+
+@MainActor
+private func styleSecondaryActionButton(_ button: NSButton) {
+    button.bezelStyle = .rounded
+    button.controlSize = .small
+    button.font = NSFont.systemFont(ofSize: 11.5, weight: .medium)
+    button.translatesAutoresizingMaskIntoConstraints = false
 }
 
 private final class ButtonTarget: NSObject {

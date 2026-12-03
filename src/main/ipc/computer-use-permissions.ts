@@ -1,11 +1,13 @@
-import { ipcMain } from 'electron'
+import { ipcMain, shell } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import type {
   ComputerUsePermissionId,
   ComputerUsePermissionResetResult,
+  ComputerUsePermissionRevealHelperResult,
   ComputerUsePermissionSetupResult,
   ComputerUsePermissionStatusResult
 } from '../../shared/computer/computer-use-permissions-types'
+import { assertTeamAllowsComputerUse } from '../computer/computer-team-policy'
 import { computerUsePermissionStatusGate } from '../computer/macos-permissions/macos-computer-use-permission-status-gate'
 import { mainI18n } from '../i18n/main-i18n'
 
@@ -32,6 +34,25 @@ export function registerComputerUsePermissionHandlers(ipc: IpcHandleRegistrar = 
       const { resetComputerUsePermissions } =
         await import('../computer/macos-permissions/macos-computer-use-permissions')
       return resetComputerUsePermissions()
+    }
+  )
+  ipc.handle(
+    'computerUsePermissions:revealHelper',
+    async (): Promise<ComputerUsePermissionRevealHelperResult> => {
+      assertTeamAllowsComputerUse()
+      if (process.platform !== 'darwin') {
+        return { platform: process.platform, helperAppPath: null, revealed: false }
+      }
+      const status = await computerUsePermissionStatusGate.peek()
+      if (status.helperUnavailableReason || !status.helperAppPath) {
+        throw new Error(status.helperUnavailableReason ?? 'Orca Computer Use.app was not found')
+      }
+      shell.showItemInFolder(status.helperAppPath)
+      return {
+        platform: process.platform,
+        helperAppPath: status.helperAppPath,
+        revealed: true
+      }
     }
   )
 }

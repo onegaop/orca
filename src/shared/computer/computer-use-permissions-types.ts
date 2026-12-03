@@ -32,3 +32,9 @@ export type ComputerUsePermissionSetupResult = {
 export type ComputerUsePermissionResetResult = ComputerUsePermissionStatusResult & {
   bundleId: string | null
 }
+
+export type ComputerUsePermissionRevealHelperResult = {
+  platform: NodeJS.Platform
+  helperAppPath: string | null
+  revealed: boolean
+}

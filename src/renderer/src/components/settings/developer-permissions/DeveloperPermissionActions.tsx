@@ -36,12 +36,14 @@ export function DeveloperPermissionActions({
     }
   }
 
+  const localNetworkNotRequired = id === 'local-network' && status === 'ready'
+
   return (
     <div className="flex shrink-0 gap-2">
       <Button
         variant={id === 'local-network' ? 'default' : 'outline'}
         size="sm"
-        disabled={pending || status === 'unsupported'}
+        disabled={pending || status === 'unsupported' || localNetworkNotRequired}
         onClick={() => onRequest(id)}
         className="gap-1.5"
       >
@@ -50,7 +52,7 @@ export function DeveloperPermissionActions({
           ? t('auto.components.settings.DeveloperPermissionsPane.dac08ec03e', 'Working...')
           : actionLabel}
       </Button>
-      {id === 'local-network' && (
+      {id === 'local-network' && !localNetworkNotRequired && (
         <Button variant="outline" size="sm" onClick={() => void openSettings()}>
           {t(
             'auto.components.settings.DeveloperPermissionsPane.localNetworkOpenSystemSettings',

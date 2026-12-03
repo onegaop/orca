@@ -148,6 +148,12 @@ export function createComputerUsePermissionsApi(): NonNullable<
         helperUnavailableReason: 'web_client',
         bundleId: null,
         permissions: []
+      }),
+    revealHelper: () =>
+      Promise.resolve({
+        platform: getBrowserPlatform(),
+        helperAppPath: null,
+        revealed: false
       })
   }
 }

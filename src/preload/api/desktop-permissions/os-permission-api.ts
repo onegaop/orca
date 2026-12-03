@@ -1,6 +1,7 @@
 import type {
   ComputerUsePermissionId,
   ComputerUsePermissionResetResult,
+  ComputerUsePermissionRevealHelperResult,
   ComputerUsePermissionSetupResult,
   ComputerUsePermissionStatusResult
 } from '../../../shared/computer/computer-use-permissions-types'
@@ -70,4 +71,5 @@ export type ComputerUsePermissionsApi = {
   getStatus: () => Promise<ComputerUsePermissionStatusResult>
   openSetup: (args?: { id?: ComputerUsePermissionId }) => Promise<ComputerUsePermissionSetupResult>
   reset: () => Promise<ComputerUsePermissionResetResult>
+  revealHelper: () => Promise<ComputerUsePermissionRevealHelperResult>
 }

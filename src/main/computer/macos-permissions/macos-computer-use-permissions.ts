@@ -1,5 +1,3 @@
-import { spawn } from 'node:child_process'
-import { runProcess } from '@orca/process-host'
 import { assertTeamAllowsComputerUse } from '../computer-team-policy'
 import { RuntimeClientError } from '../runtime-client-error'
 import {
@@ -11,6 +9,10 @@ import { readMacosBundleId, resetMacosTccPermission } from '../../macos-permissi
 import { resolveMacOSComputerUseAppPath } from '../macos-native/macos-native-provider-paths'
 import { resolveComputerUseHelperUnavailableReason } from './macos-computer-use-permission-status'
 import { computerUsePermissionStatusGate } from './macos-computer-use-permission-status-gate'
+import {
+  closeExistingMacOSPermissionHelpers,
+  openMacOSComputerUsePermissionHelper
+} from './macos-computer-use-setup-helper-launch'
 import type {
   ComputerUsePermissionId,
   ComputerUsePermissionResetResult,
@@ -135,24 +137,19 @@ async function launchSetupHelper(
   }
   assertTeamAllowsComputerUse()
   // Kill and relaunch so a repeated click always brings the helper back to the front.
-  await closeExistingPermissionHelpers()
+  await closeExistingMacOSPermissionHelpers()
   if (generation !== setupGeneration || isHostShuttingDown()) {
     return 'cancelled'
   }
   assertTeamAllowsComputerUse()
-  const helper = spawn(
-    '/usr/bin/open',
-    ['-n', request.helperAppPath, '--args', ...request.helperArgs],
-    { detached: true, stdio: 'ignore' }
-  )
-  // Measured after the spawn so a slow pkill can't pull the next spawn inside the window.
+  await openMacOSComputerUsePermissionHelper(request.helperAppPath, request.helperArgs)
+  // Measured after the launch succeeds so a slow pkill can't pull the next spawn inside the window.
   lastLaunch = {
     seq: request.seq,
     coversSeq: setupRequestSeq,
     argsKey: request.helperArgs.join(' '),
     at: performance.now()
   }
-  helper.unref()
   return 'launched'
 }
 
@@ -289,7 +286,7 @@ async function resetComputerUsePermissionsAsync(): Promise<ComputerUsePermission
 
   const bundleId = (await readMacosBundleId(helperAppPath)) ?? DEFAULT_COMPUTER_USE_BUNDLE_ID
   await setupLaunchInFlight?.done.catch(() => {})
-  await closeExistingPermissionHelpers()
+  await closeExistingMacOSPermissionHelpers()
   try {
     await resetTccPermission('Accessibility', bundleId)
     await resetTccPermission('ScreenCapture', bundleId)
@@ -301,23 +298,6 @@ async function resetComputerUsePermissionsAsync(): Promise<ComputerUsePermission
   return {
     ...(await computerUsePermissionStatusGate.read()),
     bundleId
-  }
-}
-
-async function closeExistingPermissionHelpers(): Promise<void> {
-  // Preserve concurrent status probes when replacing permission-setup helpers.
-  const setupHelperPatterns = [
-    'orca-computer-use-macos[[:space:]]+--permission([[:space:]]|$)',
-    'orca-computer-use-macos[[:space:]]+--permissions([[:space:]]|$)'
-  ]
-  for (const pattern of setupHelperPatterns) {
-    // Only actual completion permits a later launch; a timeout can settle before child exit.
-    await runProcess({
-      program: '/usr/bin/pkill',
-      args: ['-f', pattern],
-      timeoutMs: null,
-      stdio: 'ignore'
-    }).catch(() => undefined)
   }
 }
 

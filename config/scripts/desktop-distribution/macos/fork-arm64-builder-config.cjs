@@ -1,8 +1,8 @@
 const { join, resolve } = require('node:path')
+const { resolveForkMacSigningOptions } = require('./fork-mac-signing-config.cjs')
 
 const root = resolve(__dirname, '../../../..')
 const base = require(join(root, 'config/electron-builder.config.cjs'))
-const hasSigningIdentity = Boolean(process.env.CSC_NAME)
 
 module.exports = {
   ...base,
@@ -18,8 +18,6 @@ module.exports = {
   mac: {
     ...base.mac,
     target: ['dmg', 'zip'].map((target) => ({ target, arch: ['arm64'] })),
-    ...(hasSigningIdentity
-      ? { sign: join(root, 'config/scripts/desktop-distribution/macos/sign-mac-app.mjs') }
-      : { identity: '-' })
+    ...resolveForkMacSigningOptions(process.env, root)
   }
 }

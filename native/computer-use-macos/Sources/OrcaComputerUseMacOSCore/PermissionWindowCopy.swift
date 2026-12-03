@@ -18,6 +18,10 @@ public struct PermissionWindowCopy: Equatable, Sendable {
     public let dragWindowTitle: String
     public let dragAccessibilityInstruction: String
     public let dragScreenshotsInstruction: String
+    public let showInFinderButton: String
+    public let copyPathButton: String
+    public let copiedPathButton: String
+    public let manualFallbackHint: String
     public let closeButtonDescription: String
 
     public init(localeIdentifier: String?) {
@@ -50,6 +54,10 @@ public struct PermissionWindowCopy: Equatable, Sendable {
         dragWindowTitle: "Drag Orca Computer Use",
         dragAccessibilityInstruction: "Drag Orca Computer Use into the list above to allow Accessibility.",
         dragScreenshotsInstruction: "Drag Orca Computer Use into the list above to allow Screenshots.",
+        showInFinderButton: "Show in Finder",
+        copyPathButton: "Copy Path",
+        copiedPathButton: "Path Copied",
+        manualFallbackHint: "Can't drag? Click + in System Settings, press ⌘⇧G, and paste the path.",
         closeButtonDescription: "Close"
     )
 
@@ -71,6 +79,10 @@ public struct PermissionWindowCopy: Equatable, Sendable {
         dragWindowTitle: "拖入 Orca Computer Use",
         dragAccessibilityInstruction: "将 Orca Computer Use 拖入上方列表以允许辅助功能",
         dragScreenshotsInstruction: "将 Orca Computer Use 拖入上方列表以允许屏幕截图",
+        showInFinderButton: "在 Finder 中显示",
+        copyPathButton: "复制路径",
+        copiedPathButton: "已复制路径",
+        manualFallbackHint: "无法拖拽？在系统设置点 + 后按 ⌘⇧G 粘贴路径添加。",
         closeButtonDescription: "关闭"
     )
 
@@ -92,6 +104,10 @@ public struct PermissionWindowCopy: Equatable, Sendable {
         dragWindowTitle: String,
         dragAccessibilityInstruction: String,
         dragScreenshotsInstruction: String,
+        showInFinderButton: String,
+        copyPathButton: String,
+        copiedPathButton: String,
+        manualFallbackHint: String,
         closeButtonDescription: String
     ) {
         self.windowTitle = windowTitle
@@ -111,6 +127,10 @@ public struct PermissionWindowCopy: Equatable, Sendable {
         self.dragWindowTitle = dragWindowTitle
         self.dragAccessibilityInstruction = dragAccessibilityInstruction
         self.dragScreenshotsInstruction = dragScreenshotsInstruction
+        self.showInFinderButton = showInFinderButton
+        self.copyPathButton = copyPathButton
+        self.copiedPathButton = copiedPathButton
+        self.manualFallbackHint = manualFallbackHint
         self.closeButtonDescription = closeButtonDescription
     }
 }

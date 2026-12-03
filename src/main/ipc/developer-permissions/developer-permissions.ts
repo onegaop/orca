@@ -5,6 +5,7 @@ import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import { getMacosFullDiskAccessStatus } from '../../macos-permissions/macos-full-disk-access-status'
 import { getTerminalHostsFullDiskAccessStatus } from '../../daemon/permissions/daemon-full-disk-access-status'
 import { testLocalNetworkConnection } from './local-network-connection-test'
+import { supportsMacosLocalNetworkPermission } from './macos-local-network-support'
 import type {
   DeveloperPermissionId,
   DeveloperPermissionRequestResult,
@@ -64,6 +65,10 @@ function getAccessibilityStatus(): DeveloperPermissionStatus {
 }
 
 async function openPrivacyPane(id: DeveloperPermissionId): Promise<boolean> {
+  if (id === 'local-network' && !supportsMacosLocalNetworkPermission()) {
+    await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy')
+    return true
+  }
   const url = PRIVACY_PANE_URLS[id]
   if (!url) {
     await shell.openExternal(
@@ -164,8 +169,12 @@ async function getPermissionState(id: DeveloperPermissionId): Promise<DeveloperP
     // macOS exposes no per-app Files-and-Folders status; callers open its settings pane.
     case 'files-and-folders':
     case 'automation':
-    case 'local-network':
       return { id, status: unsupportedOffMac() ?? 'unknown' }
+    case 'local-network':
+      if (process.platform !== 'darwin') {
+        return { id, status: 'unsupported' }
+      }
+      return { id, status: supportsMacosLocalNetworkPermission() ? 'unknown' : 'ready' }
     case 'usb':
     case 'bluetooth':
       return { id, status: unsupportedOffMac() ?? 'ready' }
@@ -209,6 +218,9 @@ async function requestPermission(
   }
 
   if (id === 'local-network') {
+    if (!supportsMacosLocalNetworkPermission()) {
+      return { id, status: 'ready', openedSystemSettings: false }
+    }
     await triggerLocalNetworkPrompt()
     return { id, status: 'unknown', openedSystemSettings: false }
   }

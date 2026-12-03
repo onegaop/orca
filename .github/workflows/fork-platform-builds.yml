@@ -10,6 +10,17 @@ on:
       source_sha:
         required: true
         type: string
+      require_signed:
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      MAC_CERT_P12_BASE64:
+        required: false
+      MAC_CERT_PASSWORD:
+        required: false
+      MAC_CERT_IDENTITY:
+        required: false
 
 permissions:
   contents: read
@@ -25,10 +36,11 @@ jobs:
     runs-on: macos-26-intel
     timeout-minutes: 90
     env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_WEEKLY_RELEASE: '1'
       ORCA_BUILD_COMMIT: ${{ inputs.source_sha || github.sha }}
       ORCA_LOCAL_BUILD_VERSION: ${{ inputs.version }}
       NODE_OPTIONS: --max-old-space-size=4096
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -53,6 +65,14 @@ jobs:
             mobile/pnpm-lock.yaml
       - name: Require a native x64 runner
         run: node -e "if (process.arch !== 'x64') throw new Error('Expected native x64, got ' + process.arch)"
+      - name: Import macOS signing certificate (optional)
+        id: sign
+        shell: bash
+        env:
+          CERT_B64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CERT_PASS: ${{ secrets.MAC_CERT_PASSWORD }}
+          CERT_IDENTITY: ${{ secrets.MAC_CERT_IDENTITY }}
+        run: bash config/scripts/desktop-distribution/macos/import-fork-mac-signing-cert.sh
       - name: Install pinned dependencies
         uses: nick-fields/retry@v4
         with:
@@ -61,6 +81,8 @@ jobs:
           retry_wait_seconds: 30
           command: pnpm install --frozen-lockfile
       - uses: ./.github/actions/install-mobile-dependencies
+      - name: Verify macOS entitlements
+        run: pnpm verify:macos-entitlements
       - name: Build desktop and native helpers
         run: pnpm run build:release
       - name: Package installer without publishing
@@ -71,15 +93,39 @@ jobs:
           pnpm exec electron-builder --config config/fork-platform-artifact-builder.cjs --mac --x64 --publish never
       - name: Verify Intel DMG and application
         shell: bash
+        env:
+          SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
+          REQUIRE_SIGNED: ${{ inputs.require_signed }}
         run: |
           set -euo pipefail
+          if [[ "$REQUIRE_SIGNED" == true && -z "$SIGNING_FINGERPRINT" ]]; then
+            echo '::error::Formal Intel releases require the configured macOS signing certificate.'
+            exit 1
+          fi
           test "$(lipo -archs 'dist/mac/Orca.app/Contents/MacOS/Orca')" = x86_64
+          test "$(lipo -archs 'dist/mac/Orca.app/Contents/Resources/Orca Computer Use.app/Contents/MacOS/orca-computer-use-macos')" = x86_64
           if [[ -n "$ORCA_LOCAL_BUILD_VERSION" ]]; then
             actual=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 'dist/mac/Orca.app/Contents/Info.plist')
             [[ "$actual" == "$ORCA_LOCAL_BUILD_VERSION" ]]
           fi
-          codesign --verify --deep --strict 'dist/mac/Orca.app'
           hdiutil verify dist/orca-macos-x64.dmg
+          if [[ -n "$SIGNING_FINGERPRINT" ]]; then
+            bash config/scripts/desktop-distribution/macos/verify-fork-mac-app-signature.sh \
+              'dist/mac/Orca.app' "$SIGNING_FINGERPRINT"
+            mount_dir="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/orca-x64-dmg-verify.XXXXXXXX")"
+            cleanup_mount() {
+              hdiutil detach "$mount_dir" -force >/dev/null 2>&1 || true
+              rm -rf -- "$mount_dir"
+            }
+            trap cleanup_mount EXIT
+            hdiutil attach dist/orca-macos-x64.dmg -nobrowse -readonly -mountpoint "$mount_dir"
+            bash config/scripts/desktop-distribution/macos/verify-fork-mac-app-signature.sh \
+              "$mount_dir/Orca.app" "$SIGNING_FINGERPRINT"
+          else
+            echo '::notice::Skipping certificate identity verification for an unsigned Intel build.'
+            codesign --verify --deep --strict 'dist/mac/Orca.app'
+            codesign --verify --deep --strict 'dist/mac/Orca.app/Contents/Resources/Orca Computer Use.app'
+          fi
       - name: Upload installer as a build artifact
         uses: actions/upload-artifact@v7
         with:
@@ -89,3 +135,7 @@ jobs:
           retention-days: 14
           compression-level: 0
           overwrite: true
+      - name: Clean up temporary signing keychain
+        if: always() && steps.sign.outputs.keychain_path != ''
+        shell: bash
+        run: security delete-keychain "${{ steps.sign.outputs.keychain_path }}" || true

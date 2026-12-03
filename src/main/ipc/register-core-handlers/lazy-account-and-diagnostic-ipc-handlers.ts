@@ -20,7 +20,8 @@ const DEVELOPER_PERMISSION_CHANNELS = [
 const COMPUTER_USE_PERMISSION_CHANNELS = [
   'computerUsePermissions:openSetup',
   'computerUsePermissions:getStatus',
-  'computerUsePermissions:reset'
+  'computerUsePermissions:reset',
+  'computerUsePermissions:revealHelper'
 ] as const
 
 const OPENCODE_GO_CREDENTIALS_CHANNELS = [

@@ -26,6 +26,15 @@ export function showDeveloperPermissionRequestNotice(
     return
   }
   if (result.id === 'local-network') {
+    if (result.status === 'ready') {
+      toast.message(
+        translate(
+          'auto.components.settings.DeveloperPermissionsPane.localNetworkNotRequiredNotice',
+          'macOS 14 and earlier do not require Local Network permission'
+        )
+      )
+      return
+    }
     toast.message(
       translate(
         'auto.components.settings.DeveloperPermissionsPane.localNetworkPromptCheck',

@@ -25,6 +25,12 @@ export function developerPermissionStatusLabel(
     case 'unsupported':
       return t('auto.components.settings.DeveloperPermissionsPane.statusUnsupported', 'macOS only')
     case 'ready':
+      if (id === 'local-network') {
+        return t(
+          'auto.components.settings.DeveloperPermissionsPane.statusNotRequiredBelowMacos15',
+          'Not required (< macOS 15)'
+        )
+      }
       return t('auto.components.settings.DeveloperPermissionsPane.statusEntitled', 'Entitled')
     case 'unknown':
     case undefined:
