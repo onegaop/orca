@@ -30,6 +30,14 @@ on:
         required: false
         default: false
         type: boolean
+      apple_silicon_runner:
+        description: 'Apple Silicon 构建镜像（托管容量不足时可用 xcode-27）'
+        required: false
+        default: macos-26
+        type: choice
+        options:
+          - macos-26
+          - xcode-27
       source_sha:
         description: 'Expected main SHA for an automatic release'
         required: false
@@ -145,7 +153,7 @@ jobs:
     if: needs.resolve.outputs.skip == 'false'
     permissions:
       contents: read
-    runs-on: macos-26
+    runs-on: ${{ inputs.apple_silicon_runner || 'macos-26' }}
     timeout-minutes: 60
     env:
       ORCA_BACKGROUND_LAUNCH: '1'
