@@ -5,6 +5,7 @@ import type { PluginUpdateReviewPreview } from '../../../../../preload/api/plugi
 import type { PluginManifest } from '../../../../../shared/plugins/manifest/plugin-manifest'
 import { pluginExecutionProfile } from '../../../../../shared/plugins/contributions/plugin-execution-profile'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { Checkbox } from '../../ui/checkbox'
 import type { PluginListEntry } from '../list/plugin-list-entries'
 import { PluginRowArt } from '../list/PluginRowArt'
@@ -66,14 +67,39 @@ export function PluginUpdateReview({
   const checkboxId = `plugin-update-approve-${entry.pluginKey}`
 
   return (
-    <div data-plugin-update-review={entry.pluginKey} className="space-y-3">
+    <div
+      data-plugin-update-review={entry.pluginKey}
+      data-selected={selection?.checked}
+      className={cn(
+        'space-y-3',
+        selection &&
+          'rounded-lg border border-transparent p-3 transition-colors hover:bg-accent/50 has-[[data-slot=checkbox]:focus-visible]:border-ring has-[[data-slot=checkbox]:focus-visible]:ring-2 has-[[data-slot=checkbox]:focus-visible]:ring-ring/40',
+        selection?.checked && 'border-ring/50 bg-accent/70',
+        selection?.disabled && 'opacity-60'
+      )}
+    >
       <div className="flex items-center gap-3">
-        <PluginRowArt entry={entry} />
+        {selection ? (
+          <label
+            htmlFor={checkboxId}
+            className={cn('cursor-pointer rounded-md', selection.disabled && 'cursor-not-allowed')}
+          >
+            <PluginRowArt entry={entry} />
+          </label>
+        ) : (
+          <PluginRowArt entry={entry} />
+        )}
         <div className="min-w-0 flex-1 space-y-1">
           {/* Why the link outside the label: a click on it must not toggle the checkbox. */}
           <p className="flex min-w-0 items-baseline text-sm font-medium">
             {selection ? (
-              <label htmlFor={checkboxId} className="truncate">
+              <label
+                htmlFor={checkboxId}
+                className={cn(
+                  'min-w-0 flex-1 cursor-pointer truncate',
+                  selection.disabled && 'cursor-not-allowed'
+                )}
+              >
                 {entry.name}
               </label>
             ) : (

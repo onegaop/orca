@@ -230,22 +230,20 @@ export function PluginUpdateAllDialog({
                   )}
                 </h3>
               ) : null}
-              <div className="divide-y divide-border">
+              <div className="space-y-2">
                 {approvals.map((candidate) =>
                   candidate.preview ? (
-                    <div key={candidate.entry.pluginKey} className="py-3 first:pt-0">
-                      <PluginUpdateReview
-                        entry={candidate.entry}
-                        preview={candidate.preview}
-                        installedManifest={candidate.installedManifest}
-                        selection={{
-                          checked: picked(candidate),
-                          disabled: busy,
-                          onCheckedChange: (checked) =>
-                            setPicked(candidate.entry.pluginKey, checked)
-                        }}
-                      />
-                    </div>
+                    <PluginUpdateReview
+                      key={candidate.entry.pluginKey}
+                      entry={candidate.entry}
+                      preview={candidate.preview}
+                      installedManifest={candidate.installedManifest}
+                      selection={{
+                        checked: picked(candidate),
+                        disabled: busy,
+                        onCheckedChange: (checked) => setPicked(candidate.entry.pluginKey, checked)
+                      }}
+                    />
                   ) : null
                 )}
               </div>
@@ -261,7 +259,7 @@ export function PluginUpdateAllDialog({
                   )}
                 </h3>
               ) : null}
-              <ul aria-live="polite" className="divide-y divide-border">
+              <ul aria-live="polite" className="space-y-1">
                 {rows.map((candidate) => (
                   <CandidateRow
                     key={candidate.entry.pluginKey}
@@ -283,7 +281,7 @@ export function PluginUpdateAllDialog({
           {failure}
         </p>
       ) : null}
-      <div className="flex flex-wrap justify-end gap-2">
+      <div data-slot="dialog-footer" className="flex flex-wrap justify-end gap-2">
         <Button data-dialog-cancel="" variant="ghost" disabled={busy} onClick={close}>
           {updated.size > 0
             ? t('auto.components.settings.PluginUpdateAllDialog.close', 'Close')

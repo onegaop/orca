@@ -190,7 +190,7 @@ export function GitPluginUpdate({
         </p>
       )}
       {available && message && !review ? <p role="status">{message}</p> : null}
-      <div className="flex flex-wrap justify-end gap-2">
+      <div data-slot="dialog-footer" className="flex flex-wrap justify-end gap-2">
         <Button data-dialog-cancel="" variant="ghost" disabled={updating} onClick={close}>
           {available || !result
             ? t('auto.components.settings.PluginUpdateAllDialog.cancel', 'Cancel')

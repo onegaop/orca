@@ -13,6 +13,7 @@ import { builtInActionTitle } from '../page/PluginCommandReplacementRow'
 import type { PluginContributionPoint } from '../../../../../shared/plugins/contributions/plugin-contribution-points'
 import { pluginUpdateGrowsAccess } from '../../../../../shared/plugins/approval/plugin-update-access-growth'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import type { PluginListEntry } from '../list/plugin-list-entries'
 import { PluginRowArt } from '../list/PluginRowArt'
 import { Button } from '../../ui/button'
@@ -330,26 +331,36 @@ export function CandidateRow({
   }
   const candidateVersion = preview?.manifest.version ?? entry.updateVersion
   return (
-    <li data-plugin-update={entry.pluginKey} className="py-2">
-      <div className="flex items-center gap-3">
-        <PluginRowArt entry={entry} />
-        <label htmlFor={checkboxId} className="min-w-0 flex-1 truncate text-sm font-medium">
-          {entry.name}
-          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-            {entry.installed?.version}
-            {candidateVersion && candidateVersion !== entry.installed?.version
-              ? ` → ${candidateVersion}`
-              : ''}
+    <li data-plugin-update={entry.pluginKey} data-selected={checked} className="py-1">
+      <label
+        htmlFor={checkboxId}
+        className={cn(
+          'block min-h-11 cursor-pointer select-none rounded-lg border border-transparent px-2 py-2 transition-colors hover:bg-accent/50 active:bg-accent',
+          'has-[[data-slot=checkbox]:focus-visible]:border-ring has-[[data-slot=checkbox]:focus-visible]:ring-2 has-[[data-slot=checkbox]:focus-visible]:ring-ring/40',
+          checked && 'border-ring/50 bg-accent/70',
+          disabled && 'cursor-not-allowed opacity-60 hover:bg-transparent active:bg-transparent'
+        )}
+      >
+        <span className="flex items-center gap-3">
+          <PluginRowArt entry={entry} />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            {entry.name}
+            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+              {entry.installed?.version}
+              {candidateVersion && candidateVersion !== entry.installed?.version
+                ? ` → ${candidateVersion}`
+                : ''}
+            </span>
           </span>
-        </label>
-        <Checkbox
-          id={checkboxId}
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={(next) => onCheckedChange(next === true)}
-        />
-      </div>
-      {note ? <div className="mt-1 ml-10">{note}</div> : null}
+          <Checkbox
+            id={checkboxId}
+            checked={checked}
+            disabled={disabled}
+            onCheckedChange={(next) => onCheckedChange(next === true)}
+          />
+        </span>
+        {note ? <div className="mt-1 ml-10">{note}</div> : null}
+      </label>
     </li>
   )
 }
