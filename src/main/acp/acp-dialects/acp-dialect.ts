@@ -23,6 +23,7 @@ import type {
   CompactionUpdate,
   InitializeResponse,
   ModelInfo,
+  SessionConfigOption,
   SessionNotification,
   SessionUpdate,
   ToolCallUpdate
@@ -215,6 +216,11 @@ export type AcpDialect = {
   contextWindow?(models: unknown): number | undefined
   includeModelInCatalog?(id: string): boolean
   modelEfforts?(model: ModelInfo): AcpAdvertisedEfforts
+  /** Per-model effort facts carried by choices in the live model config option. */
+  modelOptionEfforts?(
+    modelOption: Extract<SessionConfigOption, { type: 'select' }>,
+    modelId: string
+  ): AcpAdvertisedEfforts | undefined
   /** Efforts of a listed model family that `models` advertises only as per-effort variants. */
   familyEfforts?(family: string, models: readonly ModelInfo[]): AcpAdvertisedEfforts | undefined
   /** A saved model id the chat lists as another row and effort, e.g. a family's level id. */

@@ -14,7 +14,10 @@ type SelectOption = Extract<SessionConfigOption, { type: 'select' }>
 
 /** Native choices never establish an unobserved model's capability or configured default. */
 export function acpModelMenuModels(input: {
-  dialect: Pick<AcpDialect, 'modelEfforts' | 'familyEfforts' | 'includeModelInCatalog'>
+  dialect: Pick<
+    AcpDialect,
+    'modelEfforts' | 'modelOptionEfforts' | 'familyEfforts' | 'includeModelInCatalog'
+  >
   modelOption: SelectOption | null
   effortOption: SelectOption | null
   state: SessionModelState | null
@@ -35,12 +38,17 @@ export function acpModelMenuModels(input: {
     : listed
   return models.map((model) => {
     const info = state?.availableModels.find((entry) => entry.modelId === model.id)
+    const optionAdvertised = modelOption
+      ? dialect.modelOptionEfforts?.(modelOption, model.id)
+      : undefined
     // The running model's live menu outranks variants advertised for its family.
-    const advertised = info
-      ? dialect.modelEfforts?.(info)
-      : model.id === currentModel
-        ? undefined
-        : dialect.familyEfforts?.(model.id, state?.availableModels ?? [])
+    const advertised =
+      optionAdvertised ??
+      (info
+        ? dialect.modelEfforts?.(info)
+        : model.id === currentModel
+          ? undefined
+          : dialect.familyEfforts?.(model.id, state?.availableModels ?? []))
     // A current-session menu supplies no negative evidence about an unobserved model. An empty
     // advertised menu marked unknown says the dialect has no opinion, not that the model has none.
     const sessionMenu =
@@ -49,13 +57,16 @@ export function acpModelMenuModels(input: {
         : (modelOption || effortOption) && (!advertised || advertised.effortsKnown === false)
           ? { efforts: [], effortsKnown: false as const }
           : { efforts: [] }
+    // Exact per-model metadata is authoritative even when it says the model has no efforts.
+    const selected =
+      optionAdvertised ??
+      (advertised && (advertised.efforts.length > 0 || model.id !== currentModel)
+        ? advertised
+        : sessionMenu)
     return {
       ...model,
       isDefault: false,
-      // Fall back to the running session's menu when the advertised menu is empty.
-      ...(advertised && (advertised.efforts.length > 0 || model.id !== currentModel)
-        ? advertised
-        : sessionMenu),
+      ...selected,
       ...(advertised?.declaredDefaultEffort !== undefined
         ? { declaredDefaultEffort: advertised.declaredDefaultEffort }
         : {})
@@ -112,6 +123,18 @@ function selectByCategory(
     (entry) => entry.category === category || (category === 'model' && entry.id === 'model')
   )
   return option?.type === 'select' ? option : null
+}
+
+/** True only when the selected model's own config metadata establishes that it has no efforts. */
+export function acpModelHasNoEffort(
+  dialect: Pick<AcpDialect, 'modelOptionEfforts'>,
+  configOptions: readonly SessionConfigOption[]
+): boolean {
+  const modelOption = selectByCategory(configOptions, 'model')
+  return (
+    !!modelOption &&
+    dialect.modelOptionEfforts?.(modelOption, modelOption.currentValue)?.efforts.length === 0
+  )
 }
 
 export function resolveAcpOptionWrite(

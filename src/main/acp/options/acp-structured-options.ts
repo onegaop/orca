@@ -1,6 +1,7 @@
 import { acpEffortOption, acpSelectChoices, acpWithCurrentMode } from './acp-select-choices'
 import {
   acpChatModel,
+  acpModelHasNoEffort,
   acpModelMenuModels,
   resolveAcpOptionWrite,
   withFastModeOption,
@@ -233,9 +234,7 @@ export class AcpStructuredOptions {
       .map((row) => acpSessionSlashCommand(row, this.dialect, this.isBuiltin(row, commands)))
   }
 
-  readCommands(): AgentSessionSlashCommand[] | undefined {
-    return this.commands
-  }
+  readCommands = (): AgentSessionSlashCommand[] | undefined => this.commands
 
   offersEffort(value: string): boolean {
     const option = this.effortOption()
@@ -246,7 +245,10 @@ export class AcpStructuredOptions {
     )
   }
 
-  refusesEffort = (value: string) => this.effortOption() !== null && !this.offersEffort(value)
+  refusesEffort = (value: string) =>
+    this.effortOption() !== null
+      ? !this.offersEffort(value)
+      : acpModelHasNoEffort(this.dialect, this.configOptions)
 
   write = (key: string, value: string): AcpOptionWrite | null =>
     resolveAcpOptionWrite(this.dialect, this.configOptions, this.models, key, value)

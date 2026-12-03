@@ -161,3 +161,46 @@ it('rejects pre-write and post-write MODEL_PLACEHOLDER enums and scrubs current 
   expect(options.read().current.model).toBeUndefined()
   expect(options.appliedInput.has('model')).toBe(false)
 })
+
+function kiroModelConfig(hasEffort: boolean | undefined): SessionConfigOption[] {
+  return [
+    {
+      id: 'model',
+      name: 'Model',
+      category: 'model',
+      type: 'select',
+      currentValue: 'amazon-ergo',
+      options: [
+        {
+          value: 'amazon-ergo',
+          name: 'amazon-ergo',
+          ...(hasEffort === undefined ? {} : { _meta: { kiro: { hasEffort } } })
+        }
+      ]
+    }
+  ]
+}
+
+function kiroSend(hasEffort: boolean | undefined) {
+  const spec = acpLaunchSpecFor('kiro')!
+  const options = new AcpStructuredOptions(spec.dialect)
+  options.adoptSession({ configOptions: kiroModelConfig(hasEffort) }, 'new')
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: option application reads only spec and options
+  const session = { spec, options } as AcpStructuredSession
+  return applyAcpMessageOptions(
+    session,
+    { model: 'amazon-ergo', effort: 'low' },
+    async () => undefined,
+    () => true
+  )
+}
+
+it('rejects an effort when Kiro metadata confirms the selected model has none', async () => {
+  await expect(kiroSend(false)).rejects.toThrow(
+    'the selected model has no low reasoning effort. Choose another effort and send again'
+  )
+})
+
+it('keeps the existing skip behavior when Kiro effort metadata is absent', async () => {
+  await expect(kiroSend(undefined)).resolves.toBe(true)
+})
