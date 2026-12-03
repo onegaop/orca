@@ -1,11 +1,10 @@
 import { ClaudeHelperKillPoller } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-helper-kill-poller'
 import { retainTmuxHookWriterTopology } from './cli-writer-observation'
-import { pollAntigravityTranscriptStatus } from '../../../shared/agent-hook-listener/providers/antigravity/antigravity-transcript-poll'
 import {
   pollCodexTranscriptStatus,
-  readCodexTranscriptPoll,
   type CodexTranscriptPollReads
 } from '../../../shared/agent-hook-listener/providers/codex/codex-transcript-poll'
+import { antigravityTerminalHookUpdate } from '../../../shared/agent-hook-listener/providers/antigravity/antigravity-terminal-roster'
 import { normalizeHookPayload } from '../../../shared/agent-hook-listener/normalization/normalize-hook-payload'
 import {
   hasPendingAgentResultText,
@@ -17,6 +16,9 @@ import {
   museHookPollPane,
   museLogOffset,
   nextMusePollDelay,
+  currentTranscriptPoll,
+  readAsyncHookTranscriptPoll,
+  replaceTranscriptPollOriginal,
   shouldPollHookTranscript,
   hookTranscriptWatchPath,
   transcriptPollUpdate
@@ -56,7 +58,7 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
 
   protected readonly replayTranscriptPolls = new Map<
     string,
-    { body: unknown; original: EnrichedAgentHookEventPayload }
+    Pick<TranscriptPoll, 'body' | 'original'>
   >()
 
   protected applyObservedLocalHook(
@@ -96,9 +98,7 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
     return super.commitStatusRowMutation(before, after, emit)
   }
 
-  protected activateClaudeHelperObservations(): void {
-    this.claudeHelperKills.activate()
-  }
+  protected activateClaudeHelperObservations = (): void => this.claudeHelperKills.activate()
 
   protected clearAllTranscriptPolls(): void {
     this.replayTranscriptPolls.clear()
@@ -121,14 +121,12 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
     next: EnrichedAgentHookEventPayload
   ): void {
     // Identity settlement replaces rows, including replayed ones still waiting for the server to bind.
-    for (const poll of [
+    replaceTranscriptPollOriginal(
+      previous,
+      next,
       this.transcriptPollScheduler.peek(previous.paneKey),
       this.replayTranscriptPolls.get(previous.paneKey)
-    ]) {
-      if (poll?.original === previous && next.paneKey === previous.paneKey) {
-        poll.original = next
-      }
-    }
+    )
   }
 
   /** Replay drains before the server binds, and a poll that runs then is dropped, so these wait for it to listen. */
@@ -159,9 +157,6 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
     original: EnrichedAgentHookEventPayload,
     delayMs?: number
   ): void {
-    if (source === 'claude') {
-      return
-    }
     // Nested CLIs inherit pane keys; another provider must not clear this transcript poll.
     if (source !== 'codex' && source !== 'muse' && source !== 'antigravity') {
       return
@@ -180,13 +175,18 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
     )
   }
 
-  protected rearmIgnoredMuseHook(body: unknown): void {
-    const paneKey = museHookPollPane(this.state, body, this.env)
-    if (!paneKey) {
-      return
+  protected rearmIgnoredTranscriptHook(source: AgentHookSource, body: unknown): void {
+    if (source === 'antigravity') {
+      const update = antigravityTerminalHookUpdate(this.state)
+      const next = update && this.applyRestatedStatus(update)
+      return next && this.scheduleTranscriptPoll(source, body, next)
     }
-    const poll = this.transcriptPollScheduler.peek(paneKey)
-    if (poll?.source === 'muse' && this.state.lastStatusByPaneKey.get(paneKey) === poll.original) {
+    const paneKey = source === 'muse' ? museHookPollPane(this.state, body, this.env) : undefined
+    const poll = paneKey ? this.transcriptPollScheduler.peek(paneKey) : undefined
+    if (
+      poll?.source === 'muse' &&
+      this.state.lastStatusByPaneKey.get(poll.original.paneKey) === poll.original
+    ) {
       this.scheduleTranscriptPoll('muse', poll.body, poll.original)
     }
   }
@@ -195,27 +195,18 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
     if (!this.ownsTranscriptPoll(paneKey, poll)) {
       return
     }
-    if (poll.source !== 'codex') {
-      this.applyTranscriptPoll(paneKey, poll, undefined)
-      return
+    if (poll.source === 'muse') {
+      return this.applyTranscriptPoll(paneKey, poll, undefined)
     }
-    // Why: rollout reads stay off the main thread (#43539); the next tick waits for this one.
-    return readCodexTranscriptPoll(this.state, paneKey).then((reads) => {
-      // A hook that replaced the row mid-read owns the pane's poll now; its reads still apply.
-      const current = this.transcriptPollScheduler.peek(paneKey)
-      const owner = this.ownsTranscriptPoll(paneKey, poll)
-        ? poll
-        : current?.source === 'codex' && this.ownsTranscriptPoll(paneKey, current)
-          ? current
-          : undefined
-      try {
-        if (owner) {
-          this.applyTranscriptPoll(paneKey, owner, reads)
-        }
-      } finally {
-        reads.batch.release()
-      }
-    })
+    return readAsyncHookTranscriptPoll(
+      this.state,
+      poll,
+      () =>
+        currentTranscriptPoll(poll, this.transcriptPollScheduler.peek(paneKey), (candidate) =>
+          this.ownsTranscriptPoll(paneKey, candidate)
+        ),
+      (owner, reads, roster) => this.applyTranscriptPoll(paneKey, owner, reads, roster)
+    )
   }
 
   // Recheck ownership at callback time; newer events supersede this payload even if children remain.
@@ -230,22 +221,27 @@ export abstract class AgentHookServerStatusRetries extends AgentHookServerStatus
   private applyTranscriptPoll(
     paneKey: string,
     poll: TranscriptPoll,
-    codexReads: CodexTranscriptPollReads | undefined
+    codexReads: CodexTranscriptPollReads | undefined,
+    antigravityPoll?: EnrichedAgentHookEventPayload
   ): void {
     const { source, body, original } = poll
     const logOffset = source === 'muse' ? museLogOffset(this.state, paneKey) : undefined
-    const normalized = codexReads
-      ? pollCodexTranscriptStatus(this.state, original, body, this.env, codexReads)
-      : source === 'antigravity'
-        ? pollAntigravityTranscriptStatus(this.state, original)
-        : normalizeHookPayload(this.state, source, body, this.env)
+    const normalized =
+      antigravityPoll ??
+      (codexReads
+        ? pollCodexTranscriptStatus(this.state, original, body, this.env, codexReads)
+        : normalizeHookPayload(this.state, source, body, this.env))
     if (!normalized) {
       return
     }
     // A poll's Stop is read from the hook body too, so a tmux host keeps its shared topology.
     retainTmuxHookWriterTopology(normalized, body)
     const update = transcriptPollUpdate(source, original, normalized)
-    const next = update ? this.applyNormalizedStatus(update) : original
+    const next = update
+      ? source === 'antigravity'
+        ? this.applyRestatedStatus(update)
+        : this.applyNormalizedStatus(update)
+      : original
     if (next) {
       const quiet = !update && museLogOffset(this.state, paneKey) === logOffset
       const delayMs = source === 'muse' ? nextMusePollDelay(poll.delayMs, quiet) : undefined

@@ -143,6 +143,7 @@ const OPENCODE_COMMANDS: readonly SlashCommandSuggestion[] = [
   { name: 'models', description: 'Open the model selector in Terminal', opensInTerminal: true },
   { name: 'agents', description: 'Choose the agent in Terminal', opensInTerminal: true },
   { name: 'sessions', description: 'Switch sessions in Terminal', opensInTerminal: true },
+  { name: 'resume', description: 'Resume a saved chat', opensInTerminal: true },
   { name: 'skills', description: 'Browse skills in Terminal', opensInTerminal: true },
   { name: 'mcps', description: 'Manage MCP servers in Terminal', opensInTerminal: true },
   { name: 'connect', description: 'Connect a provider in Terminal', opensInTerminal: true },
@@ -162,31 +163,11 @@ const OPENCODE_COMMANDS: readonly SlashCommandSuggestion[] = [
   { name: 'export', description: 'Export the session in Terminal', opensInTerminal: true }
 ]
 
-const ANTIGRAVITY_COMMANDS: readonly SlashCommandSuggestion[] = [
-  { name: 'model', description: 'Choose the model for this session' },
-  { name: 'effort', description: 'Set reasoning effort (low, medium, high, xhigh, max)' },
-  { name: 'compact', description: 'Summarize and compact the conversation' },
-  { name: 'plan', description: 'Plan step by step before executing' },
-  { name: 'goal', description: 'Set a goal and run until it is achieved' },
-  { name: 'boost', description: 'Deep strategic planning and rigorous verification' },
-  { name: 'grill-me', description: 'Interactive interview to resolve design decisions' },
-  { name: 'teamwork', description: 'Coordinate a team of autonomous agents' },
-  { name: 'learn', description: 'Persist a learned workflow or preference' },
-  { name: 'browser', description: 'Browse or interact with web pages' },
-  { name: 'schedule', description: 'Run an instruction on a recurring schedule or timer' },
-  { name: 'clear', description: 'Clear conversation history' },
-  { name: 'new', description: 'Start a new conversation' },
-  { name: 'resume', description: 'Resume a previous conversation' },
-  { name: 'mcp', description: 'List configured MCP servers and tools' },
-  { name: 'skills', description: 'List available skills' },
-  { name: 'agents', description: 'List available subagents' },
-  { name: 'usage', description: 'Show session token usage' },
-  { name: 'help', description: 'Show available commands' }
-]
-
 const COMMANDS_BY_AGENT: Partial<Record<AgentType, readonly SlashCommandSuggestion[]>> = {
-  antigravity: ANTIGRAVITY_COMMANDS,
-  claude: CLAUDE_COMMANDS,
+  claude: [
+    ...CLAUDE_COMMANDS,
+    { name: 'resume', description: 'Resume a saved chat', opensInTerminal: true }
+  ],
   openclaude: OPENCLAUDE_COMMANDS,
   codex: CODEX_COMMANDS,
   omp: OMP_COMMANDS,
@@ -201,13 +182,9 @@ export function getAgentSlashCommands(agent: AgentType): readonly SlashCommandSu
 }
 
 const ANTIGRAVITY_SWARM_HINT_PREFIX = '(Preview & Quota Heavy)'
-const ANTIGRAVITY_SWARM_FALLBACK_DESCRIPTION = `${ANTIGRAVITY_SWARM_HINT_PREFIX} Run a swarm`
 
 function antigravitySwarmDescription(description: string | undefined): string {
-  const trimmed = description?.trim()
-  if (!trimmed) {
-    return ANTIGRAVITY_SWARM_FALLBACK_DESCRIPTION
-  }
+  const trimmed = description?.trim() || 'Run a swarm'
   return /preview|quota/i.test(trimmed) ? trimmed : `${ANTIGRAVITY_SWARM_HINT_PREFIX} ${trimmed}`
 }
 
@@ -222,14 +199,12 @@ export function sessionSlashCommandSuggestions(
   return reported
     .filter((entry) => !isSessionSkill(entry, agent))
     .map((entry) => {
-      const baseDescription = entry.description ?? described.get(entry.name)
-      const description =
-        agent === 'antigravity' && entry.name === 'swarm'
-          ? antigravitySwarmDescription(baseDescription)
-          : baseDescription
-      const argumentHint =
-        entry.argumentHint ??
-        (agent === 'antigravity' && entry.name === 'swarm' ? '<task | board>' : undefined)
+      const isAntigravitySwarm = agent === 'antigravity' && entry.name === 'swarm'
+      const reportedDescription = entry.description ?? described.get(entry.name)
+      const description = isAntigravitySwarm
+        ? antigravitySwarmDescription(reportedDescription)
+        : reportedDescription
+      const argumentHint = entry.argumentHint ?? (isAntigravitySwarm ? '<task | board>' : undefined)
       return {
         name: entry.name,
         ...(description ? { description } : {}),

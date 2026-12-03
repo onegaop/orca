@@ -23,7 +23,7 @@ export function HostScreenView({ controller }: { controller: HostScreenControlle
       listRef.current?.getScrollResponder()?.scrollTo({ y: offset, animated: true }),
     [listRef]
   )
-  const collapsingTitle = useCollapsingTitle(scrollTo)
+  const collapsingTitle = useCollapsingTitle(scrollTo, { reportBarTitle: true })
   if (controller.state.error) {
     return (
       <View style={styles.container}>

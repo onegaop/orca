@@ -22,6 +22,7 @@ import type { AcpStructuredSessionAdapterDeps } from '../session/acp-structured-
 import { isBuiltinAcpAgent } from '../launch/acp-launch-contract'
 import { checkAcpLaunchVersion } from '../launch/acp-launch-version'
 import { AgentCliInstallationError } from '../../native-chat/agent-launch/agent-cli-installation-error'
+import { acpProcessCwd } from '../launch/acp-launch-invocation'
 import type { AcpStructuredLaunch } from '../launch/acp-structured-launch-resolution'
 
 class AcpCopyAccountMismatchError extends Error {
@@ -82,11 +83,13 @@ export async function copyAcpConversation(
       signal.throwIfAborted()
       await assertCopyAccountSelected(deps, input.accountHome, launch.env, signal)
       signal.throwIfAborted()
+      const processCwd = await waitForPromiseWithSignal(acpProcessCwd(launch), signal)
+      signal.throwIfAborted()
       connection = acpReleaseWithChild(deps.connect, launch.release)(
         {
           command: launch.command,
           args: launch.args,
-          cwd: launch.cwd,
+          cwd: processCwd,
           env: launch.env,
           envToDelete: launch.envToDelete
         },

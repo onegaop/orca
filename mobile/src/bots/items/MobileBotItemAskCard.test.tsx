@@ -27,6 +27,7 @@ vi.mock('react-native', () => ({
 vi.mock('../../components/icons/app-icons', () => ({
   Check: 'Check',
   ChevronDown: 'ChevronDown',
+  MessageCircleQuestion: 'MessageCircleQuestion',
   X: 'X'
 }))
 vi.mock(

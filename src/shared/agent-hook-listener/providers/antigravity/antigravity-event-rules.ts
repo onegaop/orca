@@ -1,5 +1,49 @@
-// Antigravity lifecycle predicates shared by normalization, child tracking, and result discovery.
+// Antigravity lifecycle predicates shared by normalization, prefetch and result discovery.
 import { readFirstString } from '../../interactive-tool'
+import type { AntigravityChildWork } from '../../listener-event'
+import { readAntigravityToolCall } from './antigravity-tool-fields'
+import type { AntigravityTranscriptOrigin } from './antigravity-transcript-prefetch-scope'
+
+export function isAntigravityChildConversationHook(
+  hookPayload: Record<string, unknown>,
+  conversationId: string | undefined,
+  knownRootId: string | undefined,
+  existingWork: AntigravityChildWork | undefined,
+  transcriptOrigin: AntigravityTranscriptOrigin
+): boolean {
+  const parentConversationId = readFirstString(hookPayload, [
+    'parentConversationId',
+    'parent_conversation_id'
+  ])
+  if (parentConversationId && parentConversationId !== conversationId) {
+    return true
+  }
+  const rootConversationId = readFirstString(hookPayload, [
+    'rootConversationId',
+    'root_conversation_id'
+  ])
+  if (rootConversationId && conversationId && rootConversationId !== conversationId) {
+    return true
+  }
+  if (conversationId && existingWork?.openSubagents?.has(conversationId)) {
+    return true
+  }
+  if (knownRootId && conversationId && conversationId === knownRootId) {
+    return false
+  }
+  if (transcriptOrigin === 'child') {
+    return true
+  }
+  if (transcriptOrigin === 'root') {
+    return false
+  }
+  return Boolean(
+    knownRootId &&
+    conversationId &&
+    conversationId !== knownRootId &&
+    !readFirstString(hookPayload, ['lastUserInput'])
+  )
+}
 
 export function isAntigravityStopStillBusy(hookPayload: Record<string, unknown>): boolean {
   return hookPayload.fullyIdle === false || hookPayload.fully_idle === false
@@ -20,45 +64,92 @@ export function isAntigravityStopCanceled(hookPayload: Record<string, unknown>):
   )
 }
 
-export function isAntigravityFeedbackTool(toolName: string | undefined): boolean {
-  return toolName === 'ask_question' || toolName === 'ask_permission'
-}
-
-export function isAntigravityHelperSpawnTool(toolName: string | undefined): boolean {
-  return toolName === 'invoke_subagent' || toolName === 'swarm' || toolName === 'run_workflow'
-}
-
 export function isAntigravitySubagentTool(toolName: string | undefined): boolean {
   return (
-    isAntigravityHelperSpawnTool(toolName) ||
+    toolName === 'invoke_subagent' ||
     toolName === 'send_message' ||
     toolName === 'manage_subagents' ||
+    toolName === 'swarm' ||
     toolName === 'swarm_wait' ||
     toolName === 'post_message' ||
-    toolName === 'read_board'
+    toolName === 'read_board' ||
+    toolName === 'run_workflow'
   )
 }
 
-export function isRecognizedAntigravityEvent(eventName: unknown): boolean {
-  return (
-    eventName === 'PreInvocation' ||
-    eventName === 'PostInvocation' ||
-    eventName === 'PreToolUse' ||
-    eventName === 'PostToolUse' ||
-    eventName === 'Stop'
-  )
+export function isAntigravitySwarmWaitTool(toolName: string | undefined): boolean {
+  return toolName === 'swarm_wait'
 }
 
-export function resolveSimpleAntigravityEventState(
+/** Recover subagentParent from a child hook on an open run; parent-only fallback stays provisional so an unknown-origin root Stop is not misclassified as child traffic. */
+export function recoverAntigravityChildSubagentParent(
+  work: AntigravityChildWork,
+  hookPayload: Record<string, unknown>,
+  knownRootId: string | undefined
+): void {
+  if (work.subagentParent && !work.subagentParentProvisional) {
+    return
+  }
+  const authoritativeRoot =
+    readFirstString(hookPayload, ['rootConversationId', 'root_conversation_id']) ?? knownRootId
+  if (authoritativeRoot) {
+    work.subagentParent = authoritativeRoot
+    delete work.subagentParentProvisional
+    return
+  }
+  if (!work.subagentParent) {
+    const parentId = readFirstString(hookPayload, [
+      'parentConversationId',
+      'parent_conversation_id'
+    ])
+    if (parentId) {
+      work.subagentParent = parentId
+      work.subagentParentProvisional = true
+    }
+  }
+}
+
+export function updateAntigravityChildActivity(
+  work: AntigravityChildWork,
+  conversationId: string,
   eventName: unknown,
-  toolName: string | undefined,
-  stopStillBusy: boolean
-): 'working' | 'waiting' | 'done' | null {
-  if (eventName === 'PreToolUse' && isAntigravityFeedbackTool(toolName)) {
-    return 'waiting'
+  hookPayload: Record<string, unknown>
+): void {
+  const open = (work.openSubagents ??= new Set())
+  const childToolName = readAntigravityToolCall(hookPayload).toolName
+  if (eventName === 'PreInvocation') {
+    work.swarmWaitParkedChildren?.delete(conversationId)
+  } else if (isAntigravitySwarmWaitTool(childToolName)) {
+    if (eventName === 'PreToolUse') {
+      ;(work.swarmWaitParkedChildren ??= new Set()).add(conversationId)
+    } else if (eventName === 'PostToolUse') {
+      if (readFirstString(hookPayload, ['error'])) {
+        work.swarmWaitParkedChildren?.delete(conversationId)
+      } else {
+        ;(work.swarmWaitParkedChildren ??= new Set()).add(conversationId)
+      }
+    }
   }
-  if (eventName === 'Stop') {
-    return stopStillBusy ? 'working' : 'done'
+  if (eventName === 'Stop' && !isAntigravityStopStillBusy(hookPayload)) {
+    open.delete(conversationId)
+    const childParkedBySwarmWait =
+      work.swarmWaitParkedChildren?.delete(conversationId) === true &&
+      !isAntigravityStopFailed(hookPayload) &&
+      !isAntigravityStopCanceled(hookPayload)
+    // A parked child or parked coordinator is waiting on the board, not ending the run; opening
+    // helpersIdleAt here would let OSC 7501 done settle the coordinator after the grace.
+    if (
+      !childParkedBySwarmWait &&
+      work.swarmWaitParked !== true &&
+      open.size === 0 &&
+      (work.commands?.size ?? 0) === 0
+    ) {
+      work.helpersIdleAt = Date.now()
+    } else {
+      delete work.helpersIdleAt
+    }
+  } else {
+    open.add(conversationId)
+    delete work.helpersIdleAt
   }
-  return isRecognizedAntigravityEvent(eventName) ? 'working' : null
 }

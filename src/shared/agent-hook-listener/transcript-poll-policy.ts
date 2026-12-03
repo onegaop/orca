@@ -1,12 +1,74 @@
-import { agentSubagentsEqual } from '../agent-status/contracts/agent-status-subagent-snapshot'
 import type { AgentHookSource } from './transport/agent-hook-relay'
 import type { AgentHookEventPayload } from './listener-event'
 import type { HookListenerState } from './listener-state'
-import { hasAntigravityPollWork } from './providers/antigravity/antigravity-transcript-poll'
 import { hasCodexTranscriptSubagents } from './providers/codex/codex-state'
 import { hasMuseSessionLog } from './providers/muse/muse-events'
 import { hasPendingCodexSubagentIdentity } from './providers/codex/codex-subagent-roster'
 import { parseHookEnvelope } from './hook-envelope'
+import {
+  readCodexTranscriptPoll,
+  type CodexTranscriptPollReads
+} from './providers/codex/codex-transcript-poll'
+import {
+  projectAntigravityTerminalRoster,
+  readAntigravityTerminalMembers
+} from './providers/antigravity/antigravity-terminal-roster'
+
+export function currentTranscriptPoll<T>(
+  original: T,
+  current: T | undefined,
+  owns: (poll: T) => boolean
+): T | undefined {
+  return owns(original) ? original : current && owns(current) ? current : undefined
+}
+
+export function replaceTranscriptPollOriginal<T extends AgentHookEventPayload>(
+  previous: T,
+  next: T,
+  ...polls: ({ original: T } | undefined)[]
+): void {
+  if (next.paneKey !== previous.paneKey) {
+    return
+  }
+  for (const poll of polls) {
+    if (poll?.original === previous) {
+      poll.original = next
+    }
+  }
+}
+
+export async function readAsyncHookTranscriptPoll<
+  T extends { source: AgentHookSource; original: AgentHookEventPayload }
+>(
+  state: HookListenerState,
+  poll: T,
+  owner: () => T | undefined,
+  apply: (poll: T, codexReads?: CodexTranscriptPollReads, antigravityPoll?: T['original']) => void
+): Promise<void> {
+  const paneKey = poll.original.paneKey
+  if (poll.source === 'codex') {
+    const reads = await readCodexTranscriptPoll(state, paneKey)
+    try {
+      const latest = owner()
+      if (latest?.source === 'codex') {
+        apply(latest, reads)
+      }
+    } finally {
+      reads.batch.release()
+    }
+    return
+  }
+  const work = state.antigravityChildWorkByPaneKey.get(paneKey)
+  const roster = work?.terminalRoster
+  if (!work || !roster) {
+    return
+  }
+  const members = await readAntigravityTerminalMembers(roster.brainDir, roster.rootId)
+  if (owner() === poll && work.terminalRoster === roster) {
+    roster.members = members
+    apply(poll, undefined, projectAntigravityTerminalRoster<T['original']>(poll.original, work))
+  }
+}
 
 export function shouldPollHookTranscript(
   state: HookListenerState,
@@ -21,12 +83,19 @@ export function shouldPollHookTranscript(
         Boolean(state.codexSubagentTranscriptByPaneKey.get(event.paneKey)?.parent.filePath))
     )
   }
-  if (source === 'antigravity') {
-    return hasAntigravityPollWork(state, event)
-  }
   if (source === 'muse') {
     // Muse question waits/answers exist only in the session log.
     return event.payload.state !== 'done' && hasMuseSessionLog(state, event.paneKey)
+  }
+  if (source === 'antigravity') {
+    const work = state.antigravityChildWorkByPaneKey.get(event.paneKey)
+    return (
+      event.payload.state !== 'done' &&
+      work?.terminalRoster?.rootId === event.providerSession?.id &&
+      Boolean(
+        work?.subagentParent || work?.swarmWaitParked || work?.terminalRoster?.members?.length
+      )
+    )
   }
   return false
 }
@@ -94,36 +163,16 @@ export function transcriptPollUpdate<T extends AgentHookEventPayload>(
       ? { ...polled, hasExplicitPrompt: undefined, hookEventName: undefined }
       : undefined
   }
-  if (source === 'antigravity') {
-    const subagentsChanged = !agentSubagentsEqual(
-      polled.payload.subagents,
-      original.payload.subagents
-    )
-    const changed =
-      subagentsChanged ||
-      polled.payload.state !== original.payload.state ||
-      polled.payload.workingMode !== original.payload.workingMode ||
-      polled.payload.model !== original.payload.model ||
-      polled.payload.mainAgent?.state !== original.payload.mainAgent?.state
-    if (!changed) {
-      return undefined
-    }
-    const completedTurn =
-      polled.payload.state === 'done' &&
-      original.payload.state !== 'done' &&
-      polled.payload.mainAgent?.state === 'done'
-    return {
-      ...polled,
-      hasExplicitPrompt: undefined,
-      hookEventName: completedTurn ? 'Stop' : undefined
-    }
-  }
   const subagentsChanged =
     JSON.stringify(polled.payload.subagents) !== JSON.stringify(original.payload.subagents)
   const leadChanged =
     polled.payload.mainAgent?.state !== original.payload.mainAgent?.state ||
     polled.payload.mainAgent?.outcome !== original.payload.mainAgent?.outcome
-  if (!subagentsChanged && !leadChanged) {
+  if (
+    !subagentsChanged &&
+    !leadChanged &&
+    (source !== 'antigravity' || original.payload.state === polled.payload.state)
+  ) {
     return undefined
   }
   // Keep root Stop for remote turn-end derivation, but unlabel failures so clients cannot derive success.

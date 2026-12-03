@@ -16,15 +16,15 @@ import {
   type LaunchEnvironmentSettings
 } from './structured-agent-launch-support'
 import {
-  listStructuredAgentRuntimeMetadata,
+  STRUCTURED_AGENT_RUNTIME_METADATA,
   structuredAgentRuntimeMetadata
 } from '../installation/structured-agent-runtime-metadata'
-import { onCustomAcpAgentsChanged } from '../../../acp/custom/custom-acp-agent-registry'
 import type { StructuredAgentRuntimeMetadata } from '../installation/structured-agent-runtime-registration-types'
 import { recaptureHostShellEnvironment } from '../environment/structured-agent-shell-environment'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import { structuredChatUnavailableOnPlatform } from '../../../../shared/agent-session/capabilities/structured-chat-platform-support'
 import { normalizePathEntry } from '../../../../shared/shell/command-resolution/node-cli-command-resolution'
+import { withCliCommandLookupPass } from '../../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 
 export type StructuredAgentAvailabilityReader = (
   agents: readonly AgentSessionAgentAvailability[]
@@ -97,7 +97,7 @@ async function observeChatProgram(
   try {
     settings = runtime.requireStore().getSettings()
     shellEnv = await resolveHostStructuredAgentLaunchEnvironment(agent, settings)
-    const { command, env } = chatProgram.resolve(shellEnv, settings)
+    const { command, env } = await chatProgram.resolve(shellEnv, settings)
     const { delimiter, isAbsolute } = process.platform === 'win32' ? win32 : posix
     if (isAbsolute(command)) {
       return 'available'
@@ -152,12 +152,14 @@ export function installStructuredAgentAvailability(
     void (capture ? recaptureHostShellEnvironment() : Promise.resolve())
       .catch(() => undefined)
       .then(() =>
-        Promise.all(
-          listStructuredAgentRuntimeMetadata().map(
-            async (agent): Promise<AgentSessionAgentAvailability> => ({
-              ...(await observeHostAgent(agent, runtime)),
-              chatProgram: await observeChatProgram(agent, runtime)
-            })
+        withCliCommandLookupPass(() =>
+          Promise.all(
+            STRUCTURED_AGENT_RUNTIME_METADATA.map(
+              async (agent): Promise<AgentSessionAgentAvailability> => ({
+                ...(await observeHostAgent(agent, runtime)),
+                chatProgram: await observeChatProgram(agent, runtime)
+              })
+            )
           )
         )
       )
@@ -176,7 +178,6 @@ export function installStructuredAgentAvailability(
   })
   onAgentsRefreshedOnHost(() => derive(false))
   onManagedRuntimeReleasesChanged(() => derive(false))
-  onCustomAcpAgentsChanged(() => derive(false))
   // A host program's new answer (e.g. agy found incompatible at a chat start) changes its chat program.
   ACP_LAUNCH_SPECS.forEach((spec) => spec.hostBackend?.onSelectionChanged?.(() => derive(false)))
   derive()

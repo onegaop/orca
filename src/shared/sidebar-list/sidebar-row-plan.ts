@@ -6,7 +6,12 @@ import type { WorktreeLineage } from '../worktree/lineage-types'
 import type { SidebarLineageParentIdentities } from './lineage/worktree-lineage-projection'
 import type { WorkspaceStatusDefinition, Worktree } from '../worktree/types'
 import type { ExecutionHostId } from '../execution-host/execution-host'
-import { withoutHiddenProjectGroups, type HiddenProjects } from '../project/catalog/hidden-projects'
+import {
+  NO_HIDDEN_PROJECTS,
+  withoutHiddenFilterRepoIds,
+  withoutHiddenProjectGroups,
+  type HiddenProjects
+} from '../project/catalog/hidden-projects'
 import { groupedBy } from '../collections/grouped-by'
 import { ALL_GROUP_KEY, PINNED_GROUP_KEY } from './sections/group-keys'
 import { appendOrderedGroups, type SectionAppendContext } from './sections/group-sections'
@@ -21,6 +26,7 @@ import {
   getProjectGroupingForRepo,
   type ProjectSectionModel
 } from './sections/project-section-grouping'
+import { createProjectGroupHostLookup } from './hosts/project-group-host-ids'
 import { buildWorktreeOccurrencePlan } from './lineage/worktree-occurrence-plan'
 import { getWorktreeHostIdentity } from '../worktree/host-qualified-identity'
 import type { OrderedGroupEntry } from './sections/worktree-group-entry'
@@ -59,6 +65,8 @@ export type SidebarRowPlanInputs = {
   /** Visible worktrees in the frozen sort order. */
   worktrees: Worktree[]
   repoMap: Map<string, Repo>
+  /** Every host's registration of every project (repo.list); repoMap keeps one per id. */
+  repos: readonly Repo[]
   /** Defaults to repoMap's registration for the row's repo id. */
   repoOfWorktree?: RepoOfWorktree
   prGroupOf: SidebarPRGroupReader
@@ -74,8 +82,6 @@ export type SidebarRowPlanInputs = {
    * A hidden project's row still nests: it shows only in a folder's lane, through its parent (#43083). */
   nestAcrossProjects?: boolean
   projectGroups: readonly ProjectGroup[]
-  /** The listed hosts' project registrations; a group whose projects are all hidden is left out. Omitted, every group stays. */
-  repos?: readonly Repo[]
   placeholderRepoIds: ReadonlySet<string>
   importedWorktreesByRepo: ReadonlyMap<string, ImportedWorktreesCardCandidate>
   newExternalWorktreesInboxByRepo: ReadonlyMap<string, NewExternalWorktreesInboxCandidate>
@@ -100,6 +106,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
     sortBy,
     worktrees,
     repoMap,
+    repos,
     repoOfWorktree,
     prGroupOf,
     repoOrder,
@@ -119,6 +126,11 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
     filterRepoIds
   } = inputs
   const projectGroups = withoutHiddenProjectGroups(inputs)
+  const hideEmptyGroups =
+    groupBy === 'repo' &&
+    projectGroups.length > 0 &&
+    withoutHiddenFilterRepoIds(filterRepoIds, inputs.hiddenProjects ?? NO_HIDDEN_PROJECTS).length >
+      0
   const projectIndex = buildProjectGroupingIndex(projectGrouping)
   const repoOf = repoOfWorktree ?? ((worktree: Worktree) => repoMap.get(worktree.repoId))
   // Resolve folder membership before groupBy; every mode renders the same set (#15362).
@@ -293,11 +305,14 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       orderedGroups,
       projectGroups,
       folderWorkspaces: renderableFolderWorkspaces,
+      hideEmptyGroups,
       projectOrderBy,
       repoOrder
     })
 
     return result
   }
-  return { occurrencePlan, render }
+  // Only host sections read it, to place an empty group; built once per plan, on first use.
+  const getProjectGroupHostIds = createProjectGroupHostLookup(repos, projectGroups, defaultHostId)
+  return { occurrencePlan, render, getProjectGroupHostIds }
 }

@@ -163,52 +163,50 @@ export function collectAddedLineRanges(
   const comparisonBase =
     resolvePullRequestDiffBase(root, null) ??
     runGit(root, ['merge-base', resolveBase(root, requestedBase), 'HEAD']).trim()
-  const changedEntries = splitNullDelimited(
-    runGit(root, ['diff', '--name-status', '--find-renames', '-z', comparisonBase, '--'])
-  )
-  const changedFiles = []
-  const renamedSources = new Map()
-  for (let index = 0; index < changedEntries.length;) {
-    const status = changedEntries[index++]
-    const source = changedEntries[index++]
-    if (status.startsWith('R') || status.startsWith('C')) {
-      const destination = changedEntries[index++]
-      changedFiles.push(destination)
-      if (status.startsWith('R') && includePath(source)) {
-        renamedSources.set(destination, source)
-      }
-    } else if (status !== 'D') {
-      changedFiles.push(source)
-    }
+  const diffArgs = ['--find-renames', '--unified=0', '--no-color']
+  const diff = runGit(root, ['diff', '--patch-with-raw', '-z', ...diffArgs, comparisonBase, '--'])
+  // Raw records preserve literal names and share the patch order, even when a name needs quoting.
+  const separator = diff.indexOf('\0\0')
+  const paths = splitNullDelimited(separator === -1 ? diff : diff.slice(0, separator))
+  const patches = diff
+    .slice(separator + 2)
+    .split(/^diff --git /m)
+    .slice(1)
+  const changes = []
+  for (let index = 0; index < paths.length;) {
+    const status = paths[index++].split(' ').at(-1)
+    const source = paths[index++]
+    const renamed = status.startsWith('R')
+    const file = renamed || status.startsWith('C') ? paths[index++] : source
+    changes.push({ file, source, renamed, deleted: status === 'D' })
   }
-  const untrackedFiles = splitNullDelimited(
-    runGit(root, ['ls-files', '--others', '--exclude-standard', '-z'])
-  )
   const rangesByFile = new Map()
-
-  for (const file of changedFiles) {
-    if (!includePath(file) || !existsSync(path.join(root, file))) {
+  for (const [index, { file, source, renamed, deleted }] of changes.entries()) {
+    if (deleted || !includePath(file) || !existsSync(path.join(root, file))) {
       continue
     }
-    const source = renamedSources.get(file)
-    const paths = source ? [source, file] : [file]
-    const diff = runGit(root, [
-      '--literal-pathspecs',
-      'diff',
-      '--find-renames',
-      '--unified=0',
-      '--no-color',
-      comparisonBase,
-      '--',
-      ...paths
-    ])
-    const ranges = parseAddedLineRanges(diff)
+    const sourceIncluded = renamed && includePath(source)
+    // A rename into the scan scope counts as an addition when the old file was excluded.
+    const patch =
+      patches.length === changes.length && (!renamed || sourceIncluded)
+        ? patches[index]
+        : runGit(root, [
+            '--literal-pathspecs',
+            'diff',
+            ...diffArgs,
+            comparisonBase,
+            '--',
+            ...(sourceIncluded ? [source, file] : [file])
+          ])
+    const ranges = parseAddedLineRanges(patch)
     if (ranges.length > 0) {
       rangesByFile.set(file, ranges)
     }
   }
 
-  for (const file of untrackedFiles) {
+  for (const file of splitNullDelimited(
+    runGit(root, ['ls-files', '--others', '--exclude-standard', '-z'])
+  )) {
     const absolutePath = path.join(root, file)
     if (!includePath(file) || !existsSync(absolutePath)) {
       continue

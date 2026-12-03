@@ -8,6 +8,23 @@ export const ROUTE_ENTRY_NAMESPACE = 'orca-route-entry'
 
 export const isScriptOutput = (path) => path.endsWith('.js')
 
+export function dictationWordFilterOutput(metafile) {
+  const inputSuffix = '/src/shared/speech/dictation/dictation-english-words.ts'
+  const output = Object.entries(metafile.outputs).find(
+    ([, { entryPoint, inputs }]) =>
+      entryPoint?.endsWith(inputSuffix) && Object.keys(inputs).length === 1 && entryPoint in inputs
+  )?.[0]
+  if (!output) {
+    return undefined
+  }
+  const imports = Object.values(metafile.outputs)
+    .flatMap((entry) => entry.imports)
+    .filter((entry) => entry.path === output)
+  return imports.length > 0 && imports.every((entry) => entry.kind === 'dynamic-import')
+    ? output
+    : undefined
+}
+
 // Budget entry plus transitive static imports, stopping at dynamic imports; entry-only limits let shared initial chunks grow unseen.
 export function entryStaticClosure(metafile, entryOutputPath) {
   const reached = new Set([entryOutputPath])
@@ -23,7 +40,8 @@ export function entryStaticClosure(metafile, entryOutputPath) {
 }
 
 // esbuild cuts a chunk per set of routes sharing a module; one this small costs more as a request than as code every route loads.
-const MERGED_SHARED_CHUNK_MAX_BYTES = 16 * 1024
+// The 20,526-byte host-store chunk keeps 15 other chunks separate below this cutoff.
+const MERGED_SHARED_CHUNK_MAX_BYTES = 21 * 1024
 
 // Small route-shared chunks whose static imports already load at boot or merge too, so merging adds only their own bytes.
 // ESM only: a bare import runs a CommonJS module's body at route load, not where its importer first needs it.

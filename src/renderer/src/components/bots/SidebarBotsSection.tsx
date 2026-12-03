@@ -30,7 +30,8 @@ import { getFolderWorkspaceHostIdentity } from '../../../../shared/folder-worksp
 import {
   useBotHomeWorkers,
   useBotSidebarArrangement,
-  useBotSidebarSquadRows
+  useBotSidebarSquadRows,
+  useSleepingBotEntryIds
 } from './use-bot-sidebar-arrangement'
 
 import {
@@ -106,7 +107,13 @@ export function SidebarBotsSection({
       ),
     [savedHomes, savedHomeWorkers]
   )
-  const entries = useBotSidebarArrangement(savedEntries, savedHomeWorkers)
+  const savedRows = useMemo(
+    () => savedEntries.flatMap((entry) => (entry.kind === 'bot' ? [entry] : [])),
+    [savedEntries]
+  )
+  const savedFacts = useBotPreviewFacts(savedRows, homeWorkersByHostIdentity)
+  const asleepIds = useSleepingBotEntryIds(savedFacts, activeWorkspaceId, homeWorkersByHostIdentity)
+  const entries = useBotSidebarArrangement(savedEntries, savedHomeWorkers, asleepIds)
   const listRef = useRef<HTMLDivElement>(null)
   // Search shows the list in place and nothing drags while it is open. Its toggle lives only in the
   // unfolded header, so a search always starts unfolded.
@@ -114,10 +121,6 @@ export function SidebarBotsSection({
   const searchOpen = search.open
   // Only the saved order can be dragged, as for workspaces.
   const draggable = useAppStore((s) => s.botSidebarView.sortBy === 'manual') && !searchOpen
-  const rows = useMemo(
-    () => entries.flatMap((entry) => (entry.kind === 'bot' ? [entry] : [])),
-    [entries]
-  )
   const hasEntries = savedEntries.length > 0 || squads.length > 0
   const cardHidden = useAppStore((s) => s.settings?.botsOnboardingCardHidden === true)
   // Folds even while empty, so the onboarding card can be put away. A fold landing mid-search
@@ -128,12 +131,21 @@ export function SidebarBotsSection({
     setNewMenuOpen(false)
   }
   const collapseAll = useBotCollapseAll(entries, savedEntries)
-  const facts = useBotPreviewFacts(rows, homeWorkersByHostIdentity)
+  const facts = useMemo(() => {
+    const factById = new Map(savedFacts.map((fact) => [botSidebarEntryKey(fact.bot), fact]))
+    return entries.flatMap((entry) => factById.get(entry.id) ?? [])
+  }, [savedFacts, entries])
   const factsByBotKey = useMemo(
     () => new Map(facts.map((fact) => [botSidebarEntryKey(fact.bot), fact])),
     [facts]
   )
-  const displayRows = useBotSidebarSquadRows(savedEntries, squads, savedHomeWorkers, factsByBotKey)
+  const displayRows = useBotSidebarSquadRows(
+    savedEntries,
+    squads,
+    savedHomeWorkers,
+    factsByBotKey,
+    asleepIds
+  )
   const preview = summarizeBotPreview(facts)
   const { drag, dragIndexById } = useBotSidebarDrag(displayRows, listRef)
   const { openOrCreateSquadChat, removeSquad } = useBotSquadActions({
@@ -220,7 +232,7 @@ export function SidebarBotsSection({
                   onToggle={search.toggleOpen}
                 />
               ) : null}
-              {hasEntries ? <BotSidebarOptionsMenu /> : null}
+              {hasEntries ? <BotSidebarOptionsMenu entries={savedEntries} /> : null}
               <BotSidebarNewMenu
                 open={newMenuOpen}
                 onOpenChange={setNewMenuOpen}
@@ -260,7 +272,7 @@ export function SidebarBotsSection({
             {savedEntries.length > 0 && displayRows.length === 0 ? (
               collapsed ? null : (
                 <div className="px-4 text-xs text-muted-foreground">
-                  {t('bots.options.allHidden', 'All bots are paused and hidden.')}
+                  {t('bots.options.noneMatch', 'No bots match these filters.')}
                 </div>
               )
             ) : displayRows.length === 0 ? (

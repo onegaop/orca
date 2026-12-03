@@ -22,6 +22,7 @@ const AGY = 'pty-agy'
 
 let folder: string
 afterEach(() => {
+  AGY_HOST_SELECTION.note({ selectedAccountId: null, accounts: [] })
   vi.restoreAllMocks()
   rmSync(folder, { recursive: true, force: true })
 })

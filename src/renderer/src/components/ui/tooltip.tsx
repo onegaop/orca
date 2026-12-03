@@ -1,4 +1,3 @@
-import { useSidebarZoomAttribute } from './sidebar-zoom-context'
 import * as React from 'react'
 import * as TooltipPrimitive from 'radix-ui/tooltip'
 
@@ -56,10 +55,13 @@ const tooltipContentVariants = cva('z-[90] rounded-md text-xs', {
   variants: {
     variant: {
       default:
-        'pointer-events-none w-fit origin-(--radix-tooltip-content-transform-origin) animate-in border border-border bg-popover px-3 py-1.5 text-balance text-popover-foreground shadow-floating fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
+        'pointer-events-none w-fit origin-(--radix-tooltip-content-transform-origin) animate-in bg-foreground px-3 py-1.5 text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
       'tab-preview': ['pointer-events-none', TAB_PREVIEW_CLASSES],
       // Why: a preview with its own controls takes the pointer; pair it with hoverable content.
-      'tab-preview-interactive': TAB_PREVIEW_CLASSES
+      'tab-preview-interactive': TAB_PREVIEW_CLASSES,
+      // An interactive card that must stand out from a lifted surface such as the sidebar: the notice lift.
+      'notice-card':
+        'w-64 max-w-[calc(100vw-1rem)] border border-(--notice-border) bg-(--notice-surface) p-3 text-popover-foreground shadow-notice [--accent:var(--notice-accent)] [--muted-foreground:var(--notice-muted-foreground)] motion-safe:animate-in motion-safe:fade-in-0 data-[state=closed]:animate-none'
     },
     wrap: {
       default: '',
@@ -68,6 +70,23 @@ const tooltipContentVariants = cva('z-[90] rounded-md text-xs', {
     }
   },
   defaultVariants: { variant: 'default', wrap: 'default' }
+})
+
+const FILLED_ARROW_CLASSES =
+  'translate-y-[calc(-50%_-_2px)] rounded-[2px] bg-foreground fill-foreground'
+
+// The notice card's arrow carries the card border on its outer edges, so card and arrow read as one shape.
+const tooltipArrowVariants = cva('size-2.5 rotate-45', {
+  variants: {
+    variant: {
+      default: FILLED_ARROW_CLASSES,
+      'tab-preview': FILLED_ARROW_CLASSES,
+      'tab-preview-interactive': FILLED_ARROW_CLASSES,
+      'notice-card':
+        'translate-y-[calc(-50%_+_1px)] rounded-br-[2px] border-r border-b border-(--notice-border) bg-(--notice-surface) fill-transparent'
+    }
+  },
+  defaultVariants: { variant: 'default' }
 })
 
 function TooltipContent({
@@ -86,12 +105,10 @@ function TooltipContent({
     portalContainer?: HTMLElement | null
   }) {
   const container = usePortalContainer(portalContainer)
-  const sidebarZoom = useSidebarZoomAttribute()
   return (
     <PortalContainerContext value={container}>
       <TooltipPrimitive.Portal container={container ?? undefined}>
         <TooltipPrimitive.Content
-          data-sidebar-zoom={sidebarZoom}
           data-slot="tooltip-content"
           sideOffset={sideOffset}
           // Tooltip portals must layer above the menus/popovers that trigger them.
@@ -100,7 +117,9 @@ function TooltipContent({
         >
           {children}
           {showArrow ? (
-            <TooltipPrimitive.Arrow className="size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-popover fill-popover" />
+            <TooltipPrimitive.Arrow
+              className={tooltipArrowVariants({ variant: variant ?? 'default' })}
+            />
           ) : null}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>

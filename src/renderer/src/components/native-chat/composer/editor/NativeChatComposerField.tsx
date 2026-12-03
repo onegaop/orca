@@ -72,6 +72,7 @@ export function NativeChatComposerField({
   onDictationHoldEnd,
   onSend,
   steerPreview = null,
+  steerInterrupts,
   onSteerPreview,
   onStop,
   sessionOptionsSurface,
@@ -79,6 +80,7 @@ export function NativeChatComposerField({
   contextUsage,
   onCompactContext,
   sessionOptionsPickerRequest,
+  harnessSwitch,
   goalMode,
   agent,
   launchPrompt,
@@ -349,6 +351,7 @@ export function NativeChatComposerField({
                 onDictationHoldEnd={dictationHoldEnd}
                 onSend={send}
                 steerPreview={steerPreview}
+                steerInterrupts={steerInterrupts}
                 onSteerPreview={runSteerPreview}
                 onStop={onStop ? stop : undefined}
                 sessionOptionsSurface={sessionOptionsSurface}
@@ -356,6 +359,7 @@ export function NativeChatComposerField({
                 contextUsage={contextUsage}
                 onCompactContext={onCompactContext}
                 sessionOptionsPickerRequest={sessionOptionsPickerRequest}
+                harnessSwitch={harnessSwitch}
                 focusComposer={focusComposer}
                 onExitGoalMode={goalMode?.active ? exitGoalMode : undefined}
                 launchPrompt={launch}

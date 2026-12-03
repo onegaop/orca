@@ -16,11 +16,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { AgentDashboardExperimentalSetting } from '../../dashboard/settings/AgentDashboardExperimentalSetting'
 import { EphemeralVmsExperimentalSetting } from '../virtual-machines/recipes/EphemeralVmsExperimentalSetting'
 import { AppRailExperimentalSetting } from '../../app-rail/AppRailExperimentalSetting'
-import {
-  applyCardStyleChoice,
-  readCardStyleChoice,
-  type CardStyleChoice
-} from '../../sidebar/worktree-list/controls/card-style-choice'
 import { ActivityCenterExperimentalSetting } from '../../activity/settings/ActivityCenterExperimentalSetting'
 import { WslHostsExperimentalSetting } from '../wsl/hosts/WslHostsExperimentalSetting'
 import { wslHostsAvailable } from '../../../runtime/hosts/wsl/use-wsl-hosts-enabled'
@@ -29,6 +24,13 @@ import {
   MIN_AGENT_HIBERNATION_IDLE_MS,
   getEffectiveAgentHibernationIdleMs
 } from '@/lib/agent-session/hibernation/agent-hibernation-planner'
+import { trackWorktreeCardStyleChanged } from '@/components/sidebar/workspace-card/template/worktree-card-style-telemetry'
+import {
+  isWorktreeCardStyleInSettings,
+  selectSavedWorktreeCardStyle,
+  worktreeCardStyleSettingsPatch,
+  type WorktreeCardStyle
+} from '@/store/appearance/worktree-card-style'
 
 const MS_PER_MINUTE = 60 * 1000
 
@@ -63,9 +65,10 @@ export function ExperimentalPane({
     sharedCodexServersSettingAvailable() &&
     matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().sharedCodexServers])
   const sharedCodexServersEnabled = settings.experimentalSharedCodexServers === true
-  const showNewWorktreeCardStyle = matchesSettingsSearch(searchQuery, [
-    getExperimentalSearchEntry().newWorktreeCardStyle
-  ])
+  const showNewWorktreeCardStyle =
+    isWorktreeCardStyleInSettings(settings) &&
+    matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().newWorktreeCardStyle])
+  const savedCardStyle = selectSavedWorktreeCardStyle(settings)
   const showAppRail = matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().appRail])
   const showActivityCenter = matchesSettingsSearch(searchQuery, [
     getExperimentalSearchEntry().activityCenter
@@ -300,10 +303,23 @@ export function ExperimentalPane({
                   )}
                 </p>
               </div>
-              <SettingsSegmentedControl<CardStyleChoice>
+              <SettingsSegmentedControl<WorktreeCardStyle>
                 size="sm"
-                value={readCardStyleChoice(settings)}
-                onChange={(style) => applyCardStyleChoice(style, 'settings')}
+                value={savedCardStyle}
+                onChange={(style) => {
+                  void Promise.resolve(updateSettings(worktreeCardStyleSettingsPatch(style))).then(
+                    () => {
+                      const state = useAppStore.getState()
+                      if (selectSavedWorktreeCardStyle(state.settings) !== style) {
+                        return
+                      }
+                      state.setWorktreeCardsIntroChoice(null)
+                      if (style !== savedCardStyle) {
+                        trackWorktreeCardStyleChanged(style, 'settings')
+                      }
+                    }
+                  )
+                }}
                 ariaLabel={t(
                   'auto.components.settings.ExperimentalPane.worktreeCardStyle.ariaLabel',
                   'Card style'
@@ -317,17 +333,17 @@ export function ExperimentalPane({
                     )
                   },
                   {
-                    value: 'experimental',
+                    value: 'v1',
                     label: t(
-                      'auto.components.settings.ExperimentalPane.worktreeCardStyle.experimental',
-                      'Experimental'
+                      'auto.components.settings.ExperimentalPane.worktreeCardStyle.experimentalV1',
+                      'Experimental v1'
                     )
                   },
                   {
-                    value: 'tree',
+                    value: 'v2',
                     label: t(
-                      'auto.components.settings.ExperimentalPane.worktreeCardStyle.tree',
-                      'Tree'
+                      'auto.components.settings.ExperimentalPane.worktreeCardStyle.experimentalV2',
+                      'Experimental v2'
                     )
                   }
                 ]}

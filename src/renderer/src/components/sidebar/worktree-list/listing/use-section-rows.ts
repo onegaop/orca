@@ -155,6 +155,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         sortBy: args.sortBy,
         worktrees,
         repoMap,
+        repos,
         repoOfWorktree,
         prGroupOf: createSidebarPRGroupReader(repoMap, prCacheForPlan),
         repoOrder,
@@ -167,7 +168,6 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         // Tree: a project's card holds all its worktrees, even ones spawned from another project.
         nestAcrossProjects: !projectChats,
         projectGroups: args.visibleProjectGroupsForRows,
-        repos: args.visibleReposForRows,
         placeholderRepoIds,
         importedWorktreesByRepo: args.importedWorktreesByRepo,
         newExternalWorktreesInboxByRepo: args.newExternalWorktreesInboxByRepo,
@@ -273,7 +273,8 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
       collapsedHostKeys: effectiveCollapsedGroups,
       forceCollapseHosts: hostDragActive,
       // Why: projects/workspaces are the primary sidebar object; host sections are only an explicit host-filter view.
-      preferProjectGrouping: true
+      preferProjectGrouping: true,
+      getProjectGroupHostIds: rowPlan.getProjectGroupHostIds
     })
     return hostScopedGroups
       ? scopeHostSectionCollapse({
@@ -290,6 +291,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
     hostDragActive,
     hostScopedGroups,
     orderedHostOptions,
+    rowPlan.getProjectGroupHostIds,
     rows
   ])
   const viewportRows = useProjectTreeRows(sectionRows, args, effectiveCollapsedGroups, rowPlan)

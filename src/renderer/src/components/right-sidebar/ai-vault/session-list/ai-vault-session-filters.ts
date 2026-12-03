@@ -1,14 +1,16 @@
 import { useMemo } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
 import type {
   AiVaultGroup,
   AiVaultSession
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import type { AiVaultSearchHit } from '../../../../../../shared/ai-vault/search/ai-vault-search-types'
 import {
   filterAiVaultSessions,
   groupAiVaultSessions,
+  isAiVaultSessionEmpty,
   type AiVaultSessionFilterState
 } from '../../../../../../shared/ai-vault/session-display/ai-vault-session-filters'
-import { useTranslate } from '@/i18n/use-translate'
 // Keep renderer imports stable while mobile reuses the shared core; Metro cannot import renderer code.
 
 /** What the list renders: a null label is a group of rows with no header of its own. */
@@ -26,7 +28,6 @@ export type AiVaultRoomRows = {
 
 const keepRows = (rows: readonly AiVaultSession[]): readonly AiVaultSession[] => rows
 const KEEP_ROWS: AiVaultRoomRows = { place: keepRows, fold: keepRows }
-
 const NO_PINNED_SESSIONS: readonly string[] = []
 
 /** Browse groups title-filtered sessions; search lists hits as given, or title matches until hits arrive. */
@@ -46,30 +47,45 @@ export function useAiVaultPanelSessions(
     sessionProjectById,
     projectLabelByKey,
     hideEmptySessions,
+    alwaysHideEmptySessions = false,
+    searchHits,
     roomRows = KEEP_ROWS,
     pinnedSessions = NO_PINNED_SESSIONS
   }: AiVaultSessionFilterState & {
+    /** Hide empty rows whatever the sidebar's setting. A hit with a text match stays: the index may
+     * not have counted its turns yet, while an operator-only query lists sessions with no evidence. */
+    alwaysHideEmptySessions?: boolean
+    searchHits?: ReadonlyMap<string, Pick<AiVaultSearchHit, 'evidence'>>
     roomRows?: AiVaultRoomRows
     pinnedSessions?: readonly string[]
   }
 ) {
   const t = useTranslate()
+  // Only the picker's hit filter reads hits; other lists don't recompute on a new hit map.
+  const hitEvidence = alwaysHideEmptySessions && mode === 'search-hits' ? searchHits : undefined
   const filteredSessions = useMemo(() => {
     const placed = roomRows.place(sessions)
+    if (mode === 'search-hits') {
+      const listedHits = hitEvidence
+        ? placed.filter(
+            (session) =>
+              hitEvidence.get(session.id)?.evidence != null || !isAiVaultSessionEmpty(session)
+          )
+        : placed
+      return roomRows.fold(listedHits)
+    }
     return roomRows.fold(
-      mode === 'search-hits'
-        ? placed
-        : filterAiVaultSessions(placed, {
-            query,
-            agents,
-            scope,
-            sort,
-            activeWorktreePaths,
-            activeProjectKey,
-            sessionProjectById,
-            projectLabelByKey,
-            hideEmptySessions
-          })
+      filterAiVaultSessions(placed, {
+        query,
+        agents,
+        scope,
+        sort,
+        activeWorktreePaths,
+        activeProjectKey,
+        sessionProjectById,
+        projectLabelByKey,
+        hideEmptySessions: alwaysHideEmptySessions || hideEmptySessions
+      })
     )
   }, [
     mode,
@@ -83,48 +99,37 @@ export function useAiVaultPanelSessions(
     sessionProjectById,
     projectLabelByKey,
     hideEmptySessions,
+    alwaysHideEmptySessions,
+    hitEvidence,
     roomRows
   ])
   const groups = useMemo<AiVaultSessionListGroup[]>(() => {
     if (mode !== 'browse') {
       return filteredSessions.length === 0
         ? []
-        : // The results bar above the list carries the count, so this group only holds rows.
-          [{ key: 'search-results', label: null, sessions: [...filteredSessions] }]
+        : [{ key: 'search-results', label: null, sessions: [...filteredSessions] }]
     }
-    const grouped = groupAiVaultSessions(filteredSessions, group, {
-      sessionProjectById,
-      projectLabelByKey
-    })
+    const projectOptions = { sessionProjectById, projectLabelByKey }
     if (pinnedSessions.length === 0) {
-      return grouped
+      return groupAiVaultSessions(filteredSessions, group, projectOptions)
     }
-    const pinnedRank = new Map(pinnedSessions.map((id, index) => [id, index]))
-    const pinned: AiVaultSession[] = []
-    const unpinned = grouped
-      .map((entry) => {
-        const sessions = entry.sessions.filter((session) => {
-          if (!pinnedRank.has(session.id)) {
-            return true
-          }
-          pinned.push(session)
-          return false
-        })
-        return sessions === entry.sessions ? entry : { ...entry, sessions }
-      })
-      .filter((entry) => entry.sessions.length > 0)
-    if (pinned.length === 0) {
-      return grouped
-    }
-    pinned.sort((left, right) => (pinnedRank.get(left.id) ?? 0) - (pinnedRank.get(right.id) ?? 0))
-    return [
-      {
-        key: 'pinned',
-        label: t('auto.components.right.sidebar.AiVaultSessionList.pinnedSessions', 'Pinned'),
-        sessions: pinned
-      },
-      ...unpinned
-    ]
+    const byId = new Map(filteredSessions.map((session) => [session.id, session]))
+    const pinned = pinnedSessions.flatMap((id) => {
+      const session = byId.get(id)
+      byId.delete(id)
+      return session ? [session] : []
+    })
+    const unpinned = groupAiVaultSessions([...byId.values()], group, projectOptions)
+    return pinned.length
+      ? [
+          {
+            key: 'pinned',
+            label: t('auto.components.right.sidebar.AiVaultSessionList.pinnedSessions', 'Pinned'),
+            sessions: pinned
+          },
+          ...unpinned
+        ]
+      : unpinned
   }, [mode, filteredSessions, group, projectLabelByKey, sessionProjectById, pinnedSessions, t])
   return { filteredSessions, groups }
 }

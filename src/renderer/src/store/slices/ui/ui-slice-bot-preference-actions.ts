@@ -2,14 +2,18 @@ import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
 import { readPairedBotSquads } from '@/lib/bot-catalog-snapshot'
 import { normalizeSidebarBotsHeight } from '../../../../../shared/sidebar-bots-height'
 import { DEFAULT_BOT_SIDEBAR_VIEW } from '../../../../../shared/bots/bot-sidebar-view'
+import { normalizeVisibleExecutionHostIds } from '../../../../../shared/execution-host/execution-host'
 import { botChatFoldKey, withBotChatFold } from '../../../../../shared/bots/bot-chat-tree'
 import {
   normalizeBotSquads,
   pruneBotSquadFolds,
   withBotSquadFold
 } from '../../../../../shared/bots/bot-squads'
+import { BOT_ITEM_ACTIVITY_MARKS_MAX } from '../../../../../shared/bots/bot-item-activity-marks'
+import { writeBotItemActivityMarks } from './bot-item-activity-marks-write'
+import { withActivityMarkSeeds } from '../../../../../shared/agent-status/activity-marks/activity-mark-seeds'
 
-/** The bot sidebar's persisted preferences: its height, view, squads, chat folds and hidden bot workspaces. */
+/** The bot sidebar's persisted preferences, including Squads and local or paired folds. */
 export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
     hideBotCreatedWorkspaces: true,
@@ -23,6 +27,12 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
       set({ botSidebarView })
       window.api.ui.set({ botSidebarView }).catch(console.error)
     },
+    botsVisibleHostIds: null,
+    setBotsVisibleHostIds: (ids) => {
+      const botsVisibleHostIds = normalizeVisibleExecutionHostIds(ids)
+      set({ botsVisibleHostIds })
+      window.api.ui.set({ botsVisibleHostIds }).catch(console.error)
+    },
     botChatFolds: {},
     botChatFold: (hostId, botId, chatId) =>
       get().botChatFolds[botChatFoldKey(hostId, botId, chatId)],
@@ -34,13 +44,13 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
     },
     botSquads: [],
     setBotSquads: (squads) => {
-      const normalized = normalizeBotSquads(squads)
+      const botSquads = normalizeBotSquads(squads)
       const botSquadFolds = pruneBotSquadFolds(get().botSquadFolds, [
-        ...normalized,
+        ...botSquads,
         ...readPairedBotSquads()
       ])
-      set({ botSquads: normalized, botSquadFolds })
-      window.api.ui.set({ botSquads: normalized, botSquadFolds }).catch(console.error)
+      set({ botSquads, botSquadFolds })
+      window.api.ui.set({ botSquads, botSquadFolds }).catch(console.error)
     },
     botSquadFolds: {},
     setBotSquadFold: (squadId, fold) => {
@@ -49,14 +59,48 @@ export function createUiBotPreferenceActions(set: UISliceSet, get: UISliceGet): 
       window.api.ui.set({ botSquadFolds }).catch(console.error)
     },
     toggleBotSquadFold: (squadId) => {
-      const currentlyFolded = get().botSquadFolds[squadId] === 'folded'
-      const botSquadFolds = withBotSquadFold(
-        get().botSquadFolds,
-        squadId,
-        currentlyFolded ? 'open' : 'folded'
-      )
-      set({ botSquadFolds })
-      window.api.ui.set({ botSquadFolds }).catch(console.error)
+      const { botSquadFolds, setBotSquadFold } = get()
+      setBotSquadFold(squadId, botSquadFolds[squadId] === 'folded' ? 'open' : 'folded')
+    },
+    botItemActivityMarks: {},
+    applyBotItemActivityMarks: (patch) => {
+      const current = get().botItemActivityMarks
+      let next: typeof current | null = null
+      for (const [key, mark] of Object.entries(patch)) {
+        if (mark === null ? !Object.hasOwn(current, key) : current[key] === mark) {
+          continue
+        }
+        next ??= { ...current }
+        if (mark === null) {
+          delete next[key]
+        } else {
+          delete next[key]
+          next[key] = mark
+        }
+      }
+      if (!next) {
+        return
+      }
+      // Insertion order is last-written order, so overflow drops the marks touched longest ago.
+      const keys = Object.keys(next)
+      for (let index = 0; index < keys.length - BOT_ITEM_ACTIVITY_MARKS_MAX; index++) {
+        delete next[keys[index]]
+      }
+      set({ botItemActivityMarks: next })
+      writeBotItemActivityMarks(next)
+    },
+    activityMarkSeeds: [],
+    addActivityMarkSeed: (key) => {
+      const current = get().activityMarkSeeds
+      if (current.includes(key)) {
+        return
+      }
+      const activityMarkSeeds = withActivityMarkSeeds(current, [key])
+      set({ activityMarkSeeds })
+      // Called from sync code paths: a throwing bridge must not break them.
+      new Promise<unknown>((resolve) =>
+        resolve(window.api.ui.set({ activityMarkSeeds: [...activityMarkSeeds] }))
+      ).catch(console.error)
     },
     sidebarBotsHeight: null,
     setSidebarBotsHeight: (height) => {

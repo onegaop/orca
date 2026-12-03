@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { versionSchema } from '../protocol/bridge-frame-fields'
 
 /** The page's top bar drawn by the shell: the system nav bar on iOS, the Material top app bar on Android. */
 
@@ -78,6 +79,14 @@ const actionSchema = z.discriminatedUnion('kind', [
 
 // Required both ways: no build without it ever drew the header, so a frame lacking one is refused, never guessed at.
 export const BridgePageHeaderRevisionSchema = z.number().int().nonnegative()
+
+export const BridgePageHeaderActionFrameSchema = z.object({
+  v: versionSchema,
+  type: z.literal(BRIDGE_PAGE_HEADER_ACTION_FRAME),
+  // `id` is reserved for request correlation and refused-frame recovery.
+  actionId: BridgePageHeaderIdSchema,
+  revision: BridgePageHeaderRevisionSchema
+})
 
 export const BridgePageHeaderContentSchema = z.strictObject({
   title: z.string().max(300),

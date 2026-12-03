@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { TabStripScrollIndicator } from './TabStripScrollIndicator'
 import { TabStripTooltipProvider } from './TabStripTooltipProvider'
@@ -10,7 +11,7 @@ import type { useTabStripOverflowNavigation } from './tab-strip-overflow-navigat
 import type { useTabStripDragScrollHandlers } from './tab-strip-drag-scroll'
 import type { TabBarProps } from '../tab-bar-props'
 import type { TabBarRuntimeModel } from '../model/use-tab-bar-runtime-model'
-import type { TabBarCreateMenuController } from '../create-menu/tab-bar-create-menu-contract'
+import type { TabBarCreateMenuShell } from '../create-menu/use-tab-bar-create-menu-shell'
 import type { TabBarItemProjection } from '../model/use-tab-bar-item-projection'
 import type { TabBarItemActions } from '../model/use-tab-bar-item-actions'
 import { renderTabBarItems } from '../model/tab-bar-item-surface'
@@ -19,9 +20,8 @@ import type { TabStripSegment } from './tab-strip-window'
 import ClientHostedBrowserTabRows from '../browser-tabs/ClientHostedBrowserTabRows'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
-import { SideChatPaneMark } from './SideChatPaneMark'
+import { TabBarNewTabMenuContentHost } from '../create-menu/TabBarNewTabMenu'
 import { PinnedHomeTabSlot } from './PinnedHomeTabSlot'
-import { TabBarNewTabMenu } from '../create-menu/TabBarNewTabMenu'
 import {
   newTabButtonHideClassName,
   type RenderedTabStrip,
@@ -45,7 +45,7 @@ export function renderTabBarSurface(
   }: {
     props: TabBarProps
     runtime: TabBarRuntimeModel
-    createMenu: TabBarCreateMenuController
+    createMenu: TabBarCreateMenuShell
     itemProjection: TabBarItemProjection
     /** What renders: a pinned bot Home in its own slot, then the scrolling strip's tabs. */
     strip: RenderedTabStrip
@@ -63,6 +63,7 @@ export function renderTabBarSurface(
 ): React.JSX.Element {
   const { worktreeId, tabStripChrome = 'default' } = props
   const { resolvedGroupId } = runtime
+  const { newTabMenuOpen, setNewTabMenuOpen } = createMenu
   const { activeVisibleTabId } = itemProjection
   const {
     orderedItems,
@@ -91,18 +92,8 @@ export function renderTabBarSurface(
       itemOffset
     })
 
-  const sideChatOnly = itemProjection.sideChatOnly && clientHostedBrowserRows.length === 0
-  const surfaceStyle: React.CSSProperties & Record<'--tab-project-color', string> = {
-    '--tab-project-color': runtime.tabProjectColor ?? 'transparent'
-  }
   return (
-    <div
-      ref={surfaceRef}
-      data-side-chat-only={sideChatOnly || undefined}
-      className="group/side-chat-pane flex items-stretch h-full overflow-hidden flex-1 min-w-0"
-      style={surfaceStyle}
-    >
-      {sideChatOnly ? <SideChatPaneMark t={t} /> : null}
+    <div ref={surfaceRef} className="flex items-stretch h-full overflow-hidden flex-1 min-w-0">
       {pinnedCount > 0 ? (
         <PinnedHomeTabSlot
           sortableIds={strip.pinnedSortableIds}
@@ -205,30 +196,36 @@ export function renderTabBarSurface(
           </TooltipContent>
         </Tooltip>
       ) : null}
-      <TabBarNewTabMenu
-        props={props}
-        runtime={runtime}
-        createMenu={createMenu}
-        excludedTabId={
-          activeClientHostedBrowserRowId === null ? itemProjection.activeUnifiedTabId : null
-        }
-        bot={bot}
-        botGroup={botGroup}
-        align="start"
+      <DropdownMenu
+        open={newTabMenuOpen}
+        onOpenChange={setNewTabMenuOpen}
+        // Why: modal would disable body pointer events, making the Mobile Emulator "Hide" re-enable toast unclickable.
+        modal={false}
       >
-        {/* Why: "+" hides whole rather than clip, so Tab never lands on it (rendered-tab-strip.ts). */}
-        <button
-          className={`ml-2 my-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent/50 hover:text-foreground ${newTabButtonHideClassName(
-            strip
-          )}`}
-          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-          title={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
-          aria-label={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
-          data-contextual-tour-target="tab-create-menu"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
-      </TabBarNewTabMenu>
+        <DropdownMenuTrigger asChild>
+          {/* Why: "+" hides whole rather than clip, so Tab never lands on it (rendered-tab-strip.ts). */}
+          <button
+            className={`ml-2 my-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent/50 hover:text-foreground ${newTabButtonHideClassName(
+              strip
+            )}`}
+            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+            title={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
+            aria-label={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
+            data-contextual-tour-target="tab-create-menu"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        <TabBarNewTabMenuContentHost
+          props={props}
+          runtime={runtime}
+          createMenu={createMenu}
+          activeUnifiedTabId={itemProjection.activeUnifiedTabId}
+          activeClientHostedBrowserRowId={activeClientHostedBrowserRowId}
+          bot={bot}
+          botGroup={botGroup}
+        />
+      </DropdownMenu>
     </div>
   )
 }

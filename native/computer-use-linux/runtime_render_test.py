@@ -36,11 +36,12 @@ class PortalFileTest(unittest.TestCase):
         self.directory = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.directory)
         self.file = self.directory / "Screenshot 1.png"
+        self.request_started_at = time.time()
         self.file.write_bytes(b"png")
 
     def test_reads_and_removes_only_a_new_file_the_portal_named(self):
         uri = self.file.as_uri()
-        self.assertEqual(runtime.take_portal_file(uri, time.time()), b"png")
+        self.assertEqual(runtime.take_portal_file(uri, self.request_started_at), b"png")
         self.assertFalse(self.file.exists())
 
         self.file.write_bytes(b"png")

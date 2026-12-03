@@ -13,6 +13,9 @@ import { NativeChatClaudeKeywords } from './native-chat-claude-keywords'
 export function nativeChatPromptExtensions(): Extensions {
   return [
     StarterKit.configure({
+      paragraph: {
+        HTMLAttributes: { dir: 'auto' }
+      },
       blockquote: false,
       bold: false,
       bulletList: false,

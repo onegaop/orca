@@ -1,16 +1,18 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/index'
 import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { useProjectHostSetupProjection } from '@/store/projects/use-project-host-setup-projection'
 import { useRepos } from '@/store/repos/use-repository-catalog'
 import { useAiVaultPanelSessions } from '../session-list/ai-vault-session-filters'
-import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import {
   deriveAiVaultScopeSessionPaths,
   deriveAiVaultWorkspaceScopePaths
 } from '../../../../../../shared/ai-vault/scanning/ai-vault-scope-paths'
-import { countAiVaultViewAdjustments } from '../scope/ai-vault-view-defaults'
+import {
+  countAiVaultViewAdjustments,
+  DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS
+} from '../scope/ai-vault-view-defaults'
 import {
   buildAiVaultProjectContext,
   buildAiVaultSessionProjectById
@@ -223,10 +225,14 @@ export default function AiVaultPanel({
     targetState: resumeTargetState,
     agentCmdOverrides
   })
+  // The Session History picker always hides empty sessions, so the sidebar's empty-session setting does not apply.
+  const alwaysHideEmptySessions = resumeHere !== undefined
   const viewAdjustmentCount = countAiVaultViewAdjustments({
     agents,
     group,
-    hideEmptySessions,
+    hideEmptySessions: alwaysHideEmptySessions
+      ? DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS
+      : hideEmptySessions,
     sessionLimit
   })
 
@@ -240,6 +246,8 @@ export default function AiVaultPanel({
     sessionProjectById,
     projectLabelByKey,
     hideEmptySessions,
+    alwaysHideEmptySessions,
+    searchHits,
     // A group room's member rows list once, in the group's home.
     roomRows: useAiVaultGroupRoomRows(),
     pinnedSessions
@@ -260,18 +268,6 @@ export default function AiVaultPanel({
     refresh,
     onDeleted: search.onDeleted
   })
-  const onTogglePin = useCallback(
-    (session: AiVaultSession) => togglePinnedSession(session.id),
-    [togglePinnedSession]
-  )
-  // Pins older than the loaded history have no row: offer the full history instead of silently hiding them.
-  const pinnedOutsideHistory = useMemo(() => {
-    if (listMode !== 'browse' || pinnedSessions.length === 0) {
-      return 0
-    }
-    const loaded = new Set(sessions.map((session) => session.id))
-    return pinnedSessions.filter((id) => !loaded.has(id)).length
-  }, [listMode, sessions, pinnedSessions])
   const rowHandlers = useAiVaultSessionRowHandlers({
     jumpToOriginalPane: paneActions.jumpToOriginalPane,
     onSessionOpened,
@@ -310,7 +306,7 @@ export default function AiVaultPanel({
         onAgentEnabledChange={setAgentEnabled}
         onAllAgentsEnabledChange={setAllAgentsEnabled}
         onGroupChange={setGroup}
-        onHideEmptySessionsChange={setHideEmptySessions}
+        onHideEmptySessionsChange={alwaysHideEmptySessions ? undefined : setHideEmptySessions}
         onSessionLimitChange={setSessionLimit}
         onReset={resetViewOptions}
         onRefresh={() => (searching ? search.retry() : void refresh({ force: true }))}
@@ -325,9 +321,10 @@ export default function AiVaultPanel({
       ) : null}
 
       {!searching && <AiVaultScanIssueBanners scanResult={scanResult} />}
-      {!searching && pinnedOutsideHistory > 0 ? (
+      {!searching && listMode === 'browse' && pinnedSessions.length > 0 ? (
         <AiVaultPinnedOutsideHistoryNotice
-          count={pinnedOutsideHistory}
+          sessions={sessions}
+          pins={pinnedSessions}
           onLoadFullHistory={() => setSessionLimit('unlimited')}
         />
       ) : null}
@@ -389,7 +386,7 @@ export default function AiVaultPanel({
             onResumeInNewChat={launchActions.handleResumeInNewChat}
             onResumeInNewCli={launchActions.handleResumeInNewCli}
             pinnedSessions={pinnedSessions}
-            onTogglePin={onTogglePin}
+            onTogglePin={(session) => togglePinnedSession(session.id)}
             {...rowHandlers}
           />
         )}

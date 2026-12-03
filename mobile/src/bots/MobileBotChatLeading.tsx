@@ -1,13 +1,11 @@
-// A bot chat row's leading glyphs on the phone: its state lane, then where it came from.
+// A bot chat row's leading glyph on the phone: where it came from, its state on the icon's corner.
 import { useId } from 'react'
 import { View, type ViewStyle } from 'react-native'
 import { Circle, Defs, Mask, Rect } from 'react-native-svg'
-import { CalendarClock, House, MessageSquare } from '../components/icons/icon-set'
+import { CalendarClock, House, MessageSquare } from '../components/icons/app-icons'
 import {
   AGENT_STATE_DOT_SIZE,
-  AGENT_WORKING_COLOR,
   AgentQuestionIcon,
-  AgentStateDot,
   WorkingRing
 } from '../agents/presentation/AgentStateDot'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -20,37 +18,17 @@ import { MobileConnectorSourceIcon, SOURCE_ICON_VIEW_BOX } from './MobileConnect
 
 type LeadingChat = Pick<BotChatTreeChat, 'origin' | 'live'>
 
-/** The chat's own state before its icon, as the desktop's lane: working, waiting on the owner, or nothing. */
-export function ChatLeading({ chat }: { chat: BotChatTreeChat }) {
-  const styles = useThemedStyles(stylesSheet)
-  return (
-    <View style={styles.leading}>
-      <View style={styles.lane}>
-        <ChatStateDot chat={chat} />
-      </View>
-      <ChatIcon chat={chat} />
-    </View>
-  )
-}
-
-function ChatStateDot({ chat }: { chat: LeadingChat }) {
-  return chat.live === 'replying' ? (
-    <AgentStateDot state="working" />
-  ) : chat.live === 'needs-you' ? (
-    <AgentStateDot state="permission" decorative />
-  ) : null
-}
-
 /** The chat's icon always, its state on the icon's corner (as the desktop sidebar's badge). */
 export function ChatBadgedIcon({ chat }: { chat: LeadingChat }) {
+  const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const badgeSize = chat.live === 'needs-you' ? AGENT_STATE_DOT_SIZE : WORKING_BADGE_SIZE
-  const size = isSource(chat.origin) ? SOURCE_SIZE : ICON_SIZE
+  const size = isSource(chat.origin) ? SOURCE_SIZE : LUCIDE_SIZE
   return (
     <View style={{ width: size, height: size }}>
       <ChatIcon chat={chat} badgeSize={chat.live === 'idle' ? undefined : badgeSize} />
       {chat.live === 'replying' ? (
-        <WorkingRing color={AGENT_WORKING_COLOR} style={styles.badgeRing} />
+        <WorkingRing color={colors.agentWorking} style={styles.badgeRing} />
       ) : chat.live === 'needs-you' ? (
         <View style={badgePosition}>
           <AgentQuestionIcon size={badgeSize} />
@@ -61,7 +39,7 @@ export function ChatBadgedIcon({ chat }: { chat: LeadingChat }) {
 }
 
 const SOURCE_SIZE = 14
-const ICON_SIZE = 15
+const LUCIDE_SIZE = 15
 
 function isSource(origin: BotChatTreeChat['origin']): origin is SuggestionSource {
   return origin === 'slack' || origin === 'linear' || origin === 'github'
@@ -104,7 +82,7 @@ function ChatIcon({ chat, badgeSize }: { chat: LeadingChat; badgeSize?: number }
   const colors = useMobileColors()
   const { mask, defs } = useCutout(
     badgeSize,
-    isSource(chat.origin) ? SOURCE_SIZE : ICON_SIZE,
+    isSource(chat.origin) ? SOURCE_SIZE : LUCIDE_SIZE,
     isSource(chat.origin) ? SOURCE_ICON_VIEW_BOX[chat.origin] : 24
   )
   switch (chat.origin) {
@@ -118,19 +96,19 @@ function ChatIcon({ chat, badgeSize }: { chat: LeadingChat; badgeSize?: number }
       )
     case 'home':
       return (
-        <House size={ICON_SIZE} color={colors.textSecondary} mask={mask}>
+        <House size={LUCIDE_SIZE} color={colors.textSecondary} mask={mask}>
           {defs}
         </House>
       )
     case 'automation':
       return (
-        <CalendarClock size={ICON_SIZE} color={colors.textSecondary} mask={mask}>
+        <CalendarClock size={LUCIDE_SIZE} color={colors.textSecondary} mask={mask}>
           {defs}
         </CalendarClock>
       )
     case 'side':
       return (
-        <MessageSquare size={ICON_SIZE} color={colors.textSecondary} mask={mask}>
+        <MessageSquare size={LUCIDE_SIZE} color={colors.textSecondary} mask={mask}>
           {defs}
         </MessageSquare>
       )
@@ -162,9 +140,6 @@ export function useMobileBotChatLabel(chat: LeadingChat, title: string): string 
 }
 
 const stylesSheet = themedStyleSheet(() => ({
-  // One width whichever icon follows the lane, so chat titles line up.
-  leading: { flexDirection: 'row', alignItems: 'center', gap: 6, width: 10 + 6 + ICON_SIZE },
-  lane: { width: 10, alignItems: 'center' },
   badgeRing: {
     ...badgePosition,
     width: WORKING_BADGE_SIZE,

@@ -80,7 +80,10 @@ export function sendStructuredAgentSessionTurn(
     /** The journal has the message: called as soon as its admission commits. */
     admitted?: () => void
   } & Parameters<typeof sendTellingAdmitted>[2] &
-    Pick<StructuredSendAdmissionParams, 'expectedContinuationLaunch' | 'admitting'>,
+    Pick<
+      StructuredSendAdmissionParams,
+      'expectedContinuationLaunch' | 'expectedEpoch' | 'admitting'
+    >,
   arrival?: Parameters<typeof sendPreparation>[2]
 ): Promise<AgentSessionMutationResult<AgentSessionSendResult>> {
   const plan = sendPlan(params)
@@ -250,7 +253,7 @@ export async function setStructuredAgentSessionOption(
       ...plan,
       conversationWrite: true,
       run: async (ctx) => {
-        const picked = await recordStructuredAgentSessionOptionIntent(context, ctx, params, {
+        const picked = await recordStructuredAgentSessionOptionIntent(context.deps, ctx, params, {
           readsWithoutModel: caller.readsOptionsWithoutModel !== false
         })
         if (picked.ok && params.key === 'model' && params.value) {

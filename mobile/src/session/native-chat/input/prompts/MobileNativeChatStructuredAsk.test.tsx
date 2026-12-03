@@ -24,6 +24,7 @@ vi.mock('react-native', () => ({
 vi.mock('../../../../components/icons/app-icons', () => ({
   Check: 'Check',
   ChevronDown: 'ChevronDown',
+  MessageCircleQuestion: 'MessageCircleQuestion',
   X: 'X'
 }))
 // Leaves that load native modules; the question text renders as plain Text so steps can be read.

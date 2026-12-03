@@ -19,6 +19,9 @@ import {
   type RelayHookAdmissionOptions
 } from '../status/agent-hook-event-admission'
 import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
+import { withPrefetchedAntigravityTranscriptReads } from '../../../shared/agent-hook-listener/providers/antigravity/antigravity-transcript-prefetch-scope'
+import { antigravityTerminalHookUpdate } from '../../../shared/agent-hook-listener/providers/antigravity/antigravity-terminal-roster'
+import { withStopTranscriptReadsSkipped } from '../../../shared/agent-hook-listener/transcript-lines'
 
 export async function handleRelayHookRequest(
   req: IncomingMessage,
@@ -101,26 +104,46 @@ export async function handleRelayHookRequest(
         })
       )
     )
-    if (!options.isCurrent()) {
-      res.writeHead(204)
-      res.end()
-      return
-    }
+    const antigravityPrefetch =
+      source === 'antigravity'
+        ? await options.providerNormalization.antigravityTranscriptPrefetcher.prefetch(
+            options.state,
+            hookBody
+          )
+        : undefined
     let admittedOpenCodeTuiOwner = false
-    const event = options.providerNormalization.normalize(
-      options.state,
-      source,
-      hookBody,
-      options.env,
-      {
-        deferCompactOwnershipToClient: true,
-        admitOpenCodeTui: (identity) => {
-          const admission = admitRelayOpenCodeTui(options, identity)
-          admittedOpenCodeTuiOwner = admission === true
-          return admission
-        }
+    let event: AgentHookEventPayload | null = null
+    let skippedAntigravityStopTranscript = false
+    try {
+      if (!options.isCurrent()) {
+        res.writeHead(204)
+        res.end()
+        return
       }
-    )
+      const normalize = () =>
+        options.providerNormalization.normalize(options.state, source, hookBody, options.env, {
+          deferCompactOwnershipToClient: true,
+          deferRowRestatementToClient: true,
+          admitOpenCodeTui: (identity) => {
+            const admission = admitRelayOpenCodeTui(options, identity)
+            admittedOpenCodeTuiOwner = admission === true
+            return admission
+          }
+        })
+      if (source === 'antigravity') {
+        const result = withPrefetchedAntigravityTranscriptReads(antigravityPrefetch?.reads, () =>
+          withStopTranscriptReadsSkipped(
+            () => normalize() ?? antigravityTerminalHookUpdate(options.state)
+          )
+        )
+        event = result.value ?? null
+        skippedAntigravityStopTranscript = result.skipped.length > 0
+      } else {
+        event = normalize()
+      }
+    } finally {
+      antigravityPrefetch?.release()
+    }
     if (source === 'muse' && !event) {
       options.retryScheduler.rearmIgnoredMuseHook(hookBody)
     }
@@ -135,7 +158,15 @@ export async function handleRelayHookRequest(
         if (admittedOpenCodeTuiOwner) {
           bindOpenCodeTuiSession(options.state, source, hookBody, event.providerSession?.id)
         }
-        options.retryScheduler.scheduleAssistantMessageRetry(source, hookBody, stored, env, version)
+        if (!skippedAntigravityStopTranscript) {
+          options.retryScheduler.scheduleAssistantMessageRetry(
+            source,
+            hookBody,
+            stored,
+            env,
+            version
+          )
+        }
         options.retryScheduler.stopTranscriptReads.schedule(source, hookBody, stored, env, version)
         options.retryScheduler.scheduleTranscriptPoll(source, hookBody, stored, env, version)
         options.retryScheduler.armClaudeOwedNotificationExpiry(source, stored.paneKey, env, version)

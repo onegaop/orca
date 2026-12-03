@@ -1,4 +1,3 @@
-import type { ExportSessionsRequest } from '../protocol/daemon-rpc-contract'
 import type { DaemonRequestRouterOptions } from './daemon-request-router'
 
 type ShutdownOptions = Pick<
@@ -6,27 +5,9 @@ type ShutdownOptions = Pick<
   'connections' | 'admission' | 'host' | 'relays' | 'lifecycle' | 'log'
 >
 
-/** A daemon still owning any terminal or chat agent never retires on request. */
-export function answerShutdownIfIdle(
-  options: ShutdownOptions,
-  clientId: string,
-  requestId: string
-): { retiring: boolean } {
+/** Live-handover admission fence: only the requesting client, no in-flight spawns, no relays. */
+export function daemonIdleExceptSessions(options: ShutdownOptions, clientId: string): boolean {
   const client = options.connections.get(clientId)
-  const retiring =
-    options.lifecycle.isAcceptingWork() &&
-    canRetireAfterHandover(options, client) &&
-    options.host.listSessions().length === 0
-  if (retiring) {
-    options.lifecycle.retireAfterIdleReply(clientId, requestId, client.controlSocket)
-  }
-  return { retiring }
-}
-
-function canRetireAfterHandover(
-  options: ShutdownOptions,
-  client: ReturnType<ShutdownOptions['connections']['get']>
-): client is NonNullable<typeof client> {
   return (
     client !== undefined &&
     client.streamSocket !== null &&
@@ -37,23 +18,53 @@ function canRetireAfterHandover(
   )
 }
 
-export async function answerExportAndRetire(
+/** A daemon still owning any terminal or chat agent never retires on request. */
+export function answerShutdownIfIdle(
   options: ShutdownOptions,
   clientId: string,
-  request: ExportSessionsRequest
-): Promise<{ exported: number; sessionIds: string[]; retiring: boolean }> {
+  requestId: string
+): { retiring: boolean } {
   const client = options.connections.get(clientId)
-  if (!canRetireAfterHandover(options, client) || !options.lifecycle.reserveHandover()) {
-    return { exported: 0, sessionIds: [], retiring: false }
+  const retiring =
+    client !== undefined &&
+    daemonIdleExceptSessions(options, clientId) &&
+    options.host.listSessions().length === 0
+  if (retiring) {
+    options.lifecycle.retireAfterIdleReply(clientId, requestId, client.controlSocket)
   }
-  try {
-    const { targetSocketPath, targetToken, senderBinPath } = request.payload
-    const exported = await options.host.exportSessions(targetSocketPath, targetToken, senderBinPath)
-    options.lifecycle.retireAfterIdleReply(clientId, request.id, client.controlSocket)
-    return { ...exported, retiring: true }
-  } finally {
-    options.lifecycle.releaseHandover()
+  return { retiring }
+}
+
+export async function answerExportSessions(
+  options: ShutdownOptions,
+  clientId: string,
+  requestId: string,
+  payload: {
+    targetSocketPath: string
+    targetToken: string
+    senderBinPath?: string
+    retire?: boolean
+  },
+  exportSessions: (
+    targetSocketPath: string,
+    targetToken: string,
+    senderBinPath?: string
+  ) => Promise<{ exported: number; sessionIds: string[] }>
+): Promise<{ exported: number; sessionIds: string[]; retiring?: boolean }> {
+  if (payload.retire === true && !daemonIdleExceptSessions(options, clientId)) {
+    throw new Error(
+      'Daemon owns live relays, other clients, or in-flight spawns; refusing handover export'
+    )
   }
+  const exported = await exportSessions(
+    payload.targetSocketPath,
+    payload.targetToken,
+    payload.senderBinPath
+  )
+  if (payload.retire !== true) {
+    return exported
+  }
+  return { ...exported, ...answerShutdownIfIdle(options, clientId, requestId) }
 }
 
 export async function answerShutdown(

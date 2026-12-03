@@ -25,6 +25,7 @@ export function MobileHomeTabContent(props: {
           data={home.data}
           bottomInset={bottomInset}
           agentHandlers={home.agentHandlers}
+          active={props.active ?? true}
           createAction={props.createAction}
           onSeeAllAgents={home.onSeeAllAgents}
           onOpenBot={home.openBot}
@@ -42,6 +43,8 @@ export function MobileHomeTabContent(props: {
         <MobileHomeBotsTab
           data={home.data}
           bottomInset={bottomInset}
+          active={props.active ?? true}
+          onBarHeightChange={home.setAgentsBarHeight}
           onNewBot={home.onNewBot}
           onOpenBot={home.openBot}
         />
@@ -75,6 +78,7 @@ export function MobileHomeTabContent(props: {
           connectedHosts={home.data.connectedHosts}
           hostStates={home.data.hostStates}
           bottomInset={bottomInset}
+          active={props.active ?? true}
           createAction={props.createAction}
           onOpenAutomations={(hostId) => home.openMobileAutomations(hostId)}
           onHostChange={props.onAutomationsHostChange}

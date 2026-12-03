@@ -39,6 +39,7 @@ import {
 import { PAGE_GLOBALS_BANNER, bannerOnlyWhereScriptsRunFirst } from './page-globals-banner.mjs'
 import {
   ROUTE_ENTRY_NAMESPACE,
+  dictationWordFilterOutput,
   entryStaticClosure,
   isScriptOutput,
   lazyModulesToAnchor,
@@ -554,11 +555,15 @@ export async function bundleMobileWebApp({ appDir = defaultAppDir } = {}) {
   const images = others.filter(({ emittedName }) => !isScriptOutput(emittedName)).sort(byName)
   const closure = entryStaticClosure(result.metafile, entryOutputPath)
   const catalogOutputs = localeCatalogOutputs(result.metafile)
+  const wordFilterOutput = dictationWordFilterOutput(result.metafile)
   return {
     script: entry.bytes,
     chunks,
     images,
     catalogChunks: chunks.filter(({ emittedName }) => catalogOutputs.has(emittedName)),
+    dictationWordFilterAsset: wordFilterOutput
+      ? `assets/${renamed.get(basename(wordFilterOutput)).name}`
+      : undefined,
     // Count final renamed bytes; metafile sizes predate longer hashes but still identify static imports.
     entryStaticBytes: [...closure].reduce(
       (total, path) => total + (renamed.get(basename(path))?.bytes.byteLength ?? 0),

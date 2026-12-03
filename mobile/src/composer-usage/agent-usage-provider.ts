@@ -87,7 +87,8 @@ export function selectProviderUsage(
       ? getActiveProviderRateLimits(snapshot, provider)
       : getOtherUsageProviders(snapshot).find((entry) => entry.provider === provider)
   const windows = limits ? listUsageWindows(limits) : []
-  return windows.length > 0 ? { provider, windows, notice: limits?.notice ?? null } : null
+  const notice = typeof limits?.notice === 'string' ? limits.notice : null
+  return windows.length > 0 ? { provider, windows, notice } : null
 }
 
 /** The tab agent's provider usage, or null when the meter should stay hidden. */

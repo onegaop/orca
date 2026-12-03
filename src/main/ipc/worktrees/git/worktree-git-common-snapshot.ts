@@ -10,13 +10,22 @@ import {
 import {
   gitCommonDirectorySignature,
   gitCommonFileSignature,
-  isGitCommonEntrySettled,
   snapshotGitCommonEntry,
   type GitCommonEntrySnapshot
 } from './worktree-git-common-entry-snapshot'
 
-// Share the background FS limit to leave capacity for foreground work.
+// Share the global background FS semaphore so bulk polling cannot saturate Node's 4-thread libuv pool.
 const GIT_COMMON_SNAPSHOT_CONCURRENCY = BACKGROUND_WORKTREE_FS_CONCURRENCY
+
+// Bound per-poke in-place stat sweeps on giant repos: readdir still detects every add/remove,
+// newly added entries are stat'd immediately, and existing entries rotate across pokes.
+export const RECONCILIATION_POKE_SLICE = 256
+
+export type RotatingPokeSlice = {
+  limit: number
+  cursor: number
+  onNextCursor: (nextCursor: number) => void
+}
 
 async function snapshotStatusRefSignatures(
   paths: ReadonlySet<string>
@@ -46,29 +55,16 @@ async function snapshotPrimaryCheckoutSignatures(
   return signatures
 }
 
-type GitCommonSnapshotOptions = {
-  previous?: GitCommonSnapshot
-  includePrimary: boolean
-  forceFullScan?: boolean
-  statusRefPaths: Set<string>
-  statInPlaceLeaves?: boolean
-  onDirGateMiss?: () => void
-  onRootMissing?: () => void
-  fallbackRegistration?: { quietTicksByPath: Map<string, number>; maxQuietTicks: number }
-}
-
 export async function snapshotGitCommon(
   commonDirPath: string,
-  {
-    previous,
-    includePrimary,
-    forceFullScan = false,
-    statusRefPaths,
-    statInPlaceLeaves,
-    onDirGateMiss,
-    onRootMissing,
-    fallbackRegistration
-  }: GitCommonSnapshotOptions
+  previous?: GitCommonSnapshot,
+  includePrimary = true,
+  forceFullScan = false,
+  statusRefPaths = new Set<string>(),
+  statInPlaceLeaves = false,
+  onDirGateMiss?: () => void,
+  onRootMissing?: () => void,
+  pokeSlice?: RotatingPokeSlice
 ): Promise<GitCommonSnapshot> {
   const worktreesDir = join(commonDirPath, 'worktrees')
   const [worktreesDirSignature, primarySignatures, statusRefSignatures] = await Promise.all([
@@ -76,10 +72,8 @@ export async function snapshotGitCommon(
     includePrimary ? snapshotPrimaryCheckoutSignatures(commonDirPath) : new Map<string, string>(),
     snapshotStatusRefSignatures(statusRefPaths)
   ])
-  const worktreesDirIdentity = gitCommonDirectoryIdentity(worktreesDirSignature)
   // List every tick: coarse directory signatures can miss add/remove changes before the slow backstop.
   let entryPaths: string[]
-  let retainedPreviousListing = false
   try {
     const entries = await readdir(worktreesDir, { withFileTypes: true })
     entryPaths = entries
@@ -89,59 +83,57 @@ export async function snapshotGitCommon(
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       entryPaths = []
     } else {
-      // Transient readdir failures are not deletion proof; keep entries until a later listing drops them.
-      retainedPreviousListing = true
+      // Transient readdir failures are not deletion proof; retain entries and let their own stats detect removals.
       entryPaths = previous ? [...previous.entries.keys()] : []
     }
   }
 
-  const reuseKnownEntries =
-    fallbackRegistration !== undefined &&
-    !forceFullScan &&
-    !retainedPreviousListing &&
-    previous?.worktreesDirIdentity === worktreesDirIdentity
-  const quietTicksByPath = fallbackRegistration?.quietTicksByPath
   const entries = new Map<string, GitCommonEntrySnapshot>()
-  await forEachWithConcurrency(entryPaths, GIT_COMMON_SNAPSHOT_CONCURRENCY, async (entryPath) => {
-    const previousEntry = previous?.entries.get(entryPath)
-    const quietTicks = quietTicksByPath?.get(entryPath) ?? 0
-    if (
-      reuseKnownEntries &&
-      previousEntry &&
-      (isGitCommonEntrySettled(previousEntry) || quietTicks >= fallbackRegistration.maxQuietTicks)
-    ) {
-      entries.set(entryPath, previousEntry)
-      return
-    }
-    const entry = await snapshotGitCommonEntry(
-      entryPath,
-      previousEntry,
-      forceFullScan,
-      statInPlaceLeaves,
-      onDirGateMiss
-    )
-    if (quietTicksByPath) {
-      if (isGitCommonEntrySettled(entry)) {
-        quietTicksByPath.delete(entryPath)
+  let pathsToStat = entryPaths
+  if (pokeSlice && previous && !forceFullScan && entryPaths.length > pokeSlice.limit) {
+    const existing: string[] = []
+    pathsToStat = []
+    for (const entryPath of entryPaths) {
+      if (previous.entries.has(entryPath)) {
+        existing.push(entryPath)
       } else {
-        // A locked or no-checkout worktree can stay unsettled after registration finishes.
-        const quiet = entry.dirSignature === previousEntry?.dirSignature
-        quietTicksByPath.set(entryPath, quiet ? quietTicks + 1 : 0)
+        pathsToStat.push(entryPath)
       }
     }
-    entries.set(entryPath, entry)
-  })
-  if (quietTicksByPath) {
-    for (const entryPath of quietTicksByPath.keys()) {
-      if (!entries.has(entryPath)) {
-        quietTicksByPath.delete(entryPath)
+    if (existing.length > 0) {
+      const count = Math.min(pokeSlice.limit, existing.length)
+      const start = pokeSlice.cursor % existing.length
+      const selected = new Set<string>()
+      for (let i = 0; i < count; i += 1) {
+        const entryPath = existing[(start + i) % existing.length]
+        selected.add(entryPath)
+        pathsToStat.push(entryPath)
+      }
+      pokeSlice.onNextCursor((start + count) % existing.length)
+      for (const entryPath of existing) {
+        if (!selected.has(entryPath)) {
+          entries.set(entryPath, previous.entries.get(entryPath)!)
+        }
       }
     }
   }
+  await forEachWithConcurrency(pathsToStat, GIT_COMMON_SNAPSHOT_CONCURRENCY, async (entryPath) => {
+    const previousEntry = previous?.entries.get(entryPath)
+    entries.set(
+      entryPath,
+      await snapshotGitCommonEntry(
+        entryPath,
+        previousEntry,
+        forceFullScan,
+        statInPlaceLeaves,
+        onDirGateMiss
+      )
+    )
+  })
   // Full-scan metrics count ungated metadata sweeps, not the cheap per-tick directory listing.
   return {
     worktreesDirSignature,
-    worktreesDirIdentity,
+    worktreesDirIdentity: gitCommonDirectoryIdentity(worktreesDirSignature),
     entries,
     primarySignatures,
     statusRefPaths,

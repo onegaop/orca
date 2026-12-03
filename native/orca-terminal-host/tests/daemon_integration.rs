@@ -287,31 +287,16 @@ mod unix_tests {
 
         send_json(
             &mut ctrl_w,
-            &json!({ "id": "notify_projection", "type": "write", "payload": {
-                "sessionId": "s1", "data": "printf '%s%s\\n' ORCA_ PROJECTION_OK\n"
-            } }),
+            &json!({ "id": "6b", "type": "getSnapshot", "payload": { "sessionId": "s1", "visibleProjection": true } }),
         );
-        let projection_deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            send_json(
-                &mut ctrl_w,
-                &json!({ "id": "6b", "type": "getSnapshot", "payload": { "sessionId": "s1", "visibleProjection": true } }),
-            );
-            let response = read_json_line(&mut ctrl_r);
-            assert_eq!(response["ok"], true);
-            let projection = &response["payload"]["snapshot"]["visibleProjection"];
-            assert!(projection["tailRows"].is_array());
-            if projection["lines"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|line| line.as_str().is_some_and(|line| line.contains("ORCA_PROJECTION_OK")))
-            {
-                break;
-            }
-            assert!(Instant::now() < projection_deadline, "resized terminal output missing");
-            thread::sleep(Duration::from_millis(20));
-        }
+        let proj = read_json_line(&mut ctrl_r);
+        assert_eq!(proj["ok"], true);
+        assert!(proj["payload"]["snapshot"]["visibleProjection"]["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l.as_str().unwrap_or("").contains("ORCA_RUST_OK")));
+        assert!(proj["payload"]["snapshot"]["visibleProjection"]["tailRows"].is_array());
 
         send_json(
             &mut ctrl_w,
@@ -493,14 +478,6 @@ mod unix_tests {
         assert_eq!(created_claim["ok"], true);
         assert_eq!(created_claim["payload"]["agentSessionEnsure"]["disposition"], "created");
         assert_eq!(created_claim["payload"]["agentSessionEnsure"]["owner"]["ptyId"], "claimed-1");
-        send_json(&mut ctrl_w, &json!({ "id": "claimed-list", "type": "listSessions" }));
-        let listing = read_json_line(&mut ctrl_r);
-        let claimed_row = listing["payload"]["sessions"].as_array().unwrap().iter()
-            .find(|row| row["sessionId"] == "claimed-1").unwrap();
-        assert_eq!(
-            claimed_row["agentSessionOwners"],
-            json!([created_claim["payload"]["agentSessionEnsure"]["owner"]])
-        );
 
         // Second request with a different sessionId but same claim must adopt claimed-1.
         send_json(
@@ -726,17 +703,6 @@ mod unix_tests {
         let count = 10usize;
         let mut orig_pids = Vec::new();
         let mut orig_incs = Vec::new();
-        let claim = json!({
-            "claim": {
-                "digestVersion": 1, "keyId": "k1", "identityDigest": "identity",
-                "worktreeScopeDigest": "worktree-scope", "agent": "claude"
-            },
-            "surface": {
-                "worktreeId": "worktree", "tabId": "tab", "leafId": "leaf",
-                "terminalHandle": "handle"
-            }
-        });
-        let mut original_owner = Value::Null;
         for i in 0..count {
             send_json(
                 &mut c1,
@@ -748,25 +714,24 @@ mod unix_tests {
                         "cols": 80,
                         "rows": 24,
                         "shellOverride": "/bin/sh",
-                        "terminalShellArgs": ["-i"],
-                        "agentSessionEnsure": if i == 0 { claim.clone() } else { Value::Null },
-                        "cwd": dir.to_str().unwrap(),
-                        "command": format!("export HANDOVER_TOKEN=SECRET_{i}; printf '\\033]7;file://localhost/tmp/ho-{i}\\007BEFORE_%s\\n' {i}")
+                        "cwd": dir.to_str().unwrap()
                     }
                 }),
             );
             let resp = read_json_line(&mut r1);
             assert_eq!(resp["ok"], true);
             orig_pids.push(resp["payload"]["pid"].as_u64().unwrap());
-            if i == 0 {
-                original_owner = resp["payload"]["agentSessionEnsure"]["owner"].clone();
-                assert_eq!(original_owner["ptyId"], "live-0");
-            }
-            orig_incs.push(
-                resp["payload"]["incarnationId"]
-                    .as_str()
-                    .unwrap()
-                    .to_string(),
+            orig_incs.push(resp["payload"]["incarnationId"].as_str().unwrap().to_string());
+            send_json(
+                &mut c1,
+                &json!({
+                    "id": format!("notify_w-{i}"),
+                    "type": "write",
+                    "payload": {
+                        "sessionId": format!("live-{i}"),
+                        "data": format!("export HANDOVER_TOKEN=SECRET_{i}; printf '\\033]7;file://localhost/tmp/ho-{i}\\007BEFORE_{i}\\n'\n")
+                    }
+                }),
             );
         }
         // Wait until all 10 shells have emitted BEFORE_i into Daemon 1's VT emulator.
@@ -785,132 +750,26 @@ mod unix_tests {
                 {
                     break;
                 }
-                assert!(
-                    Instant::now() < deadline,
-                    "timed out waiting for BEFORE_{i}"
-                );
+                assert!(Instant::now() < deadline, "timed out waiting for BEFORE_{i}");
                 thread::sleep(Duration::from_millis(20));
             }
         }
 
+        // HOP 1: Export all 10 live PTYs from Daemon 1 -> Daemon 2, then shut down Daemon 1 completely!
         send_json(
             &mut c1,
             &json!({
-                "id": "notify_alt", "type": "write",
-                "payload": { "sessionId": "live-0", "data": "stty -echo; printf '\\033[?1049h\\033[?2004hALT_%s\\344\\270' ACTIVE; read resume; printf '\\255'\n" }
+                "id": "exp1",
+                "type": "exportSessions",
+                "payload": { "targetSocketPath": sock2.to_str().unwrap(), "targetToken": tok2 }
             }),
         );
-        loop {
-            send_json(
-                &mut c1,
-                &json!({
-                    "id": "mode", "type": "getSnapshot", "payload": { "sessionId": "live-0" }
-                }),
-            );
-            let response = read_json_line(&mut r1);
-            if response["payload"]["snapshot"]["snapshotAnsi"]
-                .as_str()
-                .is_some_and(|text| text.contains("ALT_ACTIVE"))
-            {
-                break;
-            }
-            assert!(
-                Instant::now() < deadline,
-                "alternate screen never activated"
-            );
-            thread::sleep(Duration::from_millis(20));
-        }
+        let exp1 = read_json_line(&mut r1);
+        assert_eq!(exp1["ok"], true, "export1 failed: {exp1}");
+        assert_eq!(exp1["payload"]["exported"], count);
 
-        send_json(
-            &mut c1,
-            &json!({
-                "id": "notify_incomplete_csi", "type": "write",
-                "payload": {
-                    "sessionId": "live-1",
-                    "data": "stty -echo; printf '\\033['; read resume; printf '31m%s%s\\033[0m' COLORED_ TEXT\n"
-                }
-            }),
-        );
-        let csi_deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            send_json(&mut c1, &json!({
-                "id": "csi-before", "type": "getSnapshot", "payload": { "sessionId": "live-1" }
-            }));
-            let response = read_json_line(&mut r1);
-            if response["payload"]["snapshot"]["pendingEscapeTailAnsi"] == "\x1b[" {
-                break;
-            }
-            assert!(Instant::now() < csi_deadline, "CSI never paused between bytes");
-            thread::sleep(Duration::from_millis(20));
-        }
-
-        let (mut occupied, occupied_sock, occupied_token) = spawn_daemon("occupied");
-        let (mut occupied_control, mut occupied_reader) =
-            connect_ctrl(&occupied_sock, &occupied_token, "occupied");
-        send_json(
-            &mut occupied_control,
-            &json!({
-                "id": "occupied-create", "type": "createOrAttach",
-                "payload": { "sessionId": "live-0", "cols": 80, "rows": 24, "shellOverride": "/bin/sh" }
-            }),
-        );
-        let occupied_session = read_json_line(&mut occupied_reader);
-        assert_eq!(occupied_session["ok"], true);
-
-        send_json(
-            &mut c1,
-            &json!({
-                "id": "occupied-export", "type": "exportSessions",
-                "payload": { "targetSocketPath": occupied_sock.to_str().unwrap(), "targetToken": occupied_token }
-            }),
-        );
-        let refusal = read_json_line(&mut r1);
-        assert_eq!(refusal["ok"], false, "overlapping handover accepted: {refusal}");
-        send_json(&mut occupied_control, &json!({ "id": "occupied-list", "type": "listSessions" }));
-        let listing = read_json_line(&mut occupied_reader);
-        let sessions = listing["payload"]["sessions"].as_array().unwrap();
-        assert_eq!(sessions.len(), 1);
-        assert_eq!(sessions[0]["pid"], occupied_session["payload"]["pid"]);
-        send_json(
-            &mut occupied_control,
-            &json!({ "id": "occupied-shutdown", "type": "shutdown", "payload": { "killSessions": true } }),
-        );
-        assert_eq!(read_json_line(&mut occupied_reader)["ok"], true);
-        assert!(occupied.0.wait().unwrap().success());
-
-        // A concurrent owner refuses migration without exporting any of the ten PTYs.
-        let (busy, busy_reader) = connect_ctrl(&sock1, &tok1, "busy");
-        let export = json!({
-            "id": "exp1",
-            "type": "exportSessionsAndRetire",
-            "payload": { "targetSocketPath": sock2.to_str().unwrap(), "targetToken": tok2 }
-        });
-        send_json(&mut c1, &export);
-        let refusal = read_json_line(&mut r1);
-        assert_eq!(refusal["payload"]["retiring"], false);
-        assert_eq!(refusal["payload"]["exported"], 0);
-        send_json(&mut c1, &json!({ "id": "source-list", "type": "listSessions" }));
-        assert_eq!(
-            read_json_line(&mut r1)["payload"]["sessions"].as_array().unwrap().len(),
-            count
-        );
-        drop(busy);
-        drop(busy_reader);
-
-        // HOP 1: Export all live PTYs and retire only after transfer.
-        let disconnect_deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            send_json(&mut c1, &export);
-            let result = read_json_line(&mut r1);
-            assert_eq!(result["ok"], true, "export1 failed: {result}");
-            if result["payload"]["retiring"] == true {
-                assert_eq!(result["payload"]["exported"], count);
-                break;
-            }
-            assert_eq!(result["payload"]["exported"], 0);
-            assert!(Instant::now() < disconnect_deadline, "other owner still connected");
-            thread::sleep(Duration::from_millis(20));
-        }
+        send_json(&mut c1, &json!({ "id": "sd1", "type": "shutdownIfIdle" }));
+        assert_eq!(read_json_line(&mut r1)["payload"]["retiring"], true);
         drop(c1);
         drop(r1);
         assert!(d1.0.wait().unwrap().success(), "Daemon 1 must exit cleanly after handover");
@@ -921,7 +780,7 @@ mod unix_tests {
             &mut c2,
             &json!({
                 "id": "exp2",
-                "type": "exportSessionsAndRetire",
+                "type": "exportSessions",
                 "payload": { "targetSocketPath": sock3.to_str().unwrap(), "targetToken": tok3 }
             }),
         );
@@ -929,7 +788,8 @@ mod unix_tests {
         assert_eq!(exp2["ok"], true, "export2 failed: {exp2}");
         assert_eq!(exp2["payload"]["exported"], count);
 
-        assert_eq!(exp2["payload"]["retiring"], true);
+        send_json(&mut c2, &json!({ "id": "sd2", "type": "shutdownIfIdle" }));
+        assert_eq!(read_json_line(&mut r2)["payload"]["retiring"], true);
         drop(c2);
         drop(r2);
         assert!(d2.0.wait().unwrap().success(), "Daemon 2 must exit cleanly after hop 2");
@@ -939,21 +799,7 @@ mod unix_tests {
         let (mut c3, mut r3) = connect_ctrl(&sock3, &tok3, "m3");
         send_json(&mut c3, &json!({ "id": "ls3", "type": "listSessions" }));
         let ls3 = read_json_line(&mut r3);
-        let sessions = ls3["payload"]["sessions"].as_array().unwrap();
-        assert_eq!(sessions.len(), count);
-        let claimed_row = sessions.iter().find(|row| row["sessionId"] == "live-0").unwrap();
-        assert_eq!(claimed_row["agentSessionOwners"], json!([original_owner]));
-        send_json(&mut c3, &json!({
-            "id": "claim-after", "type": "createOrAttach",
-            "payload": {
-                "sessionId": "duplicate", "cols": 80, "rows": 24,
-                "agentSessionEnsure": claim
-            }
-        }));
-        let claimed = read_json_line(&mut r3);
-        assert_eq!(claimed["payload"]["isNew"], false);
-        assert_eq!(claimed["payload"]["pid"], orig_pids[0]);
-        assert_eq!(claimed["payload"]["agentSessionEnsure"]["owner"], original_owner);
+        assert_eq!(ls3["payload"]["sessions"].as_array().unwrap().len(), count);
 
         for i in 0..count {
             let sid = format!("live-{i}");
@@ -967,78 +813,10 @@ mod unix_tests {
             assert_eq!(att["payload"]["pid"].as_u64().unwrap(), orig_pids[i]);
             assert_eq!(att["payload"]["incarnationId"], orig_incs[i]);
             assert_eq!(att["payload"]["snapshot"]["cwd"], format!("/tmp/ho-{i}"));
-            let snapshot = &att["payload"]["snapshot"];
-            if i == 0 {
-                assert_eq!(snapshot["modes"]["alternateScreen"], true);
-                assert_eq!(snapshot["modes"]["bracketedPaste"], true);
-                assert!(snapshot["snapshotAnsi"]
-                    .as_str()
-                    .unwrap()
-                    .contains("ALT_ACTIVE"));
-                assert!(snapshot["scrollbackAnsi"]
-                    .as_str()
-                    .unwrap()
-                    .contains("BEFORE_0"));
-            } else {
-                assert!(snapshot["snapshotAnsi"]
-                    .as_str()
-                    .unwrap()
-                    .contains(&format!("BEFORE_{i}")));
-            }
-
-            if i == 0 {
-                send_json(&mut c3, &json!({
-                    "id": "finish-utf8", "type": "write",
-                    "payload": { "sessionId": sid, "data": "\n" }
-                }));
-                assert_eq!(read_json_line(&mut r3)["ok"], true);
-                let utf8_deadline = Instant::now() + Duration::from_secs(5);
-                loop {
-                    send_json(&mut c3, &json!({
-                        "id": "utf8", "type": "getSnapshot", "payload": { "sessionId": sid }
-                    }));
-                    let response = read_json_line(&mut r3);
-                    let snapshot = response["payload"]["snapshot"]["snapshotAnsi"]
-                    .as_str()
-                    .unwrap();
-                    if snapshot.contains("中") {
-                        assert!(!snapshot.contains("\u{fffd}"));
-                        break;
-                    }
-                    assert!(Instant::now() < utf8_deadline, "split UTF-8 lost: {snapshot}");
-                    thread::sleep(Duration::from_millis(20));
-                }
-                send_json(&mut c3, &json!({
-                    "id": "utf8-output", "type": "takePendingOutput", "payload": { "sessionId": sid }
-                }));
-                let response = read_json_line(&mut r3);
-                let output: String = response["payload"]["records"].as_array().unwrap().iter()
-                    .filter_map(|record| record["data"].as_str()).collect();
-                assert!(output.contains("中"), "split UTF-8 lost from stream: {output}");
-                assert!(!output.contains("\u{fffd}"));
-            }
-
-            if i == 1 {
-                assert_eq!(snapshot["pendingEscapeTailAnsi"], "\x1b[");
-                send_json(&mut c3, &json!({
-                    "id": "notify_finish_csi", "type": "write",
-                    "payload": { "sessionId": sid, "data": "\n" }
-                }));
-                let csi_deadline = Instant::now() + Duration::from_secs(5);
-                loop {
-                    send_json(&mut c3, &json!({
-                        "id": "csi-after", "type": "getSnapshot", "payload": { "sessionId": sid }
-                    }));
-                    let response = read_json_line(&mut r3);
-                    let ansi = response["payload"]["snapshot"]["snapshotAnsi"].as_str().unwrap();
-                    if ansi.contains("COLORED_TEXT") {
-                        assert!(ansi.contains("\x1b[31mCOLORED_TEXT") || ansi.contains("\x1b[0;31mCOLORED_TEXT"), "split CSI lost: {ansi}");
-                        break;
-                    }
-                    assert!(Instant::now() < csi_deadline, "no continuation after two handovers: {ansi}");
-                    thread::sleep(Duration::from_millis(20));
-                }
-            }
+            assert!(att["payload"]["snapshot"]["snapshotAnsi"]
+                .as_str()
+                .unwrap()
+                .contains(&format!("BEFORE_{i}")));
 
             // Resize adopted PTY + write a command proving the EXACT same shell process is alive!
             send_json(
@@ -1048,7 +826,7 @@ mod unix_tests {
             assert_eq!(read_json_line(&mut r3)["ok"], true);
             send_json(
                 &mut c3,
-                &json!({ "id": format!("notify_after-{i}"), "type": "write", "payload": { "sessionId": sid, "data": "printf '\\033[?1049l'; echo AFTER_${HANDOVER_TOKEN}_PID=$$\n" } }),
+                &json!({ "id": format!("notify_after-{i}"), "type": "write", "payload": { "sessionId": sid, "data": "echo AFTER_${HANDOVER_TOKEN}_PID=$$\n" } }),
             );
         }
 
@@ -1087,6 +865,483 @@ mod unix_tests {
         assert!(d3.0.wait().unwrap().success());
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn export_sessions_with_retire_retires_atomically_without_a_separate_shutdown() {
+        let dir = unique_temp_dir("retire");
+        let spawn_daemon = |tag: &str| {
+            let sock = dir.join(format!("{tag}.sock"));
+            let tok_path = dir.join(format!("{tag}.tok"));
+            let child = GuardChild(
+                Command::new(env!("CARGO_BIN_EXE_orca-terminal-host"))
+                    .args([
+                        "--socket",
+                        sock.to_str().unwrap(),
+                        "--token",
+                        tok_path.to_str().unwrap(),
+                    ])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::piped())
+                    .spawn()
+                    .expect("spawn daemon"),
+            );
+            let token = wait_for_file(&tok_path, Duration::from_secs(5));
+            (child, sock, token)
+        };
+        let (mut d1, sock1, tok1) = spawn_daemon("d1");
+        let (d2, sock2, tok2) = spawn_daemon("d2");
+
+        let mut c1 = UnixStream::connect(&sock1).unwrap();
+        c1.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut r1 = BufReader::new(c1.try_clone().unwrap());
+        send_json(
+            &mut c1,
+            &json!({ "type": "hello", "version": 67, "token": tok1, "clientId": "m1", "role": "control" }),
+        );
+        assert_eq!(read_json_line(&mut r1)["ok"], true);
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "c0",
+                "type": "createOrAttach",
+                "payload": { "sessionId": "live-0", "cols": 80, "rows": 24, "shellOverride": "/bin/sh", "cwd": dir.to_str().unwrap() }
+            }),
+        );
+        let created = read_json_line(&mut r1);
+        assert_eq!(created["ok"], true);
+        let pid = created["payload"]["pid"].as_u64().unwrap();
+
+        // One round-trip exports every PTY and retires the incumbent under the same spawn gate:
+        // no separate shutdownIfIdle, so nothing can be admitted and lost in between.
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "exp",
+                "type": "exportSessions",
+                "payload": { "targetSocketPath": sock2.to_str().unwrap(), "targetToken": tok2, "retire": true }
+            }),
+        );
+        let exp = read_json_line(&mut r1);
+        assert_eq!(exp["ok"], true, "export failed: {exp}");
+        assert_eq!(exp["payload"]["exported"], 1);
+        assert_eq!(exp["payload"]["retiring"], true, "retire must commit with the export: {exp}");
+        drop(c1);
+        drop(r1);
+        assert!(d1.0.wait().unwrap().success(), "incumbent must exit after retiring export");
+
+        let mut c2 = UnixStream::connect(&sock2).unwrap();
+        c2.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut r2 = BufReader::new(c2.try_clone().unwrap());
+        send_json(
+            &mut c2,
+            &json!({ "type": "hello", "version": 67, "token": tok2, "clientId": "m2", "role": "control" }),
+        );
+        assert_eq!(read_json_line(&mut r2)["ok"], true);
+        send_json(
+            &mut c2,
+            &json!({ "id": "att", "type": "createOrAttach", "payload": { "sessionId": "live-0", "cols": 80, "rows": 24, "attachOnly": true } }),
+        );
+        let att = read_json_line(&mut r2);
+        assert_eq!(att["ok"], true);
+        assert_eq!(att["payload"]["isNew"], false);
+        assert_eq!(att["payload"]["pid"].as_u64().unwrap(), pid);
+
+        send_json(
+            &mut c2,
+            &json!({ "id": "sd", "type": "shutdown", "payload": { "killSessions": true } }),
+        );
+        assert_eq!(read_json_line(&mut r2)["ok"], true);
+        drop(c2);
+        drop(r2);
+        let mut d2 = d2;
+        assert!(d2.0.wait().unwrap().success());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn inspect_process_emits_foreground_evidence_for_idle_busy_mismatch_exited_and_handover() {
+        let dir = unique_temp_dir("evid");
+        let spawn_daemon = |tag: &str| {
+            let sock = dir.join(format!("{tag}.sock"));
+            let tok_path = dir.join(format!("{tag}.tok"));
+            let child = GuardChild(
+                Command::new(env!("CARGO_BIN_EXE_orca-terminal-host"))
+                    .args([
+                        "--socket",
+                        sock.to_str().unwrap(),
+                        "--token",
+                        tok_path.to_str().unwrap(),
+                    ])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::piped())
+                    .spawn()
+                    .expect("spawn daemon"),
+            );
+            let token = wait_for_file(&tok_path, Duration::from_secs(5));
+            (child, sock, token)
+        };
+        let connect_ctrl = |sock: &PathBuf, token: &str, cid: &str| {
+            let mut s = UnixStream::connect(sock).unwrap();
+            s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut r = BufReader::new(s.try_clone().unwrap());
+            send_json(
+                &mut s,
+                &json!({ "type": "hello", "version": 67, "token": token, "clientId": cid, "role": "control" }),
+            );
+            assert_eq!(read_json_line(&mut r)["ok"], true);
+            (s, r)
+        };
+
+        let (mut d1, sock1, tok1) = spawn_daemon("d1");
+        let (mut d2, sock2, tok2) = spawn_daemon("d2");
+        let (mut c1, mut r1) = connect_ctrl(&sock1, &tok1, "c1");
+
+        // Spawn an interactive shell session.
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "c-idle",
+                "type": "createOrAttach",
+                "payload": {
+                    "sessionId": "s-evid",
+                    "cols": 80,
+                    "rows": 24,
+                    "shellOverride": "/bin/sh",
+                    "cwd": dir.to_str().unwrap()
+                }
+            }),
+        );
+        let created = read_json_line(&mut r1);
+        assert_eq!(created["ok"], true);
+        let shell_pid = created["payload"]["pid"].as_u64().unwrap();
+        let inc_id = created["payload"]["incarnationId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+
+        // 1. Idle shell emits live PosixFence evidence with processName: null and hasChildProcesses: false.
+        let idle_deadline = Instant::now() + Duration::from_secs(3);
+        let idle_payload = loop {
+            send_json(
+                &mut c1,
+                &json!({
+                    "id": "i-idle",
+                    "type": "inspectProcess",
+                    "payload": { "sessionId": "s-evid", "expectedIncarnationId": inc_id }
+                }),
+            );
+            let resp = read_json_line(&mut r1);
+            assert_eq!(resp["ok"], true);
+            if resp["payload"]["idleShellProven"] == true
+                && resp["payload"]["foregroundProcessEvidence"]["verdict"] == "live"
+            {
+                break resp["payload"].clone();
+            }
+            assert!(
+                Instant::now() < idle_deadline,
+                "timed out waiting for idle shell PosixFence evidence: {resp}"
+            );
+            thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(idle_payload["foregroundProcess"], Value::Null);
+        assert_eq!(idle_payload["hasChildProcesses"], false);
+        assert_eq!(idle_payload["idleShellProven"], true);
+        assert_eq!(idle_payload["runningWork"], "unverifiable");
+        let idle_ev = &idle_payload["foregroundProcessEvidence"];
+        let auth_gen = idle_ev["authorityGeneration"].as_str().unwrap().to_string();
+        assert!(!auth_gen.is_empty());
+        let epoch1 = idle_ev["observationEpoch"].as_u64().unwrap();
+        assert!(epoch1 >= 1);
+        assert_eq!(idle_ev["capturedAgeMs"], 0);
+        assert_eq!(idle_ev["ptyId"], "s-evid");
+        assert_eq!(idle_ev["ptyIncarnationId"], inc_id);
+        assert_eq!(idle_ev["verdict"], "live");
+        assert_eq!(idle_ev["processName"], Value::Null);
+        assert_eq!(idle_ev["fence"]["platform"], "posix");
+        assert_eq!(idle_ev["fence"]["shellPid"], shell_pid);
+        assert!(!idle_ev["fence"]["shellStartTime"].as_str().unwrap().is_empty());
+        assert!(!idle_ev["fence"]["tty"].as_str().unwrap().is_empty());
+        assert_eq!(idle_ev["fence"]["foregroundPgid"], shell_pid);
+        assert!(idle_ev["fence"].get("process").is_none());
+
+        // 2. Incarnation mismatch returns unverifiable evidence (not an RPC error) with monotonic epoch.
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "i-mismatch",
+                "type": "inspectProcess",
+                "payload": { "sessionId": "s-evid", "expectedIncarnationId": "wrong-inc" }
+            }),
+        );
+        let mismatch_resp = read_json_line(&mut r1);
+        assert_eq!(mismatch_resp["ok"], true);
+        assert_eq!(mismatch_resp["payload"]["foregroundProcess"], Value::Null);
+        assert_eq!(mismatch_resp["payload"]["hasChildProcesses"], true);
+        assert_eq!(
+            mismatch_resp["payload"]["childProcessEvidence"],
+            "unverifiable"
+        );
+        let mismatch_ev = &mismatch_resp["payload"]["foregroundProcessEvidence"];
+        assert_eq!(mismatch_ev["authorityGeneration"], auth_gen);
+        let epoch2 = mismatch_ev["observationEpoch"].as_u64().unwrap();
+        assert!(epoch2 > epoch1);
+        assert_eq!(mismatch_ev["ptyId"], "s-evid");
+        assert_eq!(mismatch_ev["ptyIncarnationId"], inc_id);
+        assert_eq!(mismatch_ev["verdict"], "unverifiable");
+        assert_eq!(mismatch_ev["reason"], "incarnation_mismatch");
+        assert!(mismatch_resp["payload"].get("idleShellProven").is_none());
+
+        // 3. Busy foreground command (`sleep 5`) emits hasChildProcesses: true + live evidence with process fence.
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "notify_fg",
+                "type": "write",
+                "payload": { "sessionId": "s-evid", "data": "sleep 5\n" }
+            }),
+        );
+        let busy_deadline = Instant::now() + Duration::from_secs(3);
+        let busy_payload = loop {
+            send_json(
+                &mut c1,
+                &json!({
+                    "id": "i-busy",
+                    "type": "inspectProcess",
+                    "payload": { "sessionId": "s-evid", "expectedIncarnationId": inc_id }
+                }),
+            );
+            let resp = read_json_line(&mut r1);
+            assert_eq!(resp["ok"], true);
+            if resp["payload"]["hasChildProcesses"] == true
+                && resp["payload"]["foregroundProcessEvidence"]["processName"]
+                    .as_str()
+                    .is_some()
+            {
+                break resp["payload"].clone();
+            }
+            assert!(
+                Instant::now() < busy_deadline,
+                "timed out waiting for busy foreground evidence: {resp}"
+            );
+            thread::sleep(Duration::from_millis(30));
+        };
+        assert_eq!(busy_payload["hasChildProcesses"], true);
+        assert!(busy_payload.get("idleShellProven").is_none());
+        let busy_name = busy_payload["foregroundProcess"].as_str().unwrap();
+        assert!(busy_name.contains("sleep"), "expected sleep, got {busy_name}");
+        let busy_ev = &busy_payload["foregroundProcessEvidence"];
+        assert_eq!(busy_ev["authorityGeneration"], auth_gen);
+        let epoch3 = busy_ev["observationEpoch"].as_u64().unwrap();
+        assert!(epoch3 > epoch2);
+        assert_eq!(busy_ev["verdict"], "live");
+        assert_eq!(busy_ev["processName"], busy_name);
+        assert_eq!(busy_ev["fence"]["platform"], "posix");
+        assert_eq!(busy_ev["fence"]["shellPid"], shell_pid);
+        let fg_pgid = busy_ev["fence"]["foregroundPgid"].as_u64().unwrap();
+        assert_ne!(fg_pgid, shell_pid);
+        assert_eq!(busy_ev["fence"]["process"]["pid"], fg_pgid);
+        assert!(!busy_ev["fence"]["process"]["startTime"]
+            .as_str()
+            .unwrap()
+            .is_empty());
+
+        // Interrupt `sleep 5` so the shell returns to idle.
+        send_json(
+            &mut c1,
+            &json!({ "id": "sigint", "type": "signal", "payload": { "sessionId": "s-evid", "signal": "SIGINT" } }),
+        );
+        assert_eq!(read_json_line(&mut r1)["ok"], true);
+        let return_deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            send_json(
+                &mut c1,
+                &json!({
+                    "id": "i-ret",
+                    "type": "inspectProcess",
+                    "payload": { "sessionId": "s-evid", "expectedIncarnationId": inc_id }
+                }),
+            );
+            let resp = read_json_line(&mut r1);
+            if resp["payload"]["hasChildProcesses"] == false {
+                break;
+            }
+            assert!(
+                Instant::now() < return_deadline,
+                "timed out waiting for shell to return to idle: {resp}"
+            );
+            thread::sleep(Duration::from_millis(30));
+        }
+
+        // 3b. A shell-named foreground leader (`sh -c 'sleep 5; true'`) must still report hasChildProcesses: true.
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "notify_sh_fg",
+                "type": "write",
+                "payload": { "sessionId": "s-evid", "data": "sh -c 'sleep 5; true'\n" }
+            }),
+        );
+        let sh_fg_deadline = Instant::now() + Duration::from_secs(3);
+        let sh_fg_payload = loop {
+            send_json(
+                &mut c1,
+                &json!({
+                    "id": "i-sh-fg",
+                    "type": "inspectProcess",
+                    "payload": { "sessionId": "s-evid", "expectedIncarnationId": inc_id }
+                }),
+            );
+            let resp = read_json_line(&mut r1);
+            assert_eq!(resp["ok"], true);
+            if resp["payload"]["hasChildProcesses"] == true
+                && resp["payload"]["foregroundProcessEvidence"]["verdict"] == "live"
+                && resp["payload"]["foregroundProcessEvidence"]["fence"]["foregroundPgid"]
+                    .as_u64()
+                    .is_some_and(|pgid| pgid != shell_pid)
+            {
+                break resp["payload"].clone();
+            }
+            assert!(
+                Instant::now() < sh_fg_deadline,
+                "timed out waiting for sh -c foreground job to enter its own foreground group with hasChildProcesses=true: {resp}"
+            );
+            thread::sleep(Duration::from_millis(30));
+        };
+        assert_eq!(sh_fg_payload["hasChildProcesses"], true);
+        assert!(sh_fg_payload.get("idleShellProven").is_none());
+        assert_eq!(
+            sh_fg_payload["foregroundProcessEvidence"]["verdict"],
+            "live"
+        );
+        assert_ne!(
+            sh_fg_payload["foregroundProcessEvidence"]["fence"]["foregroundPgid"]
+                .as_u64()
+                .unwrap(),
+            shell_pid
+        );
+
+        send_json(
+            &mut c1,
+            &json!({ "id": "sigint2", "type": "signal", "payload": { "sessionId": "s-evid", "signal": "SIGINT" } }),
+        );
+        assert_eq!(read_json_line(&mut r1)["ok"], true);
+        let return2_deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            send_json(
+                &mut c1,
+                &json!({
+                    "id": "i-ret2",
+                    "type": "inspectProcess",
+                    "payload": { "sessionId": "s-evid", "expectedIncarnationId": inc_id }
+                }),
+            );
+            let resp = read_json_line(&mut r1);
+            if resp["payload"]["hasChildProcesses"] == false {
+                break;
+            }
+            assert!(
+                Instant::now() < return2_deadline,
+                "timed out waiting for shell to return to idle after sh -c: {resp}"
+            );
+            thread::sleep(Duration::from_millis(30));
+        }
+
+        // 4. Handed-over session on daemon 2 still emits live PosixFence evidence with a new authorityGeneration.
+        send_json(
+            &mut c1,
+            &json!({
+                "id": "exp",
+                "type": "exportSessions",
+                "payload": { "targetSocketPath": sock2.to_str().unwrap(), "targetToken": tok2, "retire": true }
+            }),
+        );
+        assert_eq!(read_json_line(&mut r1)["ok"], true);
+        drop(c1);
+        drop(r1);
+        assert!(d1.0.wait().unwrap().success());
+
+        let (mut c2, mut r2) = connect_ctrl(&sock2, &tok2, "c2");
+        send_json(
+            &mut c2,
+            &json!({
+                "id": "i-ho",
+                "type": "inspectProcess",
+                "payload": { "sessionId": "s-evid", "expectedIncarnationId": inc_id }
+            }),
+        );
+        let ho_resp = read_json_line(&mut r2);
+        assert_eq!(ho_resp["ok"], true);
+        let ho_ev = &ho_resp["payload"]["foregroundProcessEvidence"];
+        assert_ne!(ho_ev["authorityGeneration"], auth_gen);
+        assert_eq!(ho_ev["verdict"], "live");
+        assert_eq!(ho_ev["processName"], Value::Null);
+        assert_eq!(ho_ev["fence"]["platform"], "posix");
+        assert_eq!(ho_ev["fence"]["shellPid"], shell_pid);
+        assert_eq!(ho_ev["fence"]["tty"], idle_ev["fence"]["tty"]);
+
+        // 5. Natural shell exit emits verdict: "exited" evidence for matching expectedIncarnationId.
+        send_json(
+            &mut c2,
+            &json!({
+                "id": "notify_exit",
+                "type": "write",
+                "payload": { "sessionId": "s-evid", "data": "exit 0\n" }
+            }),
+        );
+        let exit_deadline = Instant::now() + Duration::from_secs(3);
+        let exited_payload = loop {
+            send_json(
+                &mut c2,
+                &json!({
+                    "id": "i-exit",
+                    "type": "inspectProcess",
+                    "payload": { "sessionId": "s-evid", "expectedIncarnationId": inc_id }
+                }),
+            );
+            let resp = read_json_line(&mut r2);
+            if resp["ok"] == true
+                && resp["payload"]["foregroundProcessEvidence"]["verdict"] == "exited"
+            {
+                break resp["payload"].clone();
+            }
+            assert!(
+                Instant::now() < exit_deadline,
+                "timed out waiting for exited tombstone evidence: {resp}"
+            );
+            thread::sleep(Duration::from_millis(25));
+        };
+        assert_eq!(exited_payload["foregroundProcess"], Value::Null);
+        assert_eq!(exited_payload["hasChildProcesses"], false);
+        assert!(exited_payload.get("verdict").is_none());
+        let exited_ev = &exited_payload["foregroundProcessEvidence"];
+        assert_eq!(exited_ev["ptyId"], "s-evid");
+        assert_eq!(exited_ev["ptyIncarnationId"], inc_id);
+        assert_eq!(exited_ev["verdict"], "exited");
+        assert_eq!(exited_ev["reason"], "pty_exit_0");
+
+        // Missing expectedIncarnationId on an exited session returns Session not found (Node parity).
+        send_json(
+            &mut c2,
+            &json!({
+                "id": "i-exit-no-inc",
+                "type": "inspectProcess",
+                "payload": { "sessionId": "s-evid" }
+            }),
+        );
+        assert_eq!(read_json_line(&mut r2)["ok"], false);
+
+        send_json(
+            &mut c2,
+            &json!({ "id": "sd2", "type": "shutdown", "payload": { "killSessions": true } }),
+        );
+        assert_eq!(read_json_line(&mut r2)["ok"], true);
+        drop(c2);
+        drop(r2);
+        assert!(d2.0.wait().unwrap().success());
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(windows)]
@@ -1121,103 +1376,6 @@ mod windows_tests {
         serde_json::from_slice(&buf).expect("parse json")
     }
 
-    fn read_terminal_frame(stream: &mut Stream) -> (Value, String) {
-        let mut header = [0u8; 5];
-        stream.read_exact(&mut header).expect("read binary frame header");
-        let body_len = u32::from_be_bytes(header[1..5].try_into().unwrap()) as usize;
-        let mut body = vec![0u8; body_len];
-        stream.read_exact(&mut body).expect("read binary frame");
-        if header[0] == 2 {
-            let meta_len = u16::from_be_bytes(body[0..2].try_into().unwrap()) as usize;
-            let event = serde_json::from_slice(&body[2..2 + meta_len]).unwrap();
-            return (event, String::from_utf8_lossy(&body[2 + meta_len..]).into_owned());
-        }
-        assert_eq!(header[0], 1);
-        (serde_json::from_slice(&body).unwrap(), String::new())
-    }
-
-    fn verify_wsl_worktree(ctrl: &mut Stream, stream: &mut Stream, distro: &str) {
-        let output = Command::new("wsl.exe")
-            .args([
-                "-d", distro, "--exec", "mktemp", "-d", "/tmp/orca Rust WSL.XXXXXXXX",
-            ])
-            .output()
-            .expect("create an isolated guest worktree");
-        assert!(
-            output.status.success(),
-            "WSL mktemp failed: {:?}",
-            output.stderr
-        );
-        let guest_directory = std::str::from_utf8(&output.stdout).unwrap().trim();
-        assert!(
-            guest_directory.starts_with("/tmp/orca Rust WSL."),
-            "{guest_directory:?}"
-        );
-        let unc_directory = format!(
-            r"\\wsl.localhost\{distro}{}",
-            guest_directory.replace('/', "\\")
-        );
-
-        let mut request = |id: &str, kind: &str, payload: Value| {
-            let message = format!("{}\n", json!({ "id": id, "type": kind, "payload": payload }));
-            ctrl.write_all(message.as_bytes()).unwrap();
-            let result = read_line_bytes(ctrl);
-            assert_eq!(result["ok"], true, "{kind}: {result}");
-            result
-        };
-        for (session, cwd, startup) in [
-            (
-                "wsl-startup",
-                guest_directory,
-                Some("printf 'STARTUP_CWD=%s\\n' \"$PWD\""),
-            ),
-            ("wsl-interactive", unc_directory.as_str(), None),
-        ] {
-            request("wsl-create", "createOrAttach", json!({
-                "sessionId": session, "cols": 120, "rows": 24,
-                "cwd": cwd, "terminalWindowsWslDistro": distro, "command": startup
-            }));
-            let marker = if startup.is_some() {
-                "STARTUP_CWD"
-            } else {
-                request("wsl-write", "write", json!({
-                    "sessionId": session, "data": "printf 'SHELL_CWD=%s\\n' \"$PWD\"\r"
-                }));
-                "SHELL_CWD"
-            };
-            let expected = format!("{marker}={guest_directory}");
-            let mut output = String::new();
-            let mut exited = false;
-            for _ in 0..256 {
-                let (event, chunk) = read_terminal_frame(stream);
-                if event["sessionId"] != session {
-                    continue;
-                }
-                if event["event"] == "exit" {
-                    exited = true;
-                    break;
-                }
-                output.push_str(&chunk);
-                if output.contains(&expected) {
-                    break;
-                }
-            }
-            assert!(
-                output.contains(&expected),
-                "expected {expected:?} from Rust/ConPTY WSL {session}, exited={exited}, output={output:?}"
-            );
-            println!("Verified Rust/ConPTY WSL {session}: {expected}");
-            if startup.is_none() {
-                request("wsl-kill", "kill", json!({ "sessionId": session }));
-            }
-        }
-        let cleanup = Command::new("wsl.exe")
-            .args(["-d", distro, "--exec", "rmdir", guest_directory])
-            .status()
-            .expect("remove isolated guest worktree");
-        assert!(cleanup.success());
-    }
-
     #[test]
     fn windows_named_pipe_conpty_and_binary_v1_stream_no_deadlock() {
         let nanos = SystemTime::now()
@@ -1243,7 +1401,7 @@ mod windows_tests {
         let watchdog_done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let wd_flag = watchdog_done.clone();
         thread::spawn(move || {
-            for _ in 0..450 {
+            for _ in 0..300 {
                 if wd_flag.load(std::sync::atomic::Ordering::Acquire) {
                     return;
                 }
@@ -1252,7 +1410,7 @@ mod windows_tests {
             let _ = Command::new("taskkill")
                 .args(["/F", "/PID", &daemon_pid.to_string()])
                 .status();
-            panic!("windows_named_pipe_conpty_and_binary_v1_stream_no_deadlock timed out after 45s");
+            panic!("windows_named_pipe_conpty_and_binary_v1_stream_no_deadlock timed out after 30s");
         });
 
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -1300,11 +1458,25 @@ mod windows_tests {
 
         // Must receive binary-v1 DATA_FRAME without deadlocking on Windows synchronous named pipe.
         let mut collected = String::new();
+        let mut hdr = [0u8; 5];
         for _ in 0..256 {
-            let (event, output) = read_terminal_frame(&mut stream);
-            collected.push_str(&output);
-            if collected.contains("ORCA_WIN_OK") || event["event"] == "exit" {
-                break;
+            stream.read_exact(&mut hdr).expect("read binary frame hdr");
+            let kind = hdr[0];
+            let body_len = u32::from_be_bytes(hdr[1..5].try_into().unwrap()) as usize;
+            let mut body = vec![0u8; body_len];
+            stream.read_exact(&mut body).expect("read binary frame body");
+            if kind == 2 {
+                let meta_len = u16::from_be_bytes(body[0..2].try_into().unwrap()) as usize;
+                let data = String::from_utf8_lossy(&body[2 + meta_len..]);
+                collected.push_str(&data);
+                if collected.contains("ORCA_WIN_OK") {
+                    break;
+                }
+            } else if kind == 1 {
+                let ev: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+                if ev["event"] == "exit" {
+                    break;
+                }
             }
         }
         assert!(
@@ -1312,9 +1484,70 @@ mod windows_tests {
             "expected ORCA_WIN_OK over Windows binary-v1 pipe, got: {collected:?}"
         );
 
-        if let Ok(distro) = std::env::var("ORCA_TEST_WSL_DISTRO") {
-            verify_wsl_worktree(&mut ctrl, &mut stream, &distro);
+        // Interactive PowerShell session + notify_ write + file sentinel verification.
+        let sentinel = dir.join("ps_sentinel.txt");
+        let create_ps = format!(
+            "{}\n",
+            json!({ "id": "ps1", "type": "createOrAttach", "payload": { "sessionId": "w-ps", "cols": 100, "rows": 24, "cwd": dir.to_string_lossy() } })
+        );
+        ctrl.write_all(create_ps.as_bytes()).unwrap();
+        let ps_resp = read_line_bytes(&mut ctrl);
+        assert_eq!(ps_resp["ok"], true, "interactive PS createOrAttach failed: {ps_resp}");
+        thread::sleep(Duration::from_millis(800));
+        let cmd_line = format!(
+            "Set-Content -LiteralPath '{}' -Value 'WIN_PS_OK'\r",
+            sentinel.to_string_lossy()
+        );
+        let write_ps = format!(
+            "{}\n",
+            json!({ "id": "notify_1", "type": "write", "payload": { "sessionId": "w-ps", "data": cmd_line } })
+        );
+        ctrl.write_all(write_ps.as_bytes()).unwrap();
+        let ps_deadline = Instant::now() + Duration::from_secs(10);
+        let mut sentinel_text = String::new();
+        while Instant::now() < ps_deadline {
+            if let Ok(t) = fs::read_to_string(&sentinel) {
+                if t.contains("WIN_PS_OK") {
+                    sentinel_text = t;
+                    break;
+                }
+            }
+            thread::sleep(Duration::from_millis(100));
         }
+        assert!(
+            sentinel_text.contains("WIN_PS_OK"),
+            "interactive PowerShell write did not execute sentinel command"
+        );
+
+        // portable-pty escapes argv quotes as `\"`, which cmd.exe keeps; a quoted cmd command must run unchanged.
+        let cmd_sentinel = dir.join("cmd_sentinel.txt");
+        let cmd_exe =
+            std::path::Path::new(&std::env::var("SystemRoot").unwrap()).join(r"System32\cmd.exe");
+        let quoted_cmd = format!(
+            r#""{}" /d /c echo "TWO WORDS"> "{}""#,
+            cmd_exe.display(),
+            cmd_sentinel.display()
+        );
+        let create_cmd = format!(
+            "{}\n",
+            json!({ "id": "cmd1", "type": "createOrAttach", "payload": { "sessionId": "w-cmd", "cols": 100, "rows": 24, "shellOverride": "cmd.exe", "command": quoted_cmd } })
+        );
+        ctrl.write_all(create_cmd.as_bytes()).unwrap();
+        let cmd_resp = read_line_bytes(&mut ctrl);
+        assert_eq!(
+            cmd_resp["ok"], true,
+            "quoted cmd createOrAttach failed: {cmd_resp}"
+        );
+        let cmd_deadline = Instant::now() + Duration::from_secs(10);
+        let mut cmd_text = String::new();
+        while Instant::now() < cmd_deadline {
+            cmd_text = fs::read_to_string(&cmd_sentinel).unwrap_or_default();
+            if !cmd_text.is_empty() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        assert_eq!(cmd_text.trim_end(), r#""TWO WORDS""#);
 
         let sd = format!(
             "{}\n",

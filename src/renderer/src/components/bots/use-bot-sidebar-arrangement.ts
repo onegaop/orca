@@ -17,10 +17,13 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 import type { Worktree } from '../../../../shared/worktree/types'
 import type { WorktreeStatus } from '../../../../shared/worktree/row-display/worktree-status-rollup'
 import {
+  botPreviewSignal,
   botStatusNeedsAttention,
   type BotPreviewFacts
 } from '../../../../shared/bots/bot-collapsed-preview'
+import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { arrangeBotSidebarEntries } from '../../../../shared/bots/bot-sidebar-view'
+import { filterBotSidebarEntriesByHost } from '../../../../shared/bots/bot-sidebar-host-filter'
 import {
   buildBotSidebarSquadRows,
   type BotSidebarSquadDisplayRow
@@ -70,12 +73,37 @@ export function useBotHomeWorkers(homes: readonly FolderWorkspace[]): BotHomeWor
 
 type Entry = BotSidebarEntry<Bot, BotGroup, FolderWorkspace>
 
+export function useSleepingBotEntryIds(
+  facts: readonly (BotPreviewFacts & { bot: Bot; home: FolderWorkspace })[],
+  activeWorkspaceId: string | null,
+  homeWorkers: ReadonlyMap<string, BotHomeWorkersEntry>
+): ReadonlySet<string> {
+  return useMemo(
+    () =>
+      new Set(
+        facts
+          .filter(
+            (fact) =>
+              botPreviewSignal(fact) === null &&
+              activeWorkspaceId !== folderWorkspaceKey(fact.home.id) &&
+              !homeWorkers
+                .get(getFolderWorkspaceHostIdentity(fact.home))
+                ?.workers.some((worker) => worker.id === activeWorkspaceId)
+          )
+          .map((fact) => botSidebarEntryKey(fact.bot))
+      ),
+    [facts, activeWorkspaceId, homeWorkers]
+  )
+}
+
 /** The Bots section's entries as Bot options list them, held still while the pointer is on the list. */
 export function useBotSidebarArrangement(
   entries: readonly Entry[],
-  homeWorkers: readonly BotHomeWorkersEntry[]
+  homeWorkers: readonly BotHomeWorkersEntry[],
+  asleepIds: ReadonlySet<string>
 ): Entry[] {
   const view = useAppStore((s) => s.botSidebarView)
+  const visibleHostIds = useAppStore((s) => s.botsVisibleHostIds)
   // Why gated: Manual and Name order read no activity, so stamps must not rerank them.
   const readsActivity = view.sortBy !== 'manual' && view.sortBy !== 'name'
   const worktreeActivityStamps = useAppStore((s) =>
@@ -86,11 +114,15 @@ export function useBotSidebarArrangement(
   )
   const activityStamps = { worktreeActivityStamps, folderActivityStamps }
   const ranked = arrangeBotSidebarEntries(
-    entries.map((entry, index) => ({ ...entry, index })),
+    filterBotSidebarEntriesByHost(
+      entries.map((entry, index) => ({ ...entry, index })),
+      visibleHostIds
+    ),
     view,
     ({ index, ...entry }) => {
       const { own, workers, workerStatuses } = homeWorkers[index]!
       return {
+        asleep: asleepIds.has(entry.id),
         needsYou: [own, ...workerStatuses].some(botStatusNeedsAttention),
         activityAt: Math.max(
           selectWorkspaceLastActivityAt(
@@ -123,9 +155,11 @@ export function useBotSidebarSquadRows(
   entries: readonly Entry[],
   squads: readonly BotSquad[],
   homeWorkers: readonly BotHomeWorkersEntry[],
-  factsByBotKey: ReadonlyMap<string, BotPreviewFacts>
+  factsByBotKey: ReadonlyMap<string, BotPreviewFacts>,
+  asleepIds: ReadonlySet<string>
 ): DesktopBotSidebarDisplayRow[] {
   const view = useAppStore((s) => s.botSidebarView)
+  const visibleHostIds = useAppStore((s) => s.botsVisibleHostIds)
   const squadFolds = useAppStore((s) => s.botSquadFolds)
   const readsActivity = view.sortBy !== 'manual' && view.sortBy !== 'name'
   const worktreeActivityStamps = useAppStore((s) =>
@@ -141,16 +175,17 @@ export function useBotSidebarSquadRows(
   const rankedRows = useMemo(() => {
     const activityStamps = { worktreeActivityStamps, folderActivityStamps }
     return buildBotSidebarSquadRows({
-      entries,
+      entries: filterBotSidebarEntriesByHost(entries, visibleHostIds),
       squads,
       view,
       activityOf: (entry) => {
         const index = indexById.get(entry.id)
         const hw = index !== undefined ? homeWorkers[index] : undefined
         if (!hw) {
-          return { needsYou: false, activityAt: 0 }
+          return { asleep: asleepIds.has(entry.id), needsYou: false, activityAt: 0 }
         }
         return {
+          asleep: asleepIds.has(entry.id),
           needsYou: [hw.own, ...hw.workerStatuses].some(botStatusNeedsAttention),
           activityAt: Math.max(
             selectWorkspaceLastActivityAt(
@@ -173,6 +208,7 @@ export function useBotSidebarSquadRows(
     })
   }, [
     entries,
+    visibleHostIds,
     squads,
     squadFolds,
     view,
@@ -180,7 +216,8 @@ export function useBotSidebarSquadRows(
     homeWorkers,
     folderActivityStamps,
     worktreeActivityStamps,
-    factsByBotKey
+    factsByBotKey,
+    asleepIds
   ])
 
   const topLevelIds = useMemo(

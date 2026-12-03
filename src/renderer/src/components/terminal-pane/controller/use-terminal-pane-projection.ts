@@ -1,5 +1,5 @@
-import { useCallback } from 'react'
 import { resolveTerminalPaneAppearance } from '../appearance/resolve-terminal-pane-appearance'
+import { useCallback } from 'react'
 import { useForcedColorsPalette } from '@/hooks/theme/use-forced-colors-palette'
 import { useSshReconnectErrorOwnership } from '../errors/use-ssh-reconnect-error-ownership'
 import { useTerminalPaneChatProjection } from '../chat/use-terminal-pane-chat-projection'
@@ -27,12 +27,12 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     isVisible,
     terminalManager,
     toggleNativeChatForLeaf,
-    setTabViewMode,
     paneTitles,
     paneTransportsRef,
     resolveTitleAgentForLeaf,
     setTerminalError,
     setTerminalErrorsByPaneId,
+    setTabViewMode,
     settings,
     shouldMeasureHiddenStartup,
     tabId,
@@ -100,7 +100,9 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     activePaneCanResumeInChat,
     contextMenuCanToggleChat,
     contextMenuIsChatView,
-    handleContextMenuToggleNativeChat
+    handleContextMenuToggleNativeChat,
+    contextMenuCanResumeInChat,
+    handleContextMenuResumeInChat
   } = useTerminalPaneChatProjection({
     applyNativeChatLeafRoute,
     canToggleChatForLeaf,
@@ -123,14 +125,7 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     activePane,
     managedPanes
   })
-  // The map is a rendering of the same session chat shows, so it gates on the same
-  // leaf rule — except the exit: a tab already in map mode must always offer the
-  // way back, even when chat eligibility drops out.
-  const contextMenuCanShowAgentMap = contextMenuCanToggleChat || effectiveMapViewMode
-  const contextMenuIsMapView = effectiveMapViewMode
   const handleContextMenuToggleAgentMap = useCallback(() => {
-    // Map is its own view; toggling it off returns to the raw terminal. The chat toggle
-    // separately takes a map-mode tab into the chat transcript.
     setTabViewMode(tabId, effectiveMapViewMode ? 'terminal' : 'map')
   }, [effectiveMapViewMode, setTabViewMode, tabId])
   return {
@@ -164,8 +159,9 @@ export function useTerminalPaneProjection(controller: TerminalPaneMobileControll
     contextMenuCanToggleChat,
     contextMenuIsChatView,
     handleContextMenuToggleNativeChat,
-    contextMenuCanShowAgentMap,
-    contextMenuIsMapView,
+    contextMenuCanResumeInChat,
+    handleContextMenuResumeInChat,
+    contextMenuCanShowAgentMap: contextMenuCanToggleChat || effectiveMapViewMode,
     handleContextMenuToggleAgentMap
   }
 }

@@ -32,25 +32,20 @@ import {
 import { renderWorktreeItemRow, type WorktreeItemRowContext } from './item-row'
 import { LineageGuides } from './lineage-guides'
 import { renderWorktreeSectionHeaderRow } from './SectionHeader'
+import { getCollapsibleSectionHeaderKeys } from './header-event-guards'
 import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { WorktreeRowDragState } from '../drag/row-state'
 import type { Translate } from '@/i18n/use-translate'
-import { getFolderWorkspaceHostIdentity } from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
-import { SidebarNumberHintBadge } from '../../number-shortcuts/SidebarNumberHintBadge'
-import { workspaceRowNumberHintKey } from '../../number-shortcuts/sidebar-number-shortcut-targets'
 import { getTreeRowLane, ProjectFrameEdge, type ProjectFramePiece } from './project-frame'
 import { WORKTREE_CARD_SURFACE_MARGIN } from './indentation'
-
-// Root rows arrive with their glyph 14px into the surface; the tree lane puts it 10px in.
-const TREE_CONTENT_PULLBACK = 4
 
 export type WorktreeVirtualRowContext = {
   dragUnitsByRow: ReadonlyMap<number, { identity: string }>
   hiddenDragRanges: readonly { start: number; end: number }[]
   projection: LineageRowProjection
+  newCardStyleV2: boolean
   activeFamilyRoots: ReadonlySet<number>
   renderRows: RenderRow[]
-  /** Project tree only: each row's piece of its open project's frame. */
   projectFrames?: ReadonlyMap<number, ProjectFramePiece>
   firstHeaderIndex: number
   activeStickyHeaderIndexRef: React.MutableRefObject<number | null>
@@ -99,7 +94,6 @@ function renderHostHeaderVirtualRow(
       data-worktree-virtual-row-key={String(vItem.key)}
       data-worktree-sticky-header=""
       data-worktree-sticky-header-active={isActiveStickyHost ? '' : undefined}
-      data-glass-surface="worktree-sidebar"
       data-index={vItem.index}
       ref={ctx.measureVirtualRowElement}
       className={cn(
@@ -155,6 +149,7 @@ export function renderWorktreeVirtualRow(
           index: vItem.index,
           firstHeaderIndex: ctx.firstHeaderIndex
         }),
+        collapsibleHeaderKeys: getCollapsibleSectionHeaderKeys(ctx.renderRows),
         measureVirtualRowElement: ctx.measureVirtualRowElement,
         projectFrame
       },
@@ -208,6 +203,17 @@ export function renderWorktreeVirtualRow(
 
   const frame = ctx.projection.frames[vItem.index]
   const lane = getTreeRowLane(projectFrame)
+  const shift = lane
+    ? lane.surface - WORKTREE_CARD_SURFACE_MARGIN - ctx.projection.frames[frame.root].left
+    : 0
+  const rowFrame = lane
+    ? {
+        ...frame,
+        left: frame.left + shift,
+        right: lane.right,
+        contentIndent: Math.max(0, frame.contentIndent - 4)
+      }
+    : frame
   const folder = row.type === 'folder-workspace'
   const itemWorkspaceStatus =
     !folder && ctx.groupBy === 'workspace-status'
@@ -226,17 +232,6 @@ export function renderWorktreeVirtualRow(
         )
       : 0) ?? 0
   const activeFamily = ctx.activeFamilyRoots.has(frame.root)
-  const rootFrame = ctx.projection.frames[frame.root]
-  // The root aligns to the project lane, and its descendants keep their relative indent.
-  const shift = lane ? lane.surface - WORKTREE_CARD_SURFACE_MARGIN - rootFrame.left : 0
-  const rowFrame = lane
-    ? {
-        ...frame,
-        left: frame.left + shift,
-        right: lane.right,
-        contentIndent: Math.max(0, frame.contentIndent - TREE_CONTENT_PULLBACK)
-      }
-    : frame
   const familyHidden = ctx.hiddenDragRanges.some(
     ({ start, end }) => frame.root >= start && frame.root <= end
   )
@@ -289,11 +284,6 @@ export function renderWorktreeVirtualRow(
           />
         )}
         <div className={cn('relative', sourceHidden && 'pointer-events-none opacity-0')}>
-          <SidebarNumberHintBadge
-            hintKey={workspaceRowNumberHintKey(
-              folder ? getFolderWorkspaceHostIdentity(row.folderWorkspace) : row.rowKey
-            )}
-          />
           {folder
             ? renderFolderWorkspaceOption({
                 ctx: ctx.folderWorkspace,
@@ -345,7 +335,6 @@ export function renderActiveFamilyBackdrops(
     if (!first || !last) {
       continue
     }
-    const lane = getTreeRowLane(ctx.projectFrames?.get(root))
     const isClosed = rootFrame.end === root
     const includesTop = first.index === root
     const includesBottom = last.index === rootFrame.end
@@ -373,6 +362,7 @@ export function renderActiveFamilyBackdrops(
         key={`family-backdrop:${getRenderRowKey(rootRow)}`}
         aria-hidden="true"
         data-worktree-family-segment={familyVariant}
+        data-worktree-card-v2={ctx.newCardStyleV2 ? '' : undefined}
         data-worktree-family-closed={isClosed ? '' : undefined}
         className={cn(
           'pointer-events-none absolute top-0 border-x',
@@ -383,8 +373,8 @@ export function renderActiveFamilyBackdrops(
             'transition-transform duration-150 ease-out will-change-transform'
         )}
         style={{
-          left: lane ? lane.surface - WORKTREE_CARD_SURFACE_MARGIN + 4 : rootFrame.left + 4,
-          right: lane?.right ?? rootFrame.right,
+          left: rootFrame.left + 4,
+          right: rootFrame.right,
           height,
           transform: getWorktreeVirtualRowTransform(top, rootPreviewOffset)
         }}

@@ -6,7 +6,6 @@ import {
   agentStateLabel,
   type AgentDotState
 } from '@/components/agent/status/AgentStateDot'
-import { AgentStateAccent } from '@/components/agent/status/AgentStateAccent'
 import { AgentChildRowContent } from '@/components/agent/status/AgentChildRowContent'
 import type { DashboardAgentRow as DashboardAgentRowData } from '@/components/dashboard/rows/dashboard-agent-row'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
@@ -97,8 +96,6 @@ function getCompactAgentTime(agent: DashboardAgentRowData, now: number): string 
 }
 
 type CompactAgentRowProps = {
-  showStateAccent?: boolean
-  stateAccentEdge?: 'start' | 'end'
   showModel?: boolean
   agent: DashboardAgentRowData
   now: number
@@ -117,14 +114,11 @@ type CompactAgentRowProps = {
   hideIdentityIcon?: boolean
   cacheTimerActive?: boolean
   isUnvisited?: boolean
-  /** Tree mode project Chats row: aligns columns with worktree rows and omits redundant provider suffixes. */
   treeChat?: boolean
 }
 
 export const CompactAgentRow = React.memo(function CompactAgentRow({
   agent,
-  showStateAccent = false,
-  stateAccentEdge = 'start',
   showModel = true,
   now,
   parentConversationDescription,
@@ -160,37 +154,28 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   // Hold assistant text per positive turn clock; derive during render so a discarded render cannot cache a message
   // and the hold is never one commit behind the message it replaces.
   const turn = agent.entry.stateStartedAt
-  const hasExplicitEmptyPreview = agent.entry.lastAssistantMessagePreview === ''
-  const currentMessage =
-    agent.entry.lastAssistantMessagePreview !== undefined
-      ? agent.entry.lastAssistantMessagePreview
-      : (agent.entry.lastAssistantMessage?.trim() ?? '')
+  const currentMessage = agent.entry.lastAssistantMessage?.trim() ?? ''
   const turnHoldable = agent.state === 'working' && turn > 0
   const [held, setHeld] = useState<{ turn: number; message: string } | null>(null)
   if (turnHoldable && currentMessage) {
     if (held?.turn !== turn || held.message !== currentMessage) {
       setHeld({ turn, message: currentMessage })
     }
-  } else if ((!turnHoldable || hasExplicitEmptyPreview) && held !== null) {
+  } else if (!turnHoldable && held !== null) {
     setHeld(null)
   }
   const stableMessage =
-    turnHoldable && !hasExplicitEmptyPreview && !currentMessage && held?.turn === turn
-      ? held.message
-      : undefined
-  const statusText = getCompactAgentStatus(agent, now, stableMessage, presentation, t)
-  // Tree chat rows already show the provider icon beside the title, so skip repeating its name in narrow sidebars.
+    turnHoldable && !currentMessage && held?.turn === turn ? held.message : undefined
   const secondary =
     treeChat && !hideIcon
-      ? (statusText ?? '')
+      ? (getCompactAgentStatus(agent, now, stableMessage, presentation, t) ?? '')
       : getCompactAgentSecondary(agent, now, stableMessage, presentation, t)
   const { leadingText, trailingText } = getCompactAgentLineOrder(agent, primary, secondary, t)
   const shownText = (text: string): string =>
     forkNamed && text === primary ? forkMarkedNameText(t, text) : text
   const shownNode = (text: string): React.ReactNode =>
     forkNamed && text === primary ? <ForkMarkedName name={text} /> : text
-  const tooltipSecondary = trailingText || (treeChat ? formatAgentTypeLabel(agent.agentType) : '')
-  const rowTitle = `${shownText(leadingText)}${tooltipSecondary ? ` - ${shownText(tooltipSecondary)}` : ''}`
+  const rowTitle = `${shownText(leadingText)}${trailingText ? ` - ${shownText(trailingText)}` : ''}`
   const model = agent.entry.model?.trim() ?? ''
   const shortTime = getCompactAgentTime(agent, now)
   const cacheTimer = usePromptCacheCountdownForPane(agent.paneKey, cacheTimerActive)
@@ -209,7 +194,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     <span
       className={cn(
         'shrink-0 text-[10px] tabular-nums',
-        highlighted ? 'text-foreground/70' : 'text-muted-foreground/60'
+        highlighted ? 'text-foreground/80' : 'text-muted-foreground/85'
       )}
     >
       {shortTime}
@@ -218,11 +203,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
 
   // Focused fills wash out muted text; brighten the lead while preserving unread emphasis.
   const leadClassName = cn(
-    isUnvisited
-      ? 'font-semibold text-foreground'
-      : treeChat
-        ? 'font-normal text-worktree-sidebar-foreground/85'
-        : 'font-normal text-muted-foreground/90',
+    isUnvisited ? 'font-semibold text-foreground' : 'font-normal text-foreground/80',
     highlighted && !isUnvisited && 'text-foreground'
   )
 
@@ -231,7 +212,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
       <span
         className={cn(
           'min-w-0 max-w-24 truncate font-mono text-3xs',
-          highlighted ? 'text-foreground/70' : 'text-muted-foreground/70'
+          highlighted ? 'text-foreground/80' : 'text-muted-foreground'
         )}
         title={model}
       >
@@ -245,7 +226,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     >
       <span className={leadClassName}>{shownNode(leadingText)}</span>
       {trailingText && (
-        <span className={highlighted ? 'text-foreground/70' : 'text-muted-foreground/65'}>
+        <span className={highlighted ? 'text-foreground/80' : 'text-muted-foreground'}>
           {' '}
           - {shownNode(trailingText)}
         </span>
@@ -262,7 +243,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
             row={agent.childRow}
             now={now}
             leadClassName={leadClassName}
-            trailClassName={highlighted ? 'text-foreground/70' : 'text-muted-foreground/65'}
+            trailClassName={highlighted ? 'text-foreground/80' : 'text-muted-foreground'}
             separator=" - "
             dotTitle={sendTargetDisabledReason ? null : undefined}
             tooltipSide="right"
@@ -274,30 +255,17 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
       ) : (
         <>
           {/* Show the actionable disabled reason over every hit area. */}
-          {treeChat ? (
-            <span className="inline-flex size-4 shrink-0 items-center justify-center">
-              <AgentStateDot
-                state={dotState}
-                size="md"
-                title={sendTargetDisabledReason ? null : undefined}
-                tooltipSide="right"
-                progress={presentation.progress}
-                unread={isUnvisited}
-              />
-            </span>
-          ) : (
-            <AgentStateDot
-              state={dotState}
-              size="sm"
-              title={sendTargetDisabledReason ? null : undefined}
-              tooltipSide="right"
-              progress={presentation.progress}
-              unread={isUnvisited}
-            />
-          )}
+          <AgentStateDot
+            state={dotState}
+            size="sm"
+            title={sendTargetDisabledReason ? null : undefined}
+            tooltipSide="right"
+            progress={presentation.progress}
+            unread={isUnvisited}
+          />
           {!hideIcon && (
             <span className="inline-flex shrink-0" title={formatAgentTypeLabel(agent.agentType)}>
-              <AgentTypeIcon agentType={agent.agentType} size={treeChat ? 12 : 13} />
+              <AgentTypeIcon agentType={agent.agentType} size={13} />
             </span>
           )}
           {modelChip ? (
@@ -314,7 +282,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
         <span
           className={cn(
             'inline-flex shrink-0 items-center gap-0.5 text-[10px] tabular-nums',
-            highlighted ? 'text-foreground/70' : 'text-muted-foreground/70'
+            highlighted ? 'text-foreground/80' : 'text-muted-foreground'
           )}
         >
           {collapsedChildAgentsState && (
@@ -341,13 +309,11 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     <div
       draggable={false}
       className={cn(
-        'compact-agent-row agent-disclosure-row group/compact-agent-row min-w-0 cursor-pointer',
-        treeChat
-          ? 'flex h-6 items-center gap-1.5 rounded-lg pl-1.5 pr-[7px] text-xs leading-4'
-          : 'flex h-6 items-center gap-1 rounded-sm px-1 text-[11px] leading-none',
+        'compact-agent-row agent-disclosure-row group/compact-agent-row min-w-0 cursor-pointer rounded-sm px-1 text-[11px] leading-none',
         'text-muted-foreground worktree-agent-row-hover',
+        hasChildDisclosure && 'worktree-agent-lineage-parent-row',
         isLineageChild && 'worktree-agent-lineage-child-row',
-        showStateAccent && 'relative',
+        'flex h-6 items-center gap-1',
         highlighted && 'bg-worktree-sidebar-accent',
         sendTargetStatus === 'sending' && 'cursor-progress opacity-75',
         sendTargetStatus === 'disabled' && 'cursor-default opacity-60'
@@ -371,14 +337,6 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
       aria-expanded={hasChildDisclosure ? childAgentsExpanded : undefined}
       title={sendTargetDisabledReason}
     >
-      {showStateAccent && agent.rowSource !== 'subagent' && (
-        <AgentStateAccent
-          state={dotState}
-          unread={isUnvisited && dotState === 'done'}
-          manualColor={agent.tab.color}
-          edge={stateAccentEdge}
-        />
-      )}
       {rowBody}
     </div>
   )

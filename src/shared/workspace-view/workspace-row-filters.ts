@@ -197,30 +197,24 @@ export function formatActiveFilterBadge(count: number): string {
   return count > 9 ? '9+' : String(count)
 }
 
-/** Count narrowing filters plus selected known projects; stale repo IDs do not inflate the badge. */
-export function countActiveWorkspaceFilters(
+/** An effective restriction without a listed project still needs a way to clear it. */
+export function summarizeActiveWorkspaceFilters(
   filters: WorkspaceRowFilters,
-  knownRepoIds: readonly string[]
-): number {
+  knownRepoIds: readonly string[],
+  isProjectHidden: (repoId: string) => boolean
+): { activeFilterCount: number; projectFilterCount: number; selectedRepoCount: number } {
   const counted = activeWorkspaceRowFilterKeys(filters).filter(
     (key) =>
       key !== 'filterRepoIds' &&
       // Disabling the exemption narrows only an active sleeping sweep.
       (key !== 'alwaysShowDefaultBranchWorkspace' || filters.hideSleepingWorkspaces)
   )
-  const selected = filters.filterRepoIds
-  if (selected.length === 0 || knownRepoIds.length === 0) {
-    return counted.length
+  const selectedRepoCount = knownRepoIds.filter((id) => filters.filterRepoIds.includes(id)).length
+  const projectFilterCount =
+    selectedRepoCount || Number(filters.filterRepoIds.some((id) => !isProjectHidden(id)))
+  return {
+    activeFilterCount: counted.length + projectFilterCount,
+    projectFilterCount,
+    selectedRepoCount
   }
-  if (selected.length < 32 || knownRepoIds.length < 32) {
-    return counted.length + knownRepoIds.filter((id) => selected.includes(id)).length
-  }
-  const selectedRepoIds = new Set(selected)
-  let selectedRepoCount = 0
-  for (const id of knownRepoIds) {
-    if (selectedRepoIds.has(id)) {
-      selectedRepoCount++
-    }
-  }
-  return counted.length + selectedRepoCount
 }

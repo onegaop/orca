@@ -36,7 +36,7 @@ export function applyCardStyleChoice(
     }
     state.setWorktreeCardsIntroChoice(null)
     if (experimental !== wasExperimental) {
-      trackWorktreeCardStyleChanged(experimental, source)
+      trackWorktreeCardStyleChanged(experimental ? 'v1' : 'classic', source)
     }
   })
 }

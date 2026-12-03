@@ -134,15 +134,16 @@ function selectDirectTests(root, related) {
   if (sources.length === 0) {
     return [...direct]
   }
-  const grep = spawnSync(
+  const pattern = importerPattern(sources)
+  // Large alternations can exceed Git's regex limits. Scan the same tracked tests directly.
+  const listTests =
+    Buffer.byteLength(pattern) > MAX_PATH_ARGUMENT_CHARS
+      ? ['ls-files', '-z']
+      : ['grep', '-l', '-z', '-E', '-e', pattern]
+  const listed = spawnSync(
     'git',
     [
-      'grep',
-      '-l',
-      '-z',
-      '-E',
-      '-e',
-      importerPattern(sources),
+      ...listTests,
       '--',
       '*.test.ts',
       '*.test.tsx',
@@ -156,14 +157,18 @@ function selectDirectTests(root, related) {
     { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
   )
   // Why: status 1 means no match; anything else is a grep failure, so fall back to the import graph.
-  if (grep.status !== 0 && grep.status !== 1) {
+  if (listed.status !== 0 && listed.status !== 1) {
     return null
   }
-  const candidates = (grep.stdout ?? '')
-    .split('\0')
-    .filter(Boolean)
-    .map((file) => [file, readFileSync(path.join(root, file), 'utf8')])
-  for (const file of selectImportingTests(sources, candidates)) {
+  function* candidates() {
+    for (const file of (listed.stdout ?? '').split('\0').filter(Boolean)) {
+      const absolutePath = path.join(root, file)
+      if (existsSync(absolutePath)) {
+        yield [file, readFileSync(absolutePath, 'utf8')]
+      }
+    }
+  }
+  for (const file of selectImportingTests(sources, candidates())) {
     direct.add(file)
   }
   return [...direct]

@@ -20,7 +20,7 @@ test('a confirmed empty public channel reports no available version', async () =
   const { fetchNewerReleaseTagsWithReadiness } = await import('./updater-prerelease-feed')
   const { shouldSkipStableFallback } = await import('./weekly-empty-feed')
   const result = await fetchNewerReleaseTagsWithReadiness('1.4.280', 1)
-  expect(result).toEqual({ tags: [], state: 'no-newer' })
+  expect(result).toEqual({ tags: [], state: 'no-newer', hadChannelCandidates: false })
   expect(shouldSkipStableFallback(result)).toBe(true)
 })
 
@@ -37,11 +37,12 @@ test('failed transport is not mistaken for an empty channel', async () => {
 
 test('an unusable Atom endpoint can be confirmed empty by the public list API', async () => {
   vi.stubGlobal('ORCA_WEEKLY_RELEASE', true)
-  fetch.mockResolvedValueOnce(new Response('proxy error', { status: 502 }))
+  fetch.mockResolvedValueOnce(new Response('missing', { status: 404 }))
   fetch.mockResolvedValueOnce(Response.json([]))
   const { fetchNewerReleaseTagsWithReadiness } = await import('./updater-prerelease-feed')
   expect(await fetchNewerReleaseTagsWithReadiness('1.4.280', 1)).toEqual({
     tags: [],
-    state: 'no-newer'
+    state: 'no-newer',
+    hadChannelCandidates: false
   })
 })

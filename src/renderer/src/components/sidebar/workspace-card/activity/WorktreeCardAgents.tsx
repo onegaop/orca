@@ -1,38 +1,28 @@
 import type { BranchContext } from './worktree-agent-branch-context'
 import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { shallow } from 'zustand/shallow'
 import { useAppStore } from '@/store/index'
 import { agentAttentionTurnAt } from '@/attention/agent-attention-acknowledgement'
-import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import DashboardAgentRow from '@/components/dashboard/DashboardAgentRow'
 import { useNow } from '@/lib/window-activity/use-now'
-import { deriveRunningAgentSendTargets } from '@/lib/agent-session/messaging/running-agent-targets'
-import {
-  selectSendTargetControlInputs,
-  selectSendTargetInputs
-} from './worktree-card-send-target-inputs'
 import { useAgentPresentation, useWorktreeAgentRow } from './useWorktreeAgentRows'
 import { useHostRootKeys } from './use-worktree-agent-host-roots'
-import { useTabOrderedAgentRoots } from './use-tab-ordered-agent-roots'
-import { AgentRowDropIndicator, useAgentRowTabDrag } from './use-agent-row-tab-drag'
 import { KeyedSummary } from './worktree-card-agent-keyed-summary'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { useWorktreeAgentDisplay } from './use-worktree-agent-display'
 import { cn } from '@/lib/class-names'
-import { recomputeOn } from '@/lib/recompute-on'
 import { useFocusedAgentPaneKey } from './focused-agent-row-highlight'
 import { CompactAgentExpansion } from './worktree-card-compact-agents'
 import { CompactAgentRow } from './worktree-card-compact-agent-row'
 import { revealCompactAgentCard } from '../../worktree-list/navigation/worktree-sidebar-reveal'
 import { useWorktreeAgentExpansionState } from './worktree-card-agents-expansion-state'
 import { useTranslate } from '@/i18n/use-translate'
-import { agentSendDisabledReasonLabel } from '@/lib/agent-session/messaging/agent-send-disabled-reason-label'
-import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useWorktreeAgentActivation } from './use-worktree-agent-activation'
+import {
+  useIsWorktreePickingSendTarget,
+  useWorktreeAgentSendTargets
+} from './use-worktree-agent-send-targets'
 import { opensClaudeParentConversation } from '@/lib/agent-session/navigation/claude-agent-row-view'
 import { IdleChildAgentGroupRow } from './worktree-card-idle-child-agents'
-import { isProjectTreeOn } from '../../../../../../shared/sidebar-list/project-tree-settings'
 import type { AgentChildren } from '@/store/slices/agent-status/projection/agent-row-display-model'
 import type { DashboardAgentRow as AgentRow } from '@/components/dashboard/rows/dashboard-agent-row'
 
@@ -41,78 +31,108 @@ type Props = {
   worktreeId: string
   /** The card's host; local and remote copies can share a workspace ID, so activation must name it. */
   executionHostId?: ExecutionHostId
+  /** Fold compact agents behind the mark stack in the details row. */
+  newCardStyle?: boolean
   className?: string
-  /** List every root agent instead of folding several into the compact summary. */
-  expandAll?: boolean
-  /** Align with Tree mode worktree rows and drop redundant provider-name suffixes. */
   treeChat?: boolean
 }
 
-export default React.memo(function WorktreeCardAgents(props: Props) {
-  const { worktreeId, executionHostId } = props
-  const projectedRoots = useAgentPresentation(
+export default React.memo(function WorktreeCardAgents({
+  worktreeId,
+  executionHostId,
+  newCardStyle = false,
+  className,
+  treeChat
+}: Props) {
+  const allRoots = useAgentPresentation(
     `roots\0${worktreeId}`,
     useCallback((p) => p.display.roots(worktreeId), [worktreeId])
   )
-  const allRoots = useTabOrderedAgentRoots(worktreeId, projectedRoots)
   const roots = useHostRootKeys(worktreeId, executionHostId, allRoots)
   return roots.length ? (
-    <WorktreeCardAgentsBody {...props} roots={roots} hostFiltered={roots !== allRoots} />
+    <WorktreeCardAgentsGate
+      worktreeId={worktreeId}
+      executionHostId={executionHostId}
+      newCardStyle={newCardStyle}
+      roots={roots}
+      hostFiltered={roots !== allRoots}
+      className={className}
+      treeChat={treeChat}
+    />
   ) : null
 })
 
 const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 
-function WorktreeCardAgentsBody({
+function WorktreeCardAgentsGate({
   worktreeId,
   executionHostId,
+  newCardStyle = false,
   roots,
   hostFiltered,
   className,
-  expandAll,
   treeChat
 }: Props & { roots: readonly string[]; hostFiltered: boolean }) {
-  const t = useTranslate(),
-    languageRevision = useUiLanguageRevision()
   const display = useWorktreeAgentDisplay()
+  const compact = display.agentActivityDisplayMode === 'compact'
   const expansion = useWorktreeAgentExpansionState(worktreeId, executionHostId)
+  const pickingSendTarget = useIsWorktreePickingSendTarget(worktreeId, newCardStyle && compact)
+  const foldedInNewStyle =
+    newCardStyle && compact && !pickingSendTarget && !expansion.compactRootListExpanded
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const previousExpanded = useRef(expansion.compactRootListExpanded)
+  useLayoutEffect(() => {
+    const wasExpanded = previousExpanded.current
+    previousExpanded.current = expansion.compactRootListExpanded
+    if (!wasExpanded && expansion.compactRootListExpanded && compact) {
+      // Defer reveal one frame to avoid synchronous sidebar layout during the opening animation.
+      const handle = requestAnimationFrame(() => revealCompactAgentCard(rootRef.current))
+      return () => cancelAnimationFrame(handle)
+    }
+    return undefined
+  }, [compact, expansion.compactRootListExpanded])
+  if (foldedInNewStyle) {
+    return null
+  }
+  return (
+    <WorktreeCardAgentsBody
+      worktreeId={worktreeId}
+      executionHostId={executionHostId}
+      newCardStyle={newCardStyle}
+      display={display}
+      expansion={expansion}
+      rootRef={rootRef}
+      roots={roots}
+      hostFiltered={hostFiltered}
+      className={className}
+      treeChat={treeChat}
+    />
+  )
+}
+
+function WorktreeCardAgentsBody({
+  worktreeId,
+  executionHostId,
+  newCardStyle = false,
+  display,
+  expansion,
+  rootRef,
+  roots,
+  hostFiltered,
+  className,
+  treeChat
+}: Props & {
+  display: ReturnType<typeof useWorktreeAgentDisplay>
+  expansion: ReturnType<typeof useWorktreeAgentExpansionState>
+  rootRef: React.RefObject<HTMLDivElement | null>
+  roots: readonly string[]
+  hostFiltered: boolean
+}) {
+  const t = useTranslate()
   const focusedPaneKey = useFocusedAgentPaneKey(worktreeId)
   const onActivate = useWorktreeAgentActivation(worktreeId, executionHostId)
   const { dropAgentStatus: onDismiss, sendPromptToSidebarAgentTarget: send } = getAppStoreState()
-  const control = useAppStore(useShallow((s) => selectSendTargetControlInputs(s, worktreeId)))
-  const inputs = useAppStoreWithHostStatuses(
-    (s, statuses) => selectSendTargetInputs(s, statuses, worktreeId),
-    shallow
-  )
-  const targets = useMemo(
-    () =>
-      recomputeOn([languageRevision], () => {
-        if (!control.targetMode) {
-          return null
-        }
-        return new Map(
-          deriveRunningAgentSendTargets(inputs, worktreeId).map((target) => [
-            target.paneKey,
-            control.targetMode?.status === 'sending' &&
-            control.targetMode.sendingPaneKey === target.paneKey
-              ? {
-                  status: 'sending' as const,
-                  disabledReason: t(
-                    'auto.components.sidebar.WorktreeCardAgents.sendingTarget',
-                    'Sending...'
-                  )
-                }
-              : {
-                  status: target.status,
-                  ...(target.disabledReason
-                    ? { disabledReason: agentSendDisabledReasonLabel(target.disabledReason) }
-                    : {})
-                }
-          ])
-        )
-      }),
-    [control, inputs, worktreeId, t, languageRevision]
-  )
+  const targets = useWorktreeAgentSendTargets(worktreeId)
   const onSend = useCallback(
     (key: string) => {
       void send(key)
@@ -120,12 +140,12 @@ function WorktreeCardAgentsBody({
     [send]
   )
   const { toggleLineageParent: toggleLineage, toggleIdleChildGroup: toggleIdle } = expansion
+  const compact = display.agentActivityDisplayMode === 'compact'
   const now = useNow(30_000)
   const context = useMemo(
     () => ({
       worktreeId,
-      agentActivityDisplayMode: display.agentActivityDisplayMode,
-      showAgentModels: display.showAgentModels,
+      ...display,
       expansion,
       focusedPaneKey,
       onActivate,
@@ -139,8 +159,7 @@ function WorktreeCardAgentsBody({
     }),
     [
       worktreeId,
-      display.agentActivityDisplayMode,
-      display.showAgentModels,
+      display,
       expansion,
       focusedPaneKey,
       onActivate,
@@ -153,30 +172,15 @@ function WorktreeCardAgentsBody({
       treeChat
     ]
   )
-  const compact = display.agentActivityDisplayMode === 'compact',
-    summary = compact && roots.length > 1 && !targets && !expandAll
-  const rootRef = useRef<HTMLDivElement | null>(null),
-    previousExpanded = useRef(expansion.compactRootListExpanded)
-  const drag = useAgentRowTabDrag(worktreeId, rootRef)
-  useLayoutEffect(() => {
-    const wasExpanded = previousExpanded.current
-    previousExpanded.current = expansion.compactRootListExpanded
-    if (!wasExpanded && expansion.compactRootListExpanded && compact) {
-      // Defer reveal one frame to avoid synchronous sidebar layout during the opening animation.
-      const handle = requestAnimationFrame(() => revealCompactAgentCard(rootRef.current))
-      return () => cancelAnimationFrame(handle)
-    }
-    return undefined
-  }, [compact, expansion.compactRootListExpanded])
+  const summary = !newCardStyle && compact && roots.length > 1 && !targets && !treeChat
   return (
     <div
       ref={rootRef}
-      className={cn('relative flex flex-col mt-1', compact && 'gap-0.5', className)}
+      className={cn(compact ? 'flex flex-col mt-1 gap-0.5' : 'flex flex-col mt-1', className)}
       onClick={stopBubble}
       onDoubleClick={stopBubble}
       onMouseDown={stopBubble}
       onPointerDown={stopBubble}
-      {...drag.handlers}
       role="tree"
       aria-label={t('auto.components.sidebar.WorktreeCardAgents.1b0a156717', 'Agents')}
       data-compact-agent-list={compact || undefined}
@@ -207,7 +211,6 @@ function WorktreeCardAgentsBody({
       ) : (
         <AgentBranches keysToRender={roots} context={context} timerActive root />
       )}
-      <AgentRowDropIndicator y={drag.indicatorY} />
     </div>
   )
 }
@@ -222,9 +225,19 @@ const AgentBranches = React.memo(function AgentBranches({
   timerActive: boolean
   root?: boolean
 }) {
-  return keysToRender.map((key) => (
-    <AgentBranch key={key} paneKey={key} context={context} timerActive={timerActive} root={root} />
-  ))
+  return (
+    <>
+      {keysToRender.map((key) => (
+        <AgentBranch
+          key={key}
+          paneKey={key}
+          context={context}
+          timerActive={timerActive}
+          root={root}
+        />
+      ))}
+    </>
+  )
 })
 const AgentBranch = React.memo(function AgentBranch({
   paneKey,
@@ -263,8 +276,6 @@ const AgentBranch = React.memo(function AgentBranch({
     )
   )
   const acknowledgedAt = useAppStore((s) => s.acknowledgedAgentsByPaneKey[paneKey] ?? 0)
-  const showAgentStateAccents = useAppStore((s) => s.settings?.showAgentStateAccents === true)
-  const projectTreeOn = useAppStore((s) => isProjectTreeOn(s.settings))
   const t = useTranslate()
   if (!row) {
     return null
@@ -284,8 +295,6 @@ const AgentBranch = React.memo(function AgentBranch({
     : undefined
   const common = {
     agent: row,
-    showStateAccent: showAgentStateAccents && root && !context.targets,
-    stateAccentEdge: projectTreeOn ? ('end' as const) : ('start' as const),
     showModel: context.showAgentModels,
     now: context.now,
     isUnvisited: row.rowSource === 'live' && acknowledgedAt < agentAttentionTurnAt(row.entry),
@@ -310,10 +319,7 @@ const AgentBranch = React.memo(function AgentBranch({
     />
   )
   return (
-    <div
-      className={compact ? cn('min-w-0', root && 'ms-2') : undefined}
-      data-agent-root-key={root ? paneKey : undefined}
-    >
+    <div className={compact ? cn('min-w-0', root && 'ms-2') : undefined}>
       {compact ? (
         <CompactAgentRow
           {...common}
@@ -340,7 +346,7 @@ const AgentBranch = React.memo(function AgentBranch({
             <div className="worktree-agent-lineage-children flex flex-col gap-0.5">{childList}</div>
           </CompactAgentExpansion>
         ) : expanded ? (
-          <div className="worktree-agent-lineage-children flex flex-col gap-0.5">{childList}</div>
+          <div className="worktree-agent-lineage-children">{childList}</div>
         ) : null
       ) : null}
     </div>

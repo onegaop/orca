@@ -34,22 +34,24 @@ function manifestYaml(version: string, protocol: number | null): string {
   ].join('\n')
 }
 
-function serveReleases(releases: Release[], manifestName: string, latestStable: string): string[] {
+function serveReleases(
+  releases: Release[],
+  manifestName: string,
+  latestStable: string,
+  feed = RELEASES
+): string[] {
   const manifestUrls: string[] = []
   netFetchMock.mockImplementation((url: string) => {
-    const respond = (status: number, body = '') =>
-      Promise.resolve({ ok: status < 300, status, text: () => Promise.resolve(body) })
-    if (url === `${RELEASES}.atom`) {
+    const respond = (status: number, body = '') => Promise.resolve(new Response(body, { status }))
+    if (url === `${feed}.atom`) {
       return respond(
         200,
         `<feed>${releases
-          .map(({ tag }) => `<entry><link href="${RELEASES}/tag/${tag}"/></entry>`)
+          .map(({ tag }) => `<entry><link href="${feed}/tag/${tag}"/></entry>`)
           .join('')}</feed>`
       )
     }
-    const release = releases.find(
-      ({ tag }) => url === `${RELEASES}/download/${tag}/${manifestName}`
-    )
+    const release = releases.find(({ tag }) => url === `${feed}/download/${tag}/${manifestName}`)
     if (release) {
       manifestUrls.push(url)
       return respond(200, manifestYaml(release.tag.slice(1), release.protocol))
@@ -61,8 +63,8 @@ function serveReleases(releases: Release[], manifestName: string, latestStable: 
       abort: () => {},
       end: () => {
         queueMicrotask(() => {
-          if (url === `${RELEASES}/latest`) {
-            request.emit('redirect', 302, 'GET', `${RELEASES}/tag/${latestStable}`)
+          if (url === `${feed}/latest`) {
+            request.emit('redirect', 302, 'GET', `${feed}/tag/${latestStable}`)
           } else if (redirect === 'manual') {
             request.emit('redirect', 302, 'GET', 'https://objects.githubusercontent.com/asset')
           } else {
@@ -162,4 +164,27 @@ describe.each(LEGS)('daemon protocol guard on $platform $arch', ({ platform, arc
       })
     ).resolves.toEqual({ tags: ['v1.4.281'], state: 'ready' })
   })
+})
+
+it('offers the same fork release through Atom and Latest', async () => {
+  vi.resetModules()
+  vi.stubGlobal('ORCA_WEEKLY_RELEASE', true)
+  setPlatform('darwin', 'arm64')
+  try {
+    serveReleases(
+      [{ tag: 'v1.4.331', protocol: 64 }],
+      'latest-mac.yml',
+      'v1.4.331',
+      'https://github.com/onegaop/orca/releases'
+    )
+    const { fetchNewerReleaseTagsWithReadiness } = await import('./updater-prerelease-feed')
+    const { fetchLatestStableReleaseTag } = await import('./updater-latest-stable-release')
+    await expect(
+      fetchNewerReleaseTagsWithReadiness('1.4.330', 1, { runningDaemonProtocolVersion: 64 })
+    ).resolves.toEqual({ tags: ['v1.4.331'], state: 'ready' })
+    await expect(fetchLatestStableReleaseTag('1.4.330', 64)).resolves.toEqual({ tag: 'v1.4.331' })
+  } finally {
+    setPlatform(ORIGINAL_PLATFORM, ORIGINAL_ARCH)
+    vi.unstubAllGlobals()
+  }
 })

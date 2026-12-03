@@ -76,10 +76,15 @@ function createUnifiedSessionTabsProjection() {
 // Title changes only: the rest of a tab feeds other saved fields (layouts, reconnect, groups).
 const TERMINAL_TAB_TITLE_KEYS: ReadonlySet<string> = new Set([
   'title',
+  'customTitle',
   'defaultTitle',
   'generatedTitle'
 ])
-const UNIFIED_TAB_LABEL_KEYS: ReadonlySet<string> = new Set(['label', 'generatedLabel'])
+const UNIFIED_TAB_LABEL_KEYS: ReadonlySet<string> = new Set([
+  'label',
+  'customLabel',
+  'generatedLabel'
+])
 
 type TabBuckets = Readonly<Record<string, readonly { id: string }[]>>
 

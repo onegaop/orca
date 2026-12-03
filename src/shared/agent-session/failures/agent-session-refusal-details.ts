@@ -66,9 +66,12 @@ export const AGENT_SESSION_REFUSAL_REASONS = {
     // The provider
     'providerStarting',
     'goalsUnsupported',
+    /** The agent's own config turns goals off, as Codex's `[features] goals = false`. */
+    'goalsDisabled',
     'providerRejected',
     'providerStartFailed',
     'savedConversationMissing',
+    'claudeBackgroundSessionOwned',
     'notSignedIn',
     /** The agent's CLI is not installed on the host that would run it. */
     'cliMissing',

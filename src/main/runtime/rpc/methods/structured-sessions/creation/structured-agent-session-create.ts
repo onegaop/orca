@@ -74,6 +74,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   tabId?: string
   firstMessage?: StructuredAgentSessionFirstMessage
   atRest?: boolean
+  userConversationName?: string
   beforeFirstMessage?: () => void | Promise<void>
   beforeDelivery?: () => boolean
 }): Promise<PreparedStructuredAgentSessionCreate> {
@@ -158,6 +159,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       ? {
           atRest: {
             firstMessage: args.firstMessage,
+            userConversationName: args.userConversationName,
             beforeFirstMessage: args.beforeFirstMessage,
             beforeDelivery: args.beforeDelivery
           }
@@ -287,6 +289,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   publishTab?: false
   firstMessage?: StructuredAgentSessionFirstMessage
   signal?: AbortSignal
+  userConversationName?: string
   beforeFirstMessage?: () => void | Promise<void>
   beforeDelivery?: () => boolean
 }): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
@@ -297,18 +300,12 @@ export async function createStructuredAgentSessionForWorktree(args: {
         payloadFingerprint: structuredAgentSessionCreateIntentFingerprint(args)
       }
     : args.envelope
-  const { signal, beforeDelivery } = args
   // An aborted launch also withdraws the opening message once founding is under way.
-  const deliverable = signal
-    ? () => !signal.aborted && (beforeDelivery?.() ?? true)
-    : beforeDelivery
+  const beforeDelivery = args.signal
+    ? () => !args.signal?.aborted && (args.beforeDelivery?.() ?? true)
+    : args.beforeDelivery
   const prepared = await resolveUncommittedStructuredCreate(
-    () =>
-      prepareStructuredAgentSessionCreateForWorktree({
-        ...args,
-        envelope,
-        ...(deliverable ? { beforeDelivery: deliverable } : {})
-      }),
+    () => prepareStructuredAgentSessionCreateForWorktree({ ...args, envelope, beforeDelivery }),
     args.agent
   )
   if ('refusal' in prepared) {

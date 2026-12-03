@@ -1,4 +1,5 @@
-import { Text } from 'react-native'
+import { useRef, useState } from 'react'
+import { Text, View, type HostInstance } from 'react-native'
 import {
   Clock,
   History,
@@ -16,7 +17,7 @@ import { intlLocaleFor } from '../i18n/ui-intl-locale'
 import { botWaitTimeFormat } from '../../../src/shared/bots/bot-row-line'
 import { MobileStateButton, MobileStateView } from '../components/feedback/MobileStateView'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
-import { DrawnMenu } from '../components/menu/DrawnMenu'
+import { PullDownMenu } from '../components/nav-bar/PullDownMenu'
 import type { ActionSheetAction } from '../components/sheets/ActionSheetModal'
 import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-translation'
 import { LIST_LEADING_INSET, ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
@@ -54,6 +55,8 @@ function AutomationRow(props: {
   const optionStyles = useThemedStyles(optionStylesSheet)
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
+  const anchor = useRef<HostInstance>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const { automation, failing } = props.row
   const { onEdit, onAskInChat, onViewRuns } = props.actions
   const wontFire = automationWontFireNote(automation, props.bot, t, intlLocale)
@@ -115,46 +118,45 @@ function AutomationRow(props: {
         ]
       : []
   ]
-  // Drawn: the whole row opens it, and a native menu would also swallow taps on the row's switch.
   return (
-    <DrawnMenu groups={menu}>
-      {(openMenu) => (
-        <ListRow
-          title={automation.name}
-          subtitle={automationWhenText(automation, automation.enabled, t)}
-          subtitleNote={
-            props.row.needsSignIn
+    <View ref={anchor} collapsable={false}>
+      <ListRow
+        emphasis="content"
+        title={automation.name}
+        subtitle={automationWhenText(automation, automation.enabled, t)}
+        subtitleNote={
+          props.row.needsSignIn
+            ? { text: t('bots.upcoming.needsSignIn', 'Needs sign-in'), color: colors.agentQuestion }
+            : failing
               ? {
-                  text: t('bots.upcoming.needsSignIn', 'Needs sign-in'),
-                  color: colors.agentQuestion
+                  text: t('bots.automations.couldNotFinish', 'Couldn’t finish'),
+                  color: colors.statusRed
                 }
-              : failing
-                ? {
-                    text: t('bots.automations.couldNotFinish', 'Couldn’t finish'),
-                    color: colors.statusRed
-                  }
-                : undefined
-          }
-          leading={<Kind {...KIND_GLYPH} color={colors.textSecondary} />}
-          onPress={openMenu}
-          detail={
-            wontFire ? <Text style={optionStyles.optionRowDetail}>{wontFire}</Text> : undefined
-          }
-          accessory={
-            <MobileSwitch
-              value={automation.enabled}
-              onValueChange={props.onSetEnabled}
-              disabled={props.disabled}
-              accessibilityLabel={
-                automation.enabled
-                  ? t('bots.automations.pause', 'Pause {{name}}', { name: automation.name })
-                  : t('bots.automations.resume', 'Resume {{name}}', { name: automation.name })
-              }
-            />
-          }
-        />
-      )}
-    </DrawnMenu>
+              : undefined
+        }
+        leading={<Kind {...KIND_GLYPH} color={colors.textSecondary} />}
+        onPress={() => setMenuOpen(true)}
+        detail={wontFire ? <Text style={optionStyles.optionRowDetail}>{wontFire}</Text> : undefined}
+        accessory={
+          <MobileSwitch
+            value={automation.enabled}
+            onValueChange={props.onSetEnabled}
+            disabled={props.disabled}
+            accessibilityLabel={
+              automation.enabled
+                ? t('bots.automations.pause', 'Pause {{name}}', { name: automation.name })
+                : t('bots.automations.resume', 'Resume {{name}}', { name: automation.name })
+            }
+          />
+        }
+      />
+      <PullDownMenu
+        visible={menuOpen}
+        anchorRef={anchor}
+        groups={menu}
+        onClose={() => setMenuOpen(false)}
+      />
+    </View>
   )
 }
 
@@ -173,6 +175,7 @@ function WaitRow(props: {
   const by = automation.once?.by
   return (
     <ListRow
+      emphasis="content"
       title={automation.name}
       leading={<Hourglass {...KIND_GLYPH} color={colors.textSecondary} />}
       subtitle={

@@ -22,7 +22,10 @@ import {
   getSystemConfigPath
 } from '../definitions/codex-hook-definition'
 import { isRetiredCodexHookCommand } from './codex-hook-retired-commands'
-import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
+import {
+  getSystemCodexHomePath,
+  resolveOrcaManagedCodexHomePath
+} from '../../configuration/homes/codex-home-paths'
 import {
   collectManagedTrustEntries,
   removeSelfComputedMatchingTrustEntries
@@ -40,17 +43,21 @@ export function getLegacyCodexProfileTomlPath(): string {
 }
 
 export function cleanupLegacySystemManagedHooks(): Promise<void> {
+  const legacyConfigPath = getSystemConfigPath()
+  const runtimeConfigPath = getConfigPath(resolveOrcaManagedCodexHomePath())
+  const tomlPath = getSystemCodexConfigTomlPath()
   // Serialize with reconciliation: both write real-home hooks and trust.
-  return runExclusivelyForCodexTrustConfig(
-    getSystemCodexConfigTomlPath(),
-    sweepLegacySystemManagedHooks
+  return runExclusivelyForCodexTrustConfig(tomlPath, () =>
+    sweepLegacySystemManagedHooks(legacyConfigPath, runtimeConfigPath, tomlPath)
   )
 }
 
 // Current hooks are shared across builds; remove them only on explicit opt-out.
-async function sweepLegacySystemManagedHooks(): Promise<void> {
-  const legacyConfigPath = getSystemConfigPath()
-  const runtimeConfigPath = getConfigPath()
+async function sweepLegacySystemManagedHooks(
+  legacyConfigPath: string,
+  runtimeConfigPath: string,
+  tomlPath: string
+): Promise<void> {
   if (legacyConfigPath === runtimeConfigPath) {
     return
   }
@@ -62,7 +69,7 @@ async function sweepLegacySystemManagedHooks(): Promise<void> {
   }
 
   // Symlinked homes may also have approvals keyed by their resolved paths.
-  const sourcePaths = getRealHomeHookKeySourcePaths()
+  const sourcePaths = getRealHomeHookKeySourcePaths(legacyConfigPath)
   const nextHooks = { ...config.hooks }
   const trustEntries: CodexTrustEntry[] = []
   let removedManagedHook = false
@@ -97,7 +104,7 @@ async function sweepLegacySystemManagedHooks(): Promise<void> {
     const hooksWritePath = resolveHooksJsonWritePath(legacyConfigPath)
     mutateRealHomeHooksPreservingUserTrust({
       sourcePaths,
-      tomlPath: getSystemCodexConfigTomlPath(),
+      tomlPath,
       beforeHooks: config.hooks,
       afterHooks: nextHooks,
       writeHooks: () => {
@@ -111,7 +118,7 @@ async function sweepLegacySystemManagedHooks(): Promise<void> {
         writeHooksJson(hooksWritePath, { ...config, hooks: nextHooks }, { preserveMode: true })
       }
     })
-    removeSelfComputedMatchingTrustEntries(getSystemCodexConfigTomlPath(), trustEntries)
+    removeSelfComputedMatchingTrustEntries(tomlPath, trustEntries)
   }
 }
 
@@ -142,8 +149,7 @@ export function stripLegacyManagedProfileBlock(content: string): string {
   return `${before}${eol}${eol}${after}`
 }
 
-function cleanupLegacyCodexProfileHooks(): void {
-  const profilePath = getLegacyCodexProfileTomlPath()
+function cleanupLegacyCodexProfileHooks(profilePath: string): void {
   if (!existsSync(profilePath)) {
     return
   }
@@ -168,9 +174,10 @@ function cleanupLegacyCodexProfileHooks(): void {
 }
 
 export async function cleanupLegacyManagedHookRepresentations(): Promise<boolean> {
+  const profilePath = getLegacyCodexProfileTomlPath()
   try {
     await cleanupLegacySystemManagedHooks()
-    cleanupLegacyCodexProfileHooks()
+    cleanupLegacyCodexProfileHooks(profilePath)
     return true
   } catch (error) {
     console.warn('[codex-hook-service] failed to clean legacy Codex hooks', error)

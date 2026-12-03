@@ -21,8 +21,8 @@ import {
   notifyMainWindowHidden
 } from '../../window/visibility/main-window-visibility'
 import { setTrayAttention } from '../../tray/system-tray'
-import { quitFromUserCommand, showRendererRecoveryPrompt } from './main-window-actions'
-import { createSystemTrayDeferred } from './main-window-system-tray'
+import { createSystemTrayDeferred } from './main-window-actions'
+import { showRendererRecoveryPrompt } from './main-window-renderer-recovery-prompt'
 import { attachMainWindowCoreServices } from './main-window-core-services'
 import {
   clearMainWindowAgentStatusListeners,
@@ -104,7 +104,6 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
   }
   const window = createMainWindow(state.nativeSettings, {
     getIsQuitting: () => state.isQuitting,
-    quitOnWindowClose: state.isServeMode ? undefined : quitFromUserCommand,
     onQuitAborted: () => {
       state.isQuitting = false
       clearExpectedRendererReload()

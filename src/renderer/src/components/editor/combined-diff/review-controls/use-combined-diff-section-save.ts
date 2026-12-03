@@ -62,11 +62,15 @@ export function useCombinedDiffSectionSave({
       // written to) disk, unless a large diff pruned it, in which case no version is known.
       // Why first: a save earlier in this section's chain wrote it, maybe before state caught up.
       const previousWrite = writtenBySectionRef.current.get(section.key)
-      const loaded =
-        (previousWrite?.operation === operation ? previousWrite.content : undefined) ??
-        (section.diffResult?.kind === 'text' && !isPrunedTextDiffResult(section.diffResult)
-          ? section.diffResult.modifiedContent
-          : undefined)
+      const writtenContent =
+        previousWrite?.operation === operation ? previousWrite.content : undefined
+      const loadedResult =
+        section.diffResult?.kind === 'text' && !isPrunedTextDiffResult(section.diffResult)
+          ? section.diffResult
+          : undefined
+      const loaded = writtenContent ?? loadedResult?.modifiedContent
+      const utf8DiskSignature =
+        writtenContent === undefined ? loadedResult?.modifiedUtf8DiskSignature : undefined
       const markConflict = (): void =>
         setSections((prev) =>
           prev.map((s) =>
@@ -94,10 +98,12 @@ export function useCombinedDiffSectionSave({
                 ? { kind: 'explicit-overwrite' }
                 : {
                     kind: 'guarded',
-                    signature: getDiskBaselineSignature(loaded),
+                    signature: utf8DiskSignature ?? getDiskBaselineSignature(loaded),
                     allowMissing: false,
                     // Why: text without U+FFFD decoded losslessly, so only U+FFFD needs the host's byte check.
-                    requireLosslessUtf8: mode !== 'convert' && loaded.includes('\uFFFD')
+                    requireLosslessUtf8:
+                      mode !== 'convert' &&
+                      (utf8DiskSignature !== undefined || loaded.includes('\uFFFD'))
                   }
             )
           }
@@ -135,7 +141,13 @@ export function useCombinedDiffSectionSave({
               return s
             }
             const written =
-              s.diffResult?.kind === 'text' ? { ...s.diffResult, modifiedContent: content } : null
+              s.diffResult?.kind === 'text'
+                ? {
+                    ...s.diffResult,
+                    modifiedContent: content,
+                    modifiedUtf8DiskSignature: undefined
+                  }
+                : null
             // Typing during the write is newer intent; advance only the baseline.
             if (s.modifiedContent !== content) {
               return written ? { ...s, diffResult: written, saveConflict: undefined } : s

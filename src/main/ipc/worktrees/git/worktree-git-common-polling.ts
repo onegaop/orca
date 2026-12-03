@@ -1,13 +1,13 @@
 import { createOnDemandScanGate } from './worktree-git-common-on-demand-scan-gate'
-import { snapshotGitCommon } from './worktree-git-common-snapshot'
 import { diffGitCommon } from './worktree-git-common-snapshot-diff'
 import type {
   WorktreeBasePollEvent,
   WorktreeBaseSubscription,
   WorktreePollerWindowVisibility
 } from '../creation/worktree-base-directory-poller'
+import { RECONCILIATION_POKE_SLICE, snapshotGitCommon } from './worktree-git-common-snapshot'
 
-// Fallback reads settled entries only on the backstop, including same-granule index writes.
+// Ungated backstops bound missed same-granule index writes on coarse-timestamp filesystems.
 const INDEX_BACKSTOP_TICKS = 15
 
 export type GitCommonPollingSubscription = WorktreeBaseSubscription & {
@@ -40,22 +40,25 @@ export async function startGitCommonPolling(
   let disposed = false
   let ticking = false
   let tickCount = 0
+  let pokeSliceCursor = 0
   const reconciliationFullScanEveryTicks = options.reconciliationFullScanEveryTicks
   const isReconciliation = reconciliationFullScanEveryTicks !== undefined
-  const fallbackRegistration = isReconciliation
-    ? undefined
-    : { quietTicksByPath: new Map<string, number>(), maxQuietTicks: INDEX_BACKSTOP_TICKS }
   // Filesystems can ignore child renames in directory metadata; detected misses force ungated sweeps.
   let entryDirGateTrusted = true
   let dirGateMissTicks = 0
   const onDemand = createOnDemandScanGate(options.minOnDemandScanIntervalMs, visibility)
   let pokeAfterScan = false
   let timerDueAt = 0
-  let snapshot = await snapshotGitCommon(commonDirPath, {
+  let snapshot = await snapshotGitCommon(
+    commonDirPath,
+    undefined,
     includePrimary,
-    statusRefPaths: new Set(getStatusRefPaths()),
-    onRootMissing: () => options.onRootMissing?.(true)
-  })
+    false,
+    new Set(getStatusRefPaths()),
+    false,
+    undefined,
+    () => options.onRootMissing?.(true)
+  )
   let timer: ReturnType<typeof setTimeout> | null = null
   let parkedWhileHidden = false
 
@@ -96,24 +99,32 @@ export async function startGitCommonPolling(
       (!poked && tickCount % (reconciliationFullScanEveryTicks ?? INDEX_BACKSTOP_TICKS) === 0)
     let dirGateMissed = false
     try {
-      const next = await snapshotGitCommon(commonDirPath, {
-        previous: snapshot,
+      const next = await snapshotGitCommon(
+        commonDirPath,
+        snapshot,
         includePrimary,
-        forceFullScan: shouldForceFullScan,
-        statusRefPaths: new Set(getStatusRefPaths()),
-        statInPlaceLeaves: isReconciliation,
-        onDirGateMiss: isReconciliation
+        shouldForceFullScan,
+        new Set(getStatusRefPaths()),
+        isReconciliation,
+        isReconciliation
           ? () => {
               dirGateMissed = true
             }
           : undefined,
         // A present-to-missing edge already retires through the normal diff.
-        onRootMissing:
-          snapshot.worktreesDirSignature === 'missing'
-            ? () => options.onRootMissing?.(false)
-            : undefined,
-        fallbackRegistration
-      })
+        snapshot.worktreesDirSignature === 'missing'
+          ? () => options.onRootMissing?.(false)
+          : undefined,
+        poked && isReconciliation && !shouldForceFullScan
+          ? {
+              limit: RECONCILIATION_POKE_SLICE,
+              cursor: pokeSliceCursor,
+              onNextCursor: (nextCursor) => {
+                pokeSliceCursor = nextCursor
+              }
+            }
+          : undefined
+      )
       if (disposed) {
         return
       }

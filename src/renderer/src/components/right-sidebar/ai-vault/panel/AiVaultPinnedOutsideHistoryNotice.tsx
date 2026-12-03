@@ -1,14 +1,22 @@
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
+import type { AiVaultSession } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 
 export function AiVaultPinnedOutsideHistoryNotice({
-  count,
+  sessions,
+  pins,
   onLoadFullHistory
 }: {
-  count: number
+  sessions: readonly AiVaultSession[]
+  pins: readonly string[]
   onLoadFullHistory: () => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
+  const loaded = new Set(sessions.map((session) => session.id))
+  const count = pins.filter((id) => !loaded.has(id)).length
+  if (count === 0) {
+    return null
+  }
   return (
     <div className="flex items-center justify-between gap-2 border-b border-sidebar-border px-3 py-2 text-xs text-muted-foreground">
       <span>

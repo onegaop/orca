@@ -15,7 +15,8 @@ const DiffViewer = lazy(() =>
 export function ChangesModeView({
   activeFile,
   dc,
-  modifiedContent,
+  modifiedContent: workingTreeContent,
+  hasEditBuffer,
   activeConflictEntry,
   resolvedLanguage,
   sideBySide,
@@ -27,6 +28,7 @@ export function ChangesModeView({
   activeFile: OpenFile
   dc: GitDiffResult | undefined
   modifiedContent: string
+  hasEditBuffer?: boolean
   activeConflictEntry: GitStatusEntry | null
   resolvedLanguage: string
   sideBySide: boolean
@@ -62,6 +64,12 @@ export function ChangesModeView({
   }
   // Explain why there are no changes when both sides match.
   const isDiffBodyPruned = dc.largeDiffRenderLimit?.limited === true
+  const isCurrentDecodedFile =
+    !dc.modifiedFromCommit &&
+    dc.modifiedUtf8DiskSignature !== undefined &&
+    dc.modifiedUtf8DiskSignature === activeFile.lastKnownDiskSignature
+  const modifiedContent =
+    !hasEditBuffer && isCurrentDecodedFile ? dc.modifiedContent : workingTreeContent
   const isIdentical = !isDiffBodyPruned && dc.originalContent === modifiedContent
   return (
     <div className="flex flex-1 min-h-0 flex-col">

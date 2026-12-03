@@ -1,10 +1,13 @@
 import type { BrowserWindow } from 'electron'
 import type { LocalAccountRuntimeTarget } from '../../../shared/agent-accounts/local-account-runtime'
 import type {
+  AntigravityAccountUsage,
   InactiveAccountUsage,
   ProviderRateLimits,
-  RateLimitState
+  RateLimitState,
+  UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
 import {
   type ActiveRateLimitProvider,
   type InactiveCodexAccountInfo,
@@ -14,21 +17,25 @@ import {
   type ClaudeAuthPreparationResolver,
   type OpenCodeGoRateLimitConfig,
   type MiniMaxRateLimitConfig,
-  type AntigravityUsageEnabledResolver,
   type ClaudeOAuthUsageEnabledResolver,
-  type MuseUsageEnabledResolver,
   type ZcodePlanRateLimitConfig,
   DEFAULT_POLL_MS
 } from './service-types'
+import { ProviderUsageGate } from './provider-usage-gate'
 import type { NormalizedCodexAccountSelectionTarget } from '../../../shared/agent-accounts/codex/codex-selection-lane'
 import type { NormalizedClaudeAccountSelectionTarget } from '../../claude-accounts/selection/runtime-selection'
 import type { InactiveClaudeAccount } from '../providers/claude/claude-managed-account-usage'
 import type { ClaudeRejectedToken } from '../providers/claude/claude-usage-fetch-options'
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
+import {
+  USAGE_PROVIDER_KEYS,
+  type UsageLastGoodStore
+} from '../usage-last-good/usage-last-good-store'
 import { readGrokAuthSession } from '../providers/grok/grok-auth'
 
 export abstract class RateLimitServiceState {
+  private usageLastGood: UsageLastGoodStore | null = null
   protected state: InternalRateLimitState = {
     claude: null,
     codex: null,
@@ -80,12 +87,18 @@ export abstract class RateLimitServiceState {
   protected detachWindowListeners: (() => void) | null = null
   protected isFetching = false
   protected fullFetchQueued: { force: boolean } | null = null
-  protected codexOnlyFetchQueued = false
-  protected claudeOnlyFetchQueued = false
+  protected codexOnlyFetchQueued: false | 'gated' | 'allow-disabled' = false
+  protected claudeOnlyFetchQueued: false | 'gated' | 'allow-disabled' = false
   protected grokOnlyFetchQueued = false
-  protected antigravityOnlyFetchQueued = false
+  protected cursorOnlyFetchQueued = false
+  protected openCodeGoOnlyFetchQueued = false
+  protected zcodeOnlyFetchQueued = false
+  protected isAntigravityFetching = false
+  protected antigravityFetchQueued: { force: boolean; allowDisabled?: boolean } | null = null
+  protected antigravityFetchStartedAt = 0
+  protected antigravityFetchIdleResolvers: (() => void)[] = []
   protected activeFetchAbortControllers = new Set<AbortController>()
-  protected fetchIdleResolvers: (() => void)[] = []
+  protected fetchIdleWaiters: { resolve: () => void; reject: (reason: unknown) => void }[] = []
   protected codexFetchGeneration = 0
   protected lastCodexFullGate: {
     at: number
@@ -103,6 +116,7 @@ export abstract class RateLimitServiceState {
     configDir: string | null
     home: string | undefined
     provenance: string
+    readingAccount?: UsageReadingAccount
   } | null = null
   /** Where the applied host-runtime Claude/Codex readings were taken. */
   protected usageReadingAccounts: Partial<
@@ -112,6 +126,7 @@ export abstract class RateLimitServiceState {
   protected minimaxFetchGeneration = 0
   protected zcodeFetchGeneration = 0
   protected antigravityFetchGeneration = 0
+  protected antigravitySnapshotGeneration = 0
   protected antigravityUsageAbortController = new AbortController()
   protected lastOpencodeConfigHash = ''
   protected lastMiniMaxConfigHash = ''
@@ -137,9 +152,10 @@ export abstract class RateLimitServiceState {
     | (() => ZcodePlanRateLimitConfig | Promise<ZcodePlanRateLimitConfig>)
     | null = null
   protected claudeOAuthUsageEnabledResolver: ClaudeOAuthUsageEnabledResolver | null = null
-  protected antigravityUsageEnabledResolver: AntigravityUsageEnabledResolver | null = null
+  protected readonly providerUsageGate = new ProviderUsageGate()
   protected antigravityFetchTarget: LocalAccountRuntimeTarget = { runtime: 'host', wslDistro: null }
-  protected museUsageEnabledResolver: MuseUsageEnabledResolver | null = null
+  protected antigravityAccountUsageRecorder: AntigravityAccountUsageRecorder | null = null
+  protected antigravityAccounts: AntigravityAccountUsage[] = []
   protected inactiveClaudeAccountsResolver: (() => InactiveClaudeAccount[]) | null = null
   protected inactiveCodexAccountsResolver: (() => InactiveCodexAccountInfo[]) | null = null
   protected networkProxySettingsResolver: (() => NetworkProxySettings) | null = null
@@ -147,6 +163,7 @@ export abstract class RateLimitServiceState {
   protected inactiveClaudeCache = new Map<string, ProviderRateLimits>()
   protected inactiveCodexCache = new Map<string, ProviderRateLimits>()
   protected inactiveClaudeFetching = new Set<string>()
+  protected inactiveClaudeFetchInFlight = false
   protected inactiveClaudeRejectedTokens = new Map<string, ClaudeRejectedToken>()
   protected inactiveCodexFetching = new Set<string>()
   protected inactiveCodexFetchInFlight = false
@@ -218,6 +235,19 @@ export abstract class RateLimitServiceState {
     this.state = next
     this.usageHistory?.record(next)
     this.pushToRenderer()
+    this.usageLastGood?.record(next)
+  }
+
+  /** A provider read during startup keeps its live result instead of the restored one. */
+  setUsageLastGoodStore(store: UsageLastGoodStore): Promise<void> {
+    this.usageLastGood = store
+    return store.loaded.then((restored) => {
+      const seeded = { ...this.state }
+      for (const key of USAGE_PROVIDER_KEYS) {
+        seeded[key] ??= restored[key] ?? null
+      }
+      this.updateState(seeded)
+    })
   }
 
   getAccountRefreshGenerations(): readonly [claude: number, codex: number] {
@@ -246,6 +276,7 @@ export abstract class RateLimitServiceState {
         }
         const claudeGeneration = this.claudeFetchGeneration
         const codexGeneration = this.codexFetchGeneration
+        const antigravityGeneration = this.antigravityFetchGeneration
         let state: RateLimitState
         try {
           state = await this.getState()
@@ -259,7 +290,8 @@ export abstract class RateLimitServiceState {
         if (
           this.publicationStopped ||
           claudeGeneration !== this.claudeFetchGeneration ||
-          codexGeneration !== this.codexFetchGeneration
+          codexGeneration !== this.codexFetchGeneration ||
+          antigravityGeneration !== this.antigravityFetchGeneration
         ) {
           continue
         }

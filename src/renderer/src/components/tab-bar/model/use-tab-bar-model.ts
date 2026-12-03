@@ -3,9 +3,10 @@ import type { TabBarProps } from '../tab-bar-props'
 import type { TabBarItem } from './tab-bar-item-model'
 import { buildTabDropIndicators } from './tab-bar-item-model'
 import type { TabBarRuntimeModel } from './use-tab-bar-runtime-model'
-import { useTabBarCreateMenuController } from '../create-menu/use-tab-bar-create-menu-controller'
-import { usePluginNewFileMenuOptions } from '../create-menu/use-plugin-new-file-menu-options'
-import type { TabBarCreateMenuController } from '../create-menu/tab-bar-create-menu-contract'
+import {
+  useTabBarCreateMenuShell,
+  type TabBarCreateMenuShell
+} from '../create-menu/use-tab-bar-create-menu-shell'
 import { useTabBarItemProjection, type TabBarItemProjection } from './use-tab-bar-item-projection'
 import { useTabBarItemActions, type TabBarItemActions } from './use-tab-bar-item-actions'
 import { useActiveClientHostedBrowserRowId } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
@@ -50,7 +51,7 @@ function useTabBarSurfaceRef(
 
 export type TabBarModel = {
   runtime: TabBarRuntimeModel
-  createMenu: TabBarCreateMenuController
+  createMenu: TabBarCreateMenuShell
   itemProjection: TabBarItemProjection
   /** A bot's pinned Home, rendered in its own sortable context ahead of the strip. */
   pinnedSortableIds: string[]
@@ -65,51 +66,9 @@ export type TabBarModel = {
 
 /** Everything a tab bar draws, shared by the top strip and the left vertical list so neither forks the model. */
 export function useTabBarModel(props: TabBarProps, runtime: TabBarRuntimeModel): TabBarModel {
-  const {
-    worktreeId,
-    groupId,
-    terminalOnly = false,
-    onNewTerminalTab,
-    onNewTerminalWithShell,
-    onNewBrowserTab,
-    onNewSimulatorTab,
-    onNewFileTab,
-    onOpenFileTab,
-    onPinFile
-  } = props
+  const { worktreeId, groupId, onPinFile } = props
   const botGroup = useBotGroupForWorkspace(worktreeId)
-  const baseCreateMenu = useTabBarCreateMenuController({
-    worktreeId,
-    resolvedGroupId: runtime.resolvedGroupId,
-    showAgentLaunchItems: props.showAgentLaunchItems,
-    terminalOnly,
-    mobileEmulatorEnabled: runtime.mobileEmulatorEnabled,
-    managedBrowserCreationEnabled: runtime.managedBrowserCreationEnabled,
-    mobileEmulatorCreationEnabled: runtime.mobileEmulatorCreationEnabled,
-    workspaceHasSimulatorTab: runtime.workspaceHasSimulatorTab,
-    showWindowsShellMenu: runtime.showWindowsShellMenu,
-    projectRuntimeShellMenuMode: runtime.projectRuntimeShellMenuMode,
-    defaultWindowsShell: runtime.defaultWindowsShell,
-    defaultWindowsPowerShellImplementation: runtime.defaultWindowsPowerShellImplementation,
-    agentDetectionTarget: runtime.agentDetectionTarget,
-    windowsTerminalCapabilities: runtime.windowsTerminalCapabilities,
-    onNewTerminalTab,
-    onNewTerminalWithShell,
-    onNewBrowserTab,
-    onNewSimulatorTab,
-    onNewFileTab,
-    onOpenFileTab
-  })
-  const pluginCreateMenu = usePluginNewFileMenuOptions(
-    baseCreateMenu.createMenuOptions,
-    baseCreateMenu.handleSelectCreateMenuOption,
-    runtime.resolvedGroupId
-  )
-  const createMenu = {
-    ...baseCreateMenu,
-    createMenuOptions: pluginCreateMenu.menuOptions,
-    handleSelectCreateMenuOption: pluginCreateMenu.onSelectMenuOption
-  }
+  const createMenu = useTabBarCreateMenuShell()
   const projectedItems = useTabBarItemProjection({
     props,
     resolvedGroupId: runtime.resolvedGroupId,

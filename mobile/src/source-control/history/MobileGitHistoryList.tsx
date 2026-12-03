@@ -1,6 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native'
-import { ChevronLeft, GitCommitHorizontal } from '../../components/icons/app-icons'
+import {
+  ArrowDownUp,
+  ArrowUp,
+  ChevronLeft,
+  GitCommitHorizontal
+} from '../../components/icons/app-icons'
 import {
   MobileLoadErrorState,
   MobileOfflineState,
@@ -28,7 +33,10 @@ import {
 } from './mobile-git-history'
 import { resolveMobileHistoryScreenView } from './mobile-history-screen-state'
 import type { MobileGitHistoryItem } from './git-history-reply-schema'
-import { BranchBaseRow, CommitsSectionHeader, renderCommitRow } from './MobileCommitListRows'
+import { BranchBaseRow, renderCommitRow } from './MobileCommitListRows'
+import { SectionHeader } from '../../components/list/ListGroup'
+import { SheetPrimaryButton } from '../../components/sheets/SheetPrimaryButton'
+import { MobileNextStepButtonBar } from '../panel/next-step-bar-frame'
 
 export type MobileGitHistoryListProps = {
   client: RpcClient | null
@@ -45,6 +53,7 @@ export type MobileGitHistoryListProps = {
   actionError?: string | null
   // The branch's remote step (Push, Force Push, Publish Branch or Sync) from the shared decision.
   pushLabel?: string
+  pushDirection?: 'up' | 'both'
   pushDisabled?: boolean
   pushBusy?: boolean
   // Both reload the list once they settle.
@@ -70,6 +79,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
   busyAction = null,
   actionError = null,
   pushLabel,
+  pushDirection = 'up',
   pushDisabled = false,
   pushBusy = false,
   onPush,
@@ -91,6 +101,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
   const [moreState, setMoreState] = useState<'idle' | 'loading' | 'error'>('idle')
   // Action failures render in Changes too; show them here only for actions started here.
   const [ranHere, setRanHere] = useState(false)
+  const [pushBarHeight, setPushBarHeight] = useState(0)
   const generation = useRef(0)
   // Paging waits for a first-page reload: its skip would count pages that reload is replacing.
   const reloadingFirstPage = useRef(false)
@@ -221,21 +232,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
   const renderItem = useCallback(
     ({ item }: { item: MobileCommitsListItem }) => {
       if (item.kind === 'section') {
-        return (
-          <CommitsSectionHeader
-            title={item.title}
-            push={
-              item.push && onPush && pushLabel
-                ? {
-                    label: pushLabel,
-                    busy: pushBusy,
-                    disabled: pushDisabled || !connected,
-                    onPress: () => runHere(onPush)
-                  }
-                : null
-            }
-          />
-        )
+        return <SectionHeader title={item.title} />
       }
       if (item.kind === 'base') {
         return (
@@ -255,20 +252,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
       }
       return renderCommitRow(item, openCommit, colorScheme)
     },
-    [
-      baseRef,
-      busy,
-      busyAction,
-      colorScheme,
-      connected,
-      onPush,
-      onUpdateBranch,
-      openCommit,
-      pushBusy,
-      pushDisabled,
-      pushLabel,
-      runHere
-    ]
+    [baseRef, busy, busyAction, colorScheme, connected, onUpdateBranch, openCommit, runHere]
   )
 
   const header = onBack ? (
@@ -286,6 +270,10 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
   ) : null
 
   const view = resolveMobileHistoryScreenView({ connected, rows: items, error })
+  // The branch's next step sits in the same bottom bar as on Changes, while there is something to push.
+  const push =
+    view.kind === 'rows' && onPush && pushLabel && hasUnpushedSection(items) ? onPush : null
+  const listBottom = push ? pushBarHeight : bottomInset
   let body
   if (view.kind === 'waiting') {
     body = <MobileOfflineState onReconnect={retry} bottomInset={bottomInset} />
@@ -348,7 +336,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
             </Pressable>
           ) : undefined
         }
-        contentContainerStyle={{ paddingBottom: spacing.lg + bottomInset }}
+        contentContainerStyle={{ paddingBottom: spacing.lg + listBottom }}
       />
     )
   }
@@ -357,9 +345,26 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
     <View style={styles.screen}>
       {header}
       {body}
+      {push ? (
+        <MobileNextStepButtonBar bottomInset={bottomInset} onHeightChange={setPushBarHeight}>
+          <SheetPrimaryButton
+            label={pushLabel ?? ''}
+            icon={pushDirection === 'both' ? ArrowDownUp : ArrowUp}
+            busy={pushBusy}
+            disabled={pushDisabled || !connected}
+            onPress={() => runHere(push)}
+          />
+        </MobileNextStepButtonBar>
+      ) : null}
     </View>
   )
 })
+
+// "Not pushed" is always the first item when there is one, so this never walks the history.
+function hasUnpushedSection(items: MobileCommitsListItem[] | null): boolean {
+  const first = items?.[0]
+  return first?.kind === 'section' && first.push
+}
 
 const stylesSheet = themedStyleSheet((colors) => ({
   screen: { flex: 1 },

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Duplex, type Readable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { quotePosixShell } from '../../shared/shell/launch/shell-argument-quoting'
 
 const SOURCE = resolve(__dirname, '../../../native/provider-exec/provider-exec.c')
 
@@ -64,8 +65,19 @@ describe.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')(
         '-o',
         binary
       ])
-      // The tool shell takes its own session and exits, orphaning a tagged tool and an untagged one.
-      const tool = `echo $$ > ${dir}/s; '${process.execPath}' -e 'setTimeout(() => {}, 30000)' & echo $! > ${dir}/a; env -u ORCA_PROVIDER_TREE sleep 30 & echo $! > ${dir}/b`
+      // The tool shell takes its own session and exits, orphaning a tagged tool, an untagged one,
+      // and a tagged one standing in for an app `open -a` started as a LaunchServices job.
+      const keepAlive = (name: string): string => {
+        const marker = JSON.stringify(join(dir, name))
+        const source = `require('node:fs').writeFileSync(${marker}, String(process.pid)); setTimeout(() => {}, 30000)`
+        return `${quotePosixShell(process.execPath)} -e ${quotePosixShell(source)}`
+      }
+      const tool = [
+        `echo $$ > ${quotePosixShell(join(dir, 's'))};`,
+        `${keepAlive('a')} &`,
+        `env -u ORCA_PROVIDER_TREE ${keepAlive('b')} &`,
+        `XPC_SERVICE_NAME=application.com.test.fake.123 ${keepAlive('c')} &`
+      ].join(' ')
       const cli = `require('child_process').spawn('/bin/sh', ['-c', ${JSON.stringify(tool)}], { detached: true, stdio: 'ignore' }).unref(); setTimeout(() => {}, 30000)`
       exec = spawn(
         binary,
@@ -81,7 +93,12 @@ describe.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')(
           cli
         ],
         {
-          env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+          // Orca opened from the Dock runs as an app job; its own tools must still be reaped.
+          env: {
+            ...process.env,
+            ELECTRON_RUN_AS_NODE: '1',
+            XPC_SERVICE_NAME: 'application.com.stablyai.orca.111.222'
+          },
           stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe']
         }
       )
@@ -90,10 +107,14 @@ describe.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')(
       gate.write('g\n')
 
       outsider = spawn('sleep', ['1000'], { detached: true, stdio: 'ignore' })
-      await vi.waitFor(() => expect(readFileSync(join(dir, 'b'), 'utf8').trim()).not.toBe(''), {
-        timeout: 5000
-      })
-      const tools = ['a', 'b'].map((name) => Number(readFileSync(join(dir, name), 'utf8')))
+      const tools = await vi.waitFor(
+        () => {
+          const pids = ['a', 'b', 'c'].map((name) => Number(readFileSync(join(dir, name), 'utf8')))
+          expect(pids.every((pid) => pid > 0)).toBe(true)
+          return pids
+        },
+        { timeout: 5000 }
+      )
       expect(tools.every(alive)).toBe(true)
       // Only once the tool shell is gone are its tools orphans with no live ancestry.
       const shell = Number(readFileSync(join(dir, 's'), 'utf8'))
@@ -104,10 +125,11 @@ describe.skipIf(process.platform !== 'darwin' && process.platform !== 'linux')(
       expect(await completion).toBe('group-absent')
       // A killed orphan stays a zombie until init reaps it.
       // Linux's subreaper proves the untagged orphan is the chat's. On macOS only the tag would,
-      // and a tag never vouches for the rest of its session.
+      // and a tag never vouches for the rest of its session or for an app run as a job of its own.
       const stopped = process.platform === 'darwin' ? [tools[0]] : tools
       await expect.poll(() => stopped.some(alive), { timeout: 2000 }).toBe(false)
       expect(alive(tools[1])).toBe(process.platform === 'darwin')
+      expect(alive(tools[2])).toBe(process.platform === 'darwin')
       expect(outsider.exitCode).toBeNull()
       expect(alive(outsider.pid!)).toBe(true)
     })

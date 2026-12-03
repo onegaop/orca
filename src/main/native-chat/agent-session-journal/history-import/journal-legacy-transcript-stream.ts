@@ -6,6 +6,10 @@ import { decodeOmpTranscriptLine } from '../../transcript-decoding/transcript-li
 import { createReadStream } from 'node:fs'
 import { decodeTranscriptStream } from '../../transcript-streaming/transcript-stream-lines'
 import {
+  isZstdTranscriptPath,
+  zstdTranscriptStream
+} from '../../transcript-streaming/transcript-zstd-decompression'
+import {
   readCodexLocalHistory,
   type CodexHistoryRecord
 } from '../../transcript-history/codex/codex-local-history'
@@ -27,7 +31,9 @@ export async function readLegacyImportTranscript(
         })
       }
     : decodeTranscriptStream(
-        createReadStream(input.filePath),
+        isZstdTranscriptPath(input.filePath)
+          ? zstdTranscriptStream(createReadStream(input.filePath))
+          : createReadStream(input.filePath),
         input.filePath,
         0,
         visit,

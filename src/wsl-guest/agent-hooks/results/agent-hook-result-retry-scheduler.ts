@@ -1,8 +1,6 @@
 import { ClaudeHelperKillPoller } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-helper-kill-poller'
-import { pollAntigravityTranscriptStatus } from '../../../shared/agent-hook-listener/providers/antigravity/antigravity-transcript-poll'
 import {
   pollCodexTranscriptStatus,
-  readCodexTranscriptPoll,
   type CodexTranscriptPollReads
 } from '../../../shared/agent-hook-listener/providers/codex/codex-transcript-poll'
 // Retry late transcript results against the same cached event; one owner cancels both timer families before cache teardown.
@@ -19,6 +17,8 @@ import {
   museHookPollPane,
   museLogOffset,
   nextMusePollDelay,
+  currentTranscriptPoll,
+  readAsyncHookTranscriptPoll,
   shouldPollHookTranscript,
   hookTranscriptWatchPath,
   transcriptPollUpdate
@@ -132,9 +132,6 @@ export class AgentHookResultRetryScheduler {
     version?: string,
     delayMs?: number
   ): void {
-    if (source === 'claude') {
-      return
-    }
     // Why: a nested CLI of another kind inherits ORCA_PANE_KEY, so clearing here would silently end a live poll.
     if (source !== 'codex' && source !== 'muse' && source !== 'antigravity') {
       return
@@ -147,7 +144,14 @@ export class AgentHookResultRetryScheduler {
     const museDelayMs = source === 'muse' ? (delayMs ?? nextMusePollDelay()) : undefined
     this.transcriptPollScheduler.schedule(
       original.paneKey,
-      { source, body, original, env, version, delayMs: museDelayMs },
+      {
+        source,
+        body,
+        original,
+        env,
+        version,
+        delayMs: museDelayMs
+      },
       hookTranscriptWatchPath(this.host.state, source, original.paneKey),
       museDelayMs
     )
@@ -171,27 +175,19 @@ export class AgentHookResultRetryScheduler {
     if (!this.ownsTranscriptPoll(paneKey, poll)) {
       return
     }
-    if (poll.source !== 'codex') {
+    if (poll.source === 'muse') {
       this.applyTranscriptPoll(paneKey, poll, undefined)
       return
     }
-    // Why: rollout reads stay off the event loop; the next tick waits for this one.
-    return readCodexTranscriptPoll(this.host.state, paneKey).then((reads) => {
-      // A hook that replaced the row mid-read owns the pane's poll now; its reads still apply.
-      const current = this.transcriptPollScheduler.peek(paneKey)
-      const owner = this.ownsTranscriptPoll(paneKey, poll)
-        ? poll
-        : current?.source === 'codex' && this.ownsTranscriptPoll(paneKey, current)
-          ? current
-          : undefined
-      try {
-        if (owner) {
-          this.applyTranscriptPoll(paneKey, owner, reads)
-        }
-      } finally {
-        reads.batch.release()
-      }
-    })
+    return readAsyncHookTranscriptPoll(
+      this.host.state,
+      poll,
+      () =>
+        currentTranscriptPoll(poll, this.transcriptPollScheduler.peek(paneKey), (candidate) =>
+          this.ownsTranscriptPoll(paneKey, candidate)
+        ),
+      (owner, reads, roster) => this.applyTranscriptPoll(paneKey, owner, reads, roster)
+    )
   }
 
   // Keep the identity check at callback time: a newer event supersedes this
@@ -207,15 +203,16 @@ export class AgentHookResultRetryScheduler {
   private applyTranscriptPoll(
     paneKey: string,
     poll: TranscriptPoll,
-    codexReads: CodexTranscriptPollReads | undefined
+    codexReads: CodexTranscriptPollReads | undefined,
+    antigravityPoll?: AgentHookEventPayload
   ): void {
     const { source, body, original, env, version } = poll
     const logOffset = source === 'muse' ? museLogOffset(this.host.state, paneKey) : undefined
-    const event = codexReads
-      ? pollCodexTranscriptStatus(this.host.state, original, body, this.host.env, codexReads)
-      : source === 'antigravity'
-        ? pollAntigravityTranscriptStatus(this.host.state, original)
-        : normalizeHookPayload(this.host.state, source, body, this.host.env)
+    const event =
+      antigravityPoll ??
+      (codexReads
+        ? pollCodexTranscriptStatus(this.host.state, original, body, this.host.env, codexReads)
+        : normalizeHookPayload(this.host.state, source, body, this.host.env))
     if (!event) {
       return
     }

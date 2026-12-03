@@ -1,7 +1,11 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { AGENT_STATUS_STATES } from '../agent-status/contracts/agent-status-types'
-import { AGENT_READ_MAX_LIMIT } from '../agent-conversations/agent-conversation-contracts'
+import {
+  AGENT_READ_MAX_LIMIT,
+  AGENT_WAIT_MAX_MS
+} from '../agent-conversations/agent-conversation-contracts'
+import { isOrchestrationRetryRequestId } from '../orchestration/orchestration-retry-request-id'
 import { requiredString } from './rpc-param-primitives'
 
 // Not strict: a newer CLI's filters must not break an older host's list.
@@ -25,26 +29,23 @@ export const AgentReadParams = lazyZodSchema(() =>
   })
 )
 
-export const AgentRequestsParams = lazyZodSchema(() =>
+export const AgentSendParams = lazyZodSchema(() =>
   z.object({
-    id: requiredString('Missing agent ID')
+    id: requiredString('Missing agent ID'),
+    text: requiredString('Missing message text'),
+    /** Steer the running turn instead of queueing behind it. */
+    now: z.boolean().optional()
   })
 )
 
-export const AgentReplyParams = lazyZodSchema(() =>
+export const AgentWaitParams = lazyZodSchema(() =>
   z.object({
-    id: requiredString('Missing agent ID'),
-    text: requiredString('Missing reply text')
-  })
-)
-
-export const AgentRespondParams = lazyZodSchema(() =>
-  z.object({
-    id: requiredString('Missing agent ID'),
-    itemId: requiredString('Missing prompt item ID'),
-    revision: z.number().int().positive(),
-    kind: z.enum(['approval', 'question']),
-    optionId: requiredString('Missing option ID'),
-    questionId: z.string().min(1).optional()
+    requestId: z
+      .string()
+      .refine(
+        isOrchestrationRetryRequestId,
+        'The receipt is the request ID `orca agent send` printed'
+      ),
+    timeoutMs: z.number().int().positive().max(AGENT_WAIT_MAX_MS).optional()
   })
 )

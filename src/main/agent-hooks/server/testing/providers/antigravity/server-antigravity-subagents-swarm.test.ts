@@ -191,6 +191,11 @@ it('tracks active swarm workers via hooks and 1s metadata polls while preserving
   writeMembers('working', 'mentions', 'gemini-3-flash')
   await vi.advanceTimersByTimeAsync(1_000)
 
+  await vi.waitFor(() =>
+    expect(server.getStatusSnapshot()[0]?.subagents?.map((s) => s.description)).toEqual([
+      'auth_audit'
+    ])
+  )
   const polled = server.getStatusSnapshot()[0]
   expect(polled?.subagents?.map((s) => s.description)).toEqual(['auth_audit'])
   expect(polled?.subagents?.[0]?.model).toBe('gemini-3-flash')
@@ -421,6 +426,7 @@ it('preserves done lead on late background PostToolUse and settles when the last
   writeSubagentState('SUBAGENT_STATE_KILLED')
   await vi.advanceTimersByTimeAsync(1_000)
 
+  await vi.waitFor(() => expect(server.getStatusSnapshot()[0]?.state).toBe('done'))
   const afterKill = server.getStatusSnapshot()[0]
   expect(afterKill?.state).toBe('done')
   expect(afterKill?.subagents).toBeUndefined()

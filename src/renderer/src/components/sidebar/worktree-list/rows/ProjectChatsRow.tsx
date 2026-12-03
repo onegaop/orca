@@ -105,7 +105,6 @@ function SourceChats({ mainWorktree }: { mainWorktree: Worktree }): React.JSX.El
       <WorktreeCardAgents
         worktreeId={mainWorktree.id}
         executionHostId={mainWorktree.hostId}
-        expandAll
         treeChat
       />
     </div>

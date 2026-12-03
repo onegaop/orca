@@ -6,12 +6,7 @@ import {
 } from '../../../../../../src/shared/native-chat/transcript/notices/agent-account-switch-notice'
 import { useContext, useId, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import {
-  AlertCircle,
-  AlertTriangle,
-  CircleCheck,
-  Info
-} from '../../../../components/icons/app-icons'
+import * as Icons from '../../../../components/icons/app-icons'
 import { MobileNativeChatInterruptedContinueButton } from './MobileNativeChatInterruptedContinueButton'
 import {
   nativeChatNoticeBlock,
@@ -196,6 +191,8 @@ export function MobileNativeChatNoticeRow({
     }
     case 'divider':
       return <MobileNativeChatDivider label={copy[look.label]} />
+    case 'harness-switched':
+      return <MobileNativeChatDivider label={notice.text} />
     case 'forked-from': {
       const { sourceName, sourceSessionId } = look
       return (
@@ -346,12 +343,12 @@ export function MobileNativeChatNoticeRow({
         return content
       }
       const Icon = signedIn
-        ? CircleCheck
+        ? Icons.CircleCheck
         : look.tone === 'warning'
-          ? AlertTriangle
+          ? Icons.AlertTriangle
           : look.tone === 'error'
-            ? AlertCircle
-            : Info
+            ? Icons.AlertCircle
+            : Icons.Info
       return (
         <View style={muted ? styles.toneCard : [styles.card, styles.toneCard]}>
           <Icon

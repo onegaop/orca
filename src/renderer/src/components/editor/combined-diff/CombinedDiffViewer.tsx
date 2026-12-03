@@ -42,10 +42,12 @@ import { PierreDiffProviders } from '../pierre-diff/PierreDiffProviders'
 
 export default function CombinedDiffViewer({
   file,
+  isVisible = true,
   viewStateKey,
   viewStateScopeId
 }: {
   file: OpenFile
+  isVisible?: boolean
   viewStateKey: string
   viewStateScopeId?: string
 }): React.JSX.Element {
@@ -107,6 +109,7 @@ export default function CombinedDiffViewer({
   const { loadSection, loadDeferredSection } = useCombinedDiffSectionLoader({
     entrySet,
     file,
+    isVisible,
     generation,
     registry,
     sectionCount: sections.length,

@@ -5,8 +5,55 @@ import {
   UPDATE_RELEASE_REPO
 } from '../../../shared/updater/release-channel'
 import { isPrereleaseVersion, isValidVersion } from './updater-fallback'
-import { getPlatformManifestStatus, requestReleaseHead } from './updater-release-readiness'
+import {
+  getPlatformManifestStatus,
+  requestReleaseHead,
+  type PlatformManifestStatus
+} from './updater-release-readiness'
+import { raceWithAbort } from './updater-release-delay'
 import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
+
+const LATEST_RELEASE_URL = `${MAIN_RELEASES_URL}/latest`
+const RELEASE_TAG_PATH = `/${UPDATE_RELEASE_REPO}/releases/tag/`
+let inFlightLatestReleaseTag: Promise<string | null> | null = null
+
+async function resolveLatestStableTagName(signal?: AbortSignal): Promise<string | null> {
+  if (signal?.aborted) {
+    return null
+  }
+  const existing = inFlightLatestReleaseTag
+  if (existing) {
+    return raceWithAbort(existing, signal)
+  }
+  const load = (async (): Promise<string | null> => {
+    try {
+      // Resolve only the release-page redirect; installer redirects continue on to signed storage URLs.
+      const response = await requestReleaseHead(LATEST_RELEASE_URL, 'manual')
+      if (!response?.redirectUrl || response.statusCode < 300 || response.statusCode >= 400) {
+        return null
+      }
+      const target = new URL(response.redirectUrl, LATEST_RELEASE_URL)
+      const escapedTag = target.pathname.startsWith(RELEASE_TAG_PATH)
+        ? target.pathname.slice(RELEASE_TAG_PATH.length)
+        : ''
+      if (target.origin !== 'https://github.com' || !escapedTag || escapedTag.includes('/')) {
+        return null
+      }
+      const tag = decodeURIComponent(escapedTag)
+      const version = normalizeTagToVersion(tag)
+      return !isValidVersion(version) || isPrereleaseVersion(version) ? null : tag
+    } catch {
+      return null
+    }
+  })()
+  inFlightLatestReleaseTag = load
+  void load.finally(() => {
+    if (inFlightLatestReleaseTag === load) {
+      inFlightLatestReleaseTag = null
+    }
+  })
+  return raceWithAbort(load, signal)
+}
 
 export type LatestStableReleaseTagResult = {
   tag: string | null
@@ -16,33 +63,31 @@ export type LatestStableReleaseTagResult = {
 
 export async function fetchLatestStableReleaseTag(
   currentVersion: string,
-  runningDaemonProtocolVersion: number = PROTOCOL_VERSION
+  runningDaemonProtocolVersion: number = PROTOCOL_VERSION,
+  options: {
+    probeTagReadiness?: (tag: string, signal?: AbortSignal) => Promise<PlatformManifestStatus>
+    skipDaemonProtocolHold?: boolean
+    signal?: AbortSignal
+  } = {}
 ): Promise<LatestStableReleaseTagResult> {
+  if (options.signal?.aborted) {
+    return { tag: null }
+  }
   try {
-    // Resolve only the release-page redirect; installer redirects continue on to signed storage URLs.
-    const latestUrl = `${MAIN_RELEASES_URL}/latest`
-    const response = await requestReleaseHead(latestUrl)
-    if (!response?.redirectUrl || response.statusCode < 300 || response.statusCode >= 400) {
+    const tag = await resolveLatestStableTagName(options.signal)
+    if (!tag) {
       return { tag: null }
     }
-    const target = new URL(response.redirectUrl, latestUrl)
-    const prefix = `/${UPDATE_RELEASE_REPO}/releases/tag/`
-    const escapedTag = target.pathname.startsWith(prefix)
-      ? target.pathname.slice(prefix.length)
-      : ''
-    if (target.origin !== 'https://github.com' || !escapedTag || escapedTag.includes('/')) {
-      return { tag: null }
-    }
-    const tag = decodeURIComponent(escapedTag)
     const version = normalizeTagToVersion(tag)
-    if (!isValidVersion(version) || isPrereleaseVersion(version)) {
-      return { tag: null }
-    }
-    const manifest = await getPlatformManifestStatus(tag)
+    const manifest = await (options.probeTagReadiness ?? getPlatformManifestStatus)(
+      tag,
+      options.signal
+    )
     if (manifest.readiness !== 'ready') {
       return { tag: null }
     }
-    return isHeldForDaemonProtocol(currentVersion, runningDaemonProtocolVersion, version, manifest)
+    return !options.skipDaemonProtocolHold &&
+      isHeldForDaemonProtocol(currentVersion, runningDaemonProtocolVersion, version, manifest)
       ? { tag: null, daemonProtocolHeldTag: tag }
       : { tag }
   } catch {

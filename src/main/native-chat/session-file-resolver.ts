@@ -1,8 +1,6 @@
 import { claudeProfileHistoryDirs } from '../claude-accounts/profiles/routing/claude-profile-installed-router'
-import { homedir } from 'node:os'
-import { extname, join } from 'node:path'
+import { extname } from 'node:path'
 import type { AgentType } from '../../shared/agent-status/contracts/agent-status-types'
-import { ANTIGRAVITY_HISTORY_ROOTS } from '../../shared/agent-session/lifecycle/provider-handles/antigravity-session-origin'
 import {
   resolveNativeChatTranscriptAgent,
   type NativeChatTranscriptAgent
@@ -11,17 +9,22 @@ import { isWslUncPath } from '../../shared/file-access/wsl-paths'
 import { forEachSessionFile } from '../ai-vault/discovery/session-scanner-discovery'
 import {
   claudeProjectsHostDirs,
-  codexHomeSessionsDir,
   ompSessionsRootDirs,
   uniqueDirs
 } from '../ai-vault/discovery/session-scanner-roots'
-import { resolveOrcaManagedCodexHomePath } from '../codex/configuration/homes/codex-home-paths'
 import {
-  findGrokChatHistoryBySessionId,
-  resolveGrokSessionsDir
-} from '../../shared/agent-hook-listener/providers/grok/grok-session-paths'
+  codexAccountSessionsDirs,
+  codexSessionsDirs
+} from './transcript-discovery/codex-session-lookup-roots'
 import {
-  hostAdditionalCodexHomePaths,
+  COMPRESSED_ROLLOUT_SUFFIX,
+  preferPlainRolloutTwin,
+  rolloutTwinPath
+} from '../codex/history/rollouts/codex-rollout-compressed-twin'
+import { findGrokChatHistoryBySessionId } from '../../shared/agent-hook-listener/providers/grok/grok-session-paths'
+import { findGrokAgentHostTranscriptBySessionId } from '../../shared/agent-hook-listener/providers/grok/grok-agent-host-paths'
+import { resolveGrokSessionTiers } from './transcript-discovery/session-file-resolver-grok-tiers'
+import {
   needsWslHostResolution,
   toHostReadableTranscriptPath,
   wslAgentSessionsDirs
@@ -31,47 +34,19 @@ import {
   type SessionIdLookupAgent
 } from './transcript-discovery/session-file-id-layouts'
 import { findWslSessionPath } from './transcript-discovery/wsl-session-path-scan'
-import { findAntigravityBrainTranscript } from './transcript-discovery/session-file-resolver-antigravity-probe'
 import { findClaudeSessionFile } from './transcript-discovery/session-file-resolver-claude-probe'
-import { parseSshTranscriptPath } from './transcript-filesystem/ssh-transcript-path'
 import {
-  wslTranscriptFsRefusal,
-  type WslTranscriptFsError
-} from './transcript-filesystem/wsl-transcript-fs-error'
+  antigravityHostBrainDirs,
+  findAntigravityBrainTranscript,
+  resolveAntigravityHookTranscript
+} from './transcript-discovery/session-file-resolver-antigravity-probe'
+import { parseSshTranscriptPath } from './transcript-filesystem/ssh-transcript-path'
+import { wslTranscriptFsRefusal } from './transcript-filesystem/wsl-transcript-fs-error'
+import type { WslTranscriptFsError } from './transcript-filesystem/wsl-transcript-fs-error'
 
 // Read shared discovery roots per call; preference order prevents cross-account matches.
 function claudeProjectsDirs(): string[] {
   return uniqueDirs([...claudeProjectsHostDirs(), ...claudeProfileHistoryDirs('projects')])
-}
-
-// Search managed Codex before user homes; use the path-only getter to avoid launch-time mkdirSync on polls.
-function codexSessionsDirs(): string[] {
-  return uniqueDirs([join(resolveOrcaManagedCodexHomePath(), 'sessions'), codexHomeSessionsDir()])
-}
-
-// Enumerate account homes only after common roots miss to avoid unnecessary disk work.
-function codexAccountSessionsDirs(): string[] {
-  try {
-    return hostAdditionalCodexHomePaths().map((home) => join(home, 'sessions'))
-  } catch (error) {
-    // Account enumeration failure must still allow the WSL tier.
-    console.warn('[session-file-resolver] could not list Codex account homes:', error)
-    return []
-  }
-}
-
-function grokSessionsDir(): string {
-  return resolveGrokSessionsDir(process.env, homedir())
-}
-
-function antigravityBrainDirs(): string[] {
-  return ANTIGRAVITY_HISTORY_ROOTS.map((origin) => join(homedir(), '.gemini', origin, 'brain'))
-}
-
-function antigravityFullTranscriptSibling(transcriptPath: string): string | null {
-  return /([\\/])transcript\.jsonl$/i.test(transcriptPath)
-    ? transcriptPath.replace(/([\\/])transcript\.jsonl$/i, '$1transcript_full.jsonl')
-    : null
 }
 
 export type ResolveSessionFileOptions = {
@@ -82,6 +57,8 @@ export type ResolveSessionFileOptions = {
   cwd?: string
   /** Defaults to managed Codex then CODEX_HOME/~/.codex, in order. */
   codexSessionsDirs?: string[]
+  /** Codex only: a host store's `.jsonl.zst` counts when it holds no plain rollout. */
+  includeCompressedCodex?: boolean
   grokSessionsDir?: string
   ompSessionsDir?: string
   /** Hook paths are authoritative: Claude filenames may differ from its reported session ID. */
@@ -111,23 +88,13 @@ export async function resolveSessionFilePath(
   }
   if (jsonlHookPath) {
     try {
-      const candidates = [
-        ...(transcriptAgent === 'antigravity'
-          ? [antigravityFullTranscriptSibling(jsonlHookPath)]
-          : []),
-        jsonlHookPath
-      ]
-      for (const candidate of candidates) {
-        if (!candidate) {
-          continue
-        }
-        const hostReadable = await toHostReadableTranscriptPath(candidate, {
-          signal,
-          wslDistro: options.wslDistro
-        })
-        if (hostReadable) {
-          return hostReadable
-        }
+      const resolve =
+        transcriptAgent === 'antigravity'
+          ? resolveAntigravityHookTranscript
+          : toHostReadableTranscriptPath
+      const hostReadable = await resolve(jsonlHookPath, { signal, wslDistro: options.wslDistro })
+      if (hostReadable) {
+        return hostReadable
       }
     } catch (error) {
       signal?.throwIfAborted()
@@ -145,11 +112,12 @@ export async function resolveSessionFilePath(
   }
 
   // Host hook paths prove a host-launched agent, so its transcript cannot be in a guest.
+  const wslTier = !jsonlHookPath
   const resolved = await resolveSessionFileById(
     transcriptAgent,
     sessionId,
     options,
-    !jsonlHookPath,
+    wslTier,
     signal
   )
   if (!resolved && unavailable) {
@@ -165,47 +133,62 @@ async function resolveSessionFileById(
   wslTier: boolean,
   signal?: AbortSignal
 ): Promise<string | null> {
-  const trimmedId = sessionId.trim()
-  if (transcriptAgent === 'opencode' || !trimmedId) {
+  if (transcriptAgent === 'opencode') {
     return null
   }
-  const base = { signal, strictErrors: options.strictErrors }
+  const trimmedId = sessionId.trim()
+  if (!trimmedId) {
+    return null
+  }
   if (transcriptAgent === 'antigravity') {
     const override = options.antigravityBrainDir
-    return resolveTiered('antigravity', trimmedId, override ? [override] : antigravityBrainDirs(), {
-      ...base,
-      wslTier: wslTier && !override
-    })
+    return resolveTiered(
+      'antigravity',
+      trimmedId,
+      override ? [override] : antigravityHostBrainDirs(),
+      {
+        wslTier: wslTier && !override,
+        signal,
+        strictErrors: options.strictErrors
+      }
+    )
   }
+
   // Explicit roots pin an account; fallback could silently read another account’s transcript.
   if (transcriptAgent === 'claude') {
     const override = options.claudeProjectsDir
     return resolveTiered('claude', trimmedId, override ? [override] : claudeProjectsDirs(), {
-      ...base,
       wslTier: wslTier && !override,
-      cwd: options.cwd
+      cwd: options.cwd,
+      signal,
+      strictErrors: options.strictErrors
     })
   }
   if (transcriptAgent === 'codex') {
     const override = options.codexSessionsDirs
     return resolveTiered('codex', trimmedId, override ?? codexSessionsDirs(), {
-      ...base,
       wslTier: wslTier && !override,
-      ...(override ? {} : { accountDirs: codexAccountSessionsDirs })
+      ...(override ? {} : { accountDirs: codexAccountSessionsDirs }),
+      signal,
+      strictErrors: options.strictErrors,
+      includeCompressed: options.includeCompressedCodex
     })
   }
   if (transcriptAgent === 'grok') {
-    const override = options.grokSessionsDir
-    return resolveTiered('grok', trimmedId, [override ?? grokSessionsDir()], {
-      ...base,
-      wslTier: wslTier && !override
-    })
+    const lookupOptions = { signal, strictErrors: options.strictErrors }
+    return resolveGrokSessionTiers(
+      (agent, hostDirs, includeWsl) =>
+        resolveTiered(agent, trimmedId, hostDirs, { ...lookupOptions, wslTier: includeWsl }),
+      options.grokSessionsDir,
+      wslTier
+    )
   }
   if (transcriptAgent === 'omp') {
     const override = options.ompSessionsDir
     return resolveTiered('omp', trimmedId, ompSessionsRootDirs({ ompSessionsDir: override }), {
-      ...base,
-      wslTier: wslTier && override === undefined
+      wslTier: wslTier && override === undefined,
+      signal,
+      strictErrors: options.strictErrors
     })
   }
   transcriptAgent satisfies never
@@ -223,6 +206,7 @@ async function resolveTiered(
     cwd?: string
     signal?: AbortSignal
     strictErrors?: boolean
+    includeCompressed?: boolean
   }
 ): Promise<string | null> {
   const { signal } = options
@@ -242,7 +226,12 @@ async function resolveTiered(
   return findFirstInDirs(agent, sessionId, wslDirs, options)
 }
 
-type HostLookupOptions = { cwd?: string; signal?: AbortSignal; strictErrors?: boolean }
+type HostLookupOptions = {
+  cwd?: string
+  signal?: AbortSignal
+  strictErrors?: boolean
+  includeCompressed?: boolean
+}
 
 // Each root finishes (cwd bucket, then every bucket) before the next, so account order still wins.
 async function findFirstInDirs(
@@ -286,10 +275,12 @@ async function findHostSessionFile(
   if (agent === 'antigravity' && !strictErrors) {
     return findAntigravityBrainTranscript(root, sessionId, signal)
   }
-  if (agent === 'grok' && !strictErrors) {
+  if (agent === 'grok-agent-host' || (agent === 'grok' && !strictErrors)) {
     // Bound main-thread work with direct-layout async lookup rather than a recursive scan.
     signal?.throwIfAborted()
-    const history = await findGrokChatHistoryBySessionId(root, sessionId)
+    const findBySessionId =
+      agent === 'grok' ? findGrokChatHistoryBySessionId : findGrokAgentHostTranscriptBySessionId
+    const history = await findBySessionId(root, sessionId)
     signal?.throwIfAborted()
     return history
   }
@@ -298,6 +289,7 @@ async function findHostSessionFile(
   }
   const { fileMatchesId, directoryPredicate } = SESSION_FILE_ID_LAYOUTS[agent]
   const wanted = (id: string): boolean => id === sessionId
+  const compressed = agent === 'codex' && options.includeCompressed === true
   // An id names one file, so the walk stops at the first match through its own abort reason.
   const found = new AbortController()
   let hit: string | null = null
@@ -308,8 +300,12 @@ async function findHostSessionFile(
       agent,
       [],
       {
-        extensions: new Set(['.jsonl']),
-        filePredicate: (path) => fileMatchesId(path, sessionId),
+        extensions: new Set(compressed ? ['.jsonl', COMPRESSED_ROLLOUT_SUFFIX] : ['.jsonl']),
+        filePredicate: (path) =>
+          path.endsWith(COMPRESSED_ROLLOUT_SUFFIX)
+            ? path.endsWith(`.jsonl${COMPRESSED_ROLLOUT_SUFFIX}`) &&
+              fileMatchesId(rolloutTwinPath(path), sessionId)
+            : fileMatchesId(path, sessionId),
         directoryPredicate: directoryPredicate
           ? (name, depth) => directoryPredicate(name, depth, wanted)
           : undefined,
@@ -327,6 +323,5 @@ async function findHostSessionFile(
     }
   }
   signal?.throwIfAborted()
-  const fullSibling = hit && agent === 'antigravity' ? antigravityFullTranscriptSibling(hit) : null
-  return fullSibling ? ((await toHostReadableTranscriptPath(fullSibling, { signal })) ?? hit) : hit
+  return hit && preferPlainRolloutTwin(hit)
 }

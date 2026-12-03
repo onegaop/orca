@@ -50,6 +50,7 @@ describe('collapsed project header workspaces (#27439)', () => {
       groupBy: 'repo',
       sortBy: 'smart',
       worktrees: [worktree, twin],
+      repos: [repo, remoteRepo],
       repoMap: new Map([
         [repo.id, repo],
         [remoteRepo.id, remoteRepo]

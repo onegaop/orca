@@ -74,7 +74,9 @@ type TerminalContextMenuProps = {
   canToggleNativeChat: boolean
   isNativeChatView: boolean
   onToggleNativeChat: () => void
-  /** True when this pane's agent session can be shown as the live map view. */
+  /** Agents that cannot toggle in place may still continue their conversation in a new chat. */
+  canResumeInNewNativeChat: boolean
+  onResumeInNewNativeChat: () => void
   canShowAgentMap: boolean
   isAgentMapView: boolean
   onToggleAgentMap: () => void
@@ -180,6 +182,8 @@ function TerminalContextMenuItems({
   canToggleNativeChat,
   isNativeChatView,
   onToggleNativeChat,
+  canResumeInNewNativeChat,
+  onResumeInNewNativeChat,
   canShowAgentMap,
   isAgentMapView,
   onToggleAgentMap,
@@ -277,6 +281,11 @@ function TerminalContextMenuItems({
           {shortcuts.nativeChat ? (
             <DropdownMenuShortcut>{shortcuts.nativeChat}</DropdownMenuShortcut>
           ) : null}
+        </DropdownMenuItem>
+      ) : canResumeInNewNativeChat ? (
+        <DropdownMenuItem onSelect={onResumeInNewNativeChat}>
+          <MessageSquare />
+          {t('components.tab.bar.SortableTabContextMenu.switchToChatView', 'Continue in chat')}
         </DropdownMenuItem>
       ) : null}
       {canShowAgentMap ? (

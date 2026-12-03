@@ -60,11 +60,11 @@ it('a title save after an SSH disconnect clears the remote partition’s reconne
     store.setState({ sshConnectionStates: sshTarget('disconnected') })
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
 
-    store.getState().updateTabTitle('tab', 'Renamed')
+    store.getState().setTabCustomTitle('tab', 'Renamed')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
 
     const remote = partitions.get('ssh:c')
-    expect(remote?.tabsByWorktree?.[worktree.id]?.[0]?.title).toBe('Renamed')
+    expect(remote?.tabsByWorktree?.[worktree.id]?.[0]?.customTitle).toBe('Renamed')
     expect(remote?.activeConnectionIdsAtShutdown).toBeUndefined()
   } finally {
     stop()

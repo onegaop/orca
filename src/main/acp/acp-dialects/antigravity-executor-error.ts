@@ -7,10 +7,22 @@ import type { AcpTurnEnding } from './acp-dialect'
 const MAX_PARSED_LENGTH = 16_384
 // Google names a refused key in its ErrorInfo reason (API_KEY_INVALID, API_KEY_EXPIRED, ...).
 const KEY_REASON = /\breason:API_KEY_[A-Z_]+/
-const EXECUTOR_API_ERROR =
-  /^(\u26a0 agent executor error: [^\n]*?Error (\d{3}), Message: ([^\n]*?)), Status: ([A-Z_]+)(?:, Details: ([^\n]*))?$/
+const EXECUTOR_ERROR_PREFIX = '\u26a0 agent executor error: '
+const API_ERROR_MESSAGE = /Error (\d{3}), Message: /
+const API_ERROR_STATUS = /, Status: ([A-Z_]+)(?:, Details: ([^\n]*))?$/
 const PLACEHOLDER_MODEL_ENUM = /^MODEL_PLACEHOLDER_[A-Za-z0-9_]+$/
 const UNKNOWN_PLACEHOLDER_MODEL_KEY = /\bunknown model key MODEL_PLACEHOLDER_[A-Za-z0-9_]+\b/
+const UNKNOWN_MODEL_ID_ERROR = /(?:^|:\s*)Unknown model ID:\s*(\S+)$/
+const MISSING_PLAN_MODEL =
+  /^(?:\u26a0 )?failed to construct executor: plan model not specified(?:; you must specify a valid model)?$/
+// agy formats Google RPC / HTTP / executor failures as standalone "<warning sign> ..." chunks
+// before closing the prompt with end_turn. Reject blank-line paragraph breaks so assistant prose
+// starting with a quoted warning is never misclassified as a provider failure.
+const BLANK_LINE = /\r?\n[ \t]*\r?\n/
+const GOOGLE_RPC_STATUS_ERROR =
+  /^\u26a0 (?:CANCELLED|UNKNOWN|INVALID_ARGUMENT|DEADLINE_EXCEEDED|NOT_FOUND|ALREADY_EXISTS|PERMISSION_DENIED|RESOURCE_EXHAUSTED|FAILED_PRECONDITION|ABORTED|OUT_OF_RANGE|UNIMPLEMENTED|INTERNAL|UNAVAILABLE|DATA_LOSS|UNAUTHENTICATED) \(code (?:[45]\d{2}|[1-9]|1[0-6])\)(?::(?: |$|\r?\n)|$)/
+const EXECUTOR_OR_REQUEST_ERROR =
+  /^\u26a0 (?:(?:agent executor error|failed to construct executor|request failed \(code [45]\d{2}\)|request failed with status [45]\d{2}):(?: |$|\r?\n)|request failed with empty body \(code [45]\d{2}\)$)/
 
 export const ANTIGRAVITY_POISONED_MODEL_MESSAGE =
   'Antigravity lost its model configuration and reset this session. Send your message again to continue.'
@@ -21,6 +33,38 @@ export const isAntigravityPlaceholderModel = (value: string): boolean =>
 export const isAntigravityUnknownPlaceholderModelError = (text: string | undefined): boolean =>
   text !== undefined && UNKNOWN_PLACEHOLDER_MODEL_KEY.test(text)
 
+export const isAntigravityMissingPlanModelError = (text: string | undefined): boolean =>
+  text !== undefined && MISSING_PLAN_MODEL.test(text.trim())
+
+export function isAntigravityUnknownModelIdError(
+  text: string | undefined,
+  requestedModel: string
+): boolean {
+  if (!text || !requestedModel || isAntigravityPlaceholderModel(requestedModel)) {
+    return false
+  }
+  const matched = UNKNOWN_MODEL_ID_ERROR.exec(text.trim())?.[1]?.replace(/\.$/, '')
+  if (!matched || isAntigravityPlaceholderModel(matched)) {
+    return false
+  }
+  if (matched === requestedModel) {
+    return true
+  }
+  const boundary = matched[requestedModel.length]
+  return (
+    matched.startsWith(requestedModel) &&
+    matched.length > requestedModel.length + 1 &&
+    (boundary === '-' || boundary === ':')
+  )
+}
+
+export function isAntigravityProviderFailureNotice(text: string): boolean {
+  const notice = text.trim()
+  if (!notice.startsWith('\u26a0 ') || BLANK_LINE.test(notice)) {
+    return false
+  }
+  return GOOGLE_RPC_STATUS_ERROR.test(notice) || EXECUTOR_OR_REQUEST_ERROR.test(notice)
+}
 /** agy's executor-error line for a Google API error as Google's sentence first, then the whole
  *  line, broken at its Status and Details, under Details. Other notices keep their own words. */
 export function antigravityExecutorErrorWords(
@@ -29,17 +73,27 @@ export function antigravityExecutorErrorWords(
   if (isAntigravityUnknownPlaceholderModelError(notice)) {
     return { failureDetail: ANTIGRAVITY_POISONED_MODEL_MESSAGE, failureFrame: notice }
   }
-  // The lazy groups backtrack on a long line; agy's own lines are far shorter, and a longer one
-  // keeps its raw words.
-  if (notice.length > MAX_PARSED_LENGTH) {
+  if (notice.length > MAX_PARSED_LENGTH || !notice.startsWith(EXECUTOR_ERROR_PREFIX)) {
     return undefined
   }
-  const match = EXECUTOR_API_ERROR.exec(notice)
-  if (!match) {
+  const line = notice.endsWith('\n') ? notice.slice(0, -1) : notice
+  if (line.includes('\n')) {
     return undefined
   }
-  const [, lead, code, rawMessage, status, details] = match
-  const message = rawMessage.trim()
+  // Parse the opening and closing delimiters separately so repeated markers cannot backtrack together.
+  const opening = API_ERROR_MESSAGE.exec(line)
+  if (!opening) {
+    return undefined
+  }
+  const messageStart = opening.index + opening[0].length
+  const closing = API_ERROR_STATUS.exec(line.slice(messageStart))
+  if (!closing) {
+    return undefined
+  }
+  const [, code] = opening
+  const [, status, details] = closing
+  const messageEnd = messageStart + closing.index
+  const message = line.slice(messageStart, messageEnd).trim()
   const keyRejected = details !== undefined && KEY_REASON.test(details)
   const failureDetail = !message
     ? `Google returned error ${code} (${status}).`
@@ -49,7 +103,7 @@ export function antigravityExecutorErrorWords(
   return {
     failureDetail,
     failureFrame: [
-      lead,
+      line.slice(0, messageEnd),
       `Status: ${status}`,
       ...(details === undefined ? [] : [`Details: ${details}`])
     ].join('\n')

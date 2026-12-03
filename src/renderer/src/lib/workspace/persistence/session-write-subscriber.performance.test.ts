@@ -124,12 +124,12 @@ async function workForTitleChanges(size: number) {
     const routedKeys = vi.spyOn(sessionRoutingFor(store.getState()), 'hostIdByWorktreeId')
     const slotSignatureBuilds = vi.spyOn(launchPersistence, 'structuredLaunchSlotSignatures')
     const hostUnions = vi.spyOn(acknowledged, 'settledHosts')
-    store.getState().updateTabTitle('tab-3-b', 'Renamed by agent')
+    store.getState().setTabCustomTitle('tab-3-b', 'Renamed by user')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     // Read now: the whole retry after the rejection below would rewrite it either way.
     const measuredTitle = main
       .stored()
-      .tabsByWorktree[worktrees[3]!.id]?.find((tab) => tab.id === 'tab-3-b')?.title
+      .tabsByWorktree[worktrees[3]!.id]?.find((tab) => tab.id === 'tab-3-b')?.customTitle
     const counts = {
       deepCompares: deepCompares.mock.calls.length,
       routedKeys: routedKeys.mock.calls.length,
@@ -143,7 +143,7 @@ async function workForTitleChanges(size: number) {
 
     // The open files were proven placement-equal by that save: the next title skips the proof.
     const placementChecks = vi.spyOn(fileHostOwnership, 'getOpenFileExecutionHostId')
-    store.getState().updateTabTitle('tab-7-b', 'Second title')
+    store.getState().setTabCustomTitle('tab-7-b', 'Second title')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     const repeatedPlacementChecks = placementChecks.mock.calls.length
     placementChecks.mockRestore()
@@ -156,29 +156,29 @@ async function workForTitleChanges(size: number) {
       openFiles: state.openFiles.map((file) => ({ ...file, externalSshTargetId: 'target-1' }))
     }))
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
-    store.getState().updateTabTitle('tab-6-a', 'Third workspace')
+    store.getState().setTabCustomTitle('tab-6-a', 'Third workspace')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     const movedEditorHost = main
       .stored()
       .unifiedTabs?.[worktrees[1]!.id]?.find((tab) => tab.id === 'editor-in-wt-2')?.executionHostId
     // A title in the workspace that receives the moved editor must keep that editor saved.
-    store.getState().updateTabTitle('tab-1-a', 'Owner renamed')
+    store.getState().setTabCustomTitle('tab-1-a', 'Owner renamed')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     const ownerUnifiedTabs = main.stored().unifiedTabs?.[worktrees[1]!.id]
     const ownerTabs = ownerUnifiedTabs?.map((tab) => tab.entityId)
-    const ownerLabel = ownerUnifiedTabs?.find((tab) => tab.entityId === 'tab-1-a')?.label
+    const ownerLabel = ownerUnifiedTabs?.find((tab) => tab.entityId === 'tab-1-a')?.customLabel
     // A rejected title save is still owed, and is sent with the next one.
     main.rejectNextSave()
-    store.getState().updateTabTitle('tab-4-a', 'Rejected once')
+    store.getState().setTabCustomTitle('tab-4-a', 'Rejected once')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
-    store.getState().updateTabTitle('tab-5-a', 'After the rejection')
+    store.getState().setTabCustomTitle('tab-5-a', 'After the rejection')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
 
     const fallbackSlotReads = fallbackSlotBuilds.mock.calls.length
     fallbackSlotBuilds.mockRestore()
     const stored = main.stored()
     const titleOf = (index: number, tabId: string) =>
-      stored.tabsByWorktree[worktrees[index]!.id]?.find((tab) => tab.id === tabId)?.title
+      stored.tabsByWorktree[worktrees[index]!.id]?.find((tab) => tab.id === tabId)?.customTitle
     return {
       ...counts,
       repeatedPlacementChecks,
@@ -200,7 +200,7 @@ it('a title change compares and routes only its workspace’s entries at N and 1
     slotSignatureBuilds: 1,
     hostUnions: 1,
     repeatedPlacementChecks: 0,
-    titles: ['Renamed by agent', 'Owner renamed', 'Rejected once', 'After the rejection'],
+    titles: ['Renamed by user', 'Owner renamed', 'Rejected once', 'After the rejection'],
     ownerTabs: ['tab-1-a', 'tab-1-b', 'file-of-wt-1'],
     ownerLabel: 'Owner renamed',
     movedEditorHost: 'ssh:target-1',

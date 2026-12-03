@@ -73,7 +73,7 @@ export function BrowserWebAuthnAccountDialogSurface({
           <DialogDescription>
             {t(
               'auto.components.browser.webauthn.account.description',
-              'Choose the account to sign in with.'
+              'Choose the account to use with this security key.'
             )}
           </DialogDescription>
         </DialogHeader>

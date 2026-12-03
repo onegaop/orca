@@ -1,10 +1,12 @@
-import { acpEffortOption, acpSelectChoices, acpWithCurrentMode } from './acp-select-choices'
+import { acpEffortOption, acpWithCurrentMode } from './acp-select-choices'
 import {
   acpChatModel,
-  acpModelHasNoEffort,
-  acpModelMenuModels,
+  acpConcreteModelId,
+  acpCurrentModelAndEffort,
+  acpEffortAvailability,
+  acpVariantModelEfforts,
+  buildAcpOptionsMenu,
   resolveAcpOptionWrite,
-  withFastModeOption,
   type AcpOptionWrite
 } from './acp-model-menu'
 export type { AcpOptionWrite }
@@ -46,6 +48,8 @@ export class AcpStructuredOptions {
   private isBuiltin: ReturnType<NonNullable<AcpDialect['builtinCommands']>> = () => false
   // Only new sessions resolve configured defaults; loaded sessions retain their saved choices.
   private resolvesConfig = false
+  /** Replacement opened after a backend change: unlisted saved choices keep the new backend's default. */
+  replacedBackend = false
   readonly picked = new Set<string>()
   readonly appliedInput = new Map<string, string>()
   readonly applied = new Map<string, string>()
@@ -192,8 +196,16 @@ export class AcpStructuredOptions {
         this.unobservedCurrent.delete(k)
       }
     }
+    const effortOpt = this.effortOption()
     obs('model', this.select('model'))
-    obs('effort', this.effortOption())
+    obs('effort', effortOpt)
+    if (
+      settled &&
+      !effortOpt &&
+      acpVariantModelEfforts(this.dialect, this.configOptions, this.models)
+    ) {
+      this.unobservedCurrent.delete('effort')
+    }
     obs('fastMode', this.idSelect(this.dialect.fastConfigId))
     obs('thinking', this.idSelect(this.dialect.thinkingConfigId))
     const proof = this.selectorProof
@@ -234,21 +246,15 @@ export class AcpStructuredOptions {
       .map((row) => acpSessionSlashCommand(row, this.dialect, this.isBuiltin(row, commands)))
   }
 
-  readCommands = (): AgentSessionSlashCommand[] | undefined => this.commands
-
-  offersEffort(value: string): boolean {
-    const option = this.effortOption()
-    return !!(
-      option &&
-      (this.dialect.clampsUnlistedEffort ||
-        acpSelectChoices(option).some((choice) => choice.value === value))
-    )
+  readCommands(): AgentSessionSlashCommand[] | undefined {
+    return this.commands
   }
 
-  refusesEffort = (value: string) =>
-    this.effortOption() !== null
-      ? !this.offersEffort(value)
-      : acpModelHasNoEffort(this.dialect, this.configOptions)
+  offersEffort = (value: string): boolean =>
+    acpEffortAvailability(this.dialect, this.configOptions, this.models, value).offers
+
+  refusesEffort = (value: string): boolean =>
+    acpEffortAvailability(this.dialect, this.configOptions, this.models, value).refuses
 
   write = (key: string, value: string): AcpOptionWrite | null =>
     resolveAcpOptionWrite(this.dialect, this.configOptions, this.models, key, value)
@@ -263,32 +269,7 @@ export class AcpStructuredOptions {
   }
 
   /** Native choices never establish an unobserved model's capability or configured default. */
-  read(): Pick<
-    AgentSessionOptionsResult,
-    'models' | 'current' | 'forkSupport' | 'fastModeSupport'
-  > {
-    const modelOption = this.select('model')
-    const effortOption = this.effortOption()
-    const currentModel = this.currentModelValue(modelOption)
-    const models = acpModelMenuModels({
-      dialect: this.dialect,
-      modelOption,
-      effortOption,
-      state: this.models,
-      currentModel
-    })
-    const confirmed = [...(currentModel ? ['model'] : []), ...(effortOption ? ['effort'] : [])]
-    const menu = {
-      models,
-      forkSupport: this.forkSupport,
-      current: {
-        ...(currentModel ? { model: currentModel } : {}),
-        ...(effortOption ? { effort: effortOption.currentValue } : {}),
-        confirmed
-      }
-    }
-    return withFastModeOption(menu, this.idSelect(this.dialect.fastConfigId))
-  }
+  read = () => buildAcpOptionsMenu(this.dialect, this.configOptions, this.models, this.forkSupport)
 
   /** Unpicked new-session default: null if unlisted, undefined if the session cannot establish it. */
   configuredDefault(): AgentModelCatalogConfiguredChoice | null | undefined {
@@ -332,15 +313,14 @@ export class AcpStructuredOptions {
   // Match the mode category rather than assuming an agent's config ID.
   modeConfigId = (): string => this.select('mode')?.id ?? 'mode'
 
-  private currentModelValue(modelOption = this.select('model')): string | undefined {
-    const raw = (modelOption?.currentValue ?? this.models?.currentModelId) || undefined
-    return raw && !this.dialect.invalidOptionValue?.('model', raw) ? raw : undefined
+  concreteModelId = (): string | undefined => {
+    const { model, effort } = this.currentValues()
+    return acpConcreteModelId(model, effort, this.models, this.dialect, this.configOptions)
   }
 
   // Only the running values, so config notifications don't project the whole catalog again.
-  private currentValues(): Readonly<Record<string, string | undefined>> {
-    return { model: this.currentModelValue(), effort: this.effortOption()?.currentValue }
-  }
+  private currentValues = (): Readonly<Record<string, string | undefined>> =>
+    acpCurrentModelAndEffort(this.dialect, this.configOptions, this.models)
 
   private effortOption = (): SelectOption | null => acpEffortOption(this.configOptions)
 

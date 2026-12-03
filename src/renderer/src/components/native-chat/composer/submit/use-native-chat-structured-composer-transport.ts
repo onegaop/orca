@@ -1,6 +1,5 @@
 import { openNativeChatAccountUsageModal } from '@/components/native-chat/usage/native-chat-account-usage-modal'
 import { useNativeChatMcpTray } from '@/components/native-chat/mcp/use-native-chat-mcp-tray'
-import { useNativeChatSwarmBoard } from '@/components/native-chat/swarm/use-native-chat-swarm-board'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { AGENT_SESSION_MCP_RUNTIME_CAPABILITY } from '../../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
@@ -11,9 +10,11 @@ import {
   useHostStructuredAgent
 } from '@/runtime/native-chat/agent-catalogs/use-host-structured-agent'
 import type { NativeChatOptionPickerRequest } from '@/components/native-chat/session/options/controls/native-chat-option-picker-request'
+import type { NativeChatHarnessSwitchControl } from '@/components/native-chat/session/options/structured/use-native-chat-harness-switch'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
 import type { NativeChatStructuredViewProps } from '@/components/native-chat/native-chat-view-types'
 import type { useStructuredAgentSession } from '@/components/native-chat/session/structured/use-structured-agent-session'
+import type { AgentSessionThreadGoalOutcome } from '../../../../../../shared/agent-session/failures/agent-session-write-failure'
 import type { NativeChatPaneForks } from '@/components/native-chat/messages/actions/use-native-chat-fork'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import type { AgentSessionThreadGoalChange } from '../../../../../../shared/agent-session/thread-goals/agent-session-thread-goal-wire'
@@ -102,6 +103,7 @@ export function useNativeChatStructuredComposerTransport(args: {
   worktreeId: string | undefined
   optionPickerRequest: NativeChatOptionPickerRequest | null
   setOptionPickerRequest: Dispatch<SetStateAction<NativeChatOptionPickerRequest | null>>
+  harnessSwitch?: NativeChatHarnessSwitchControl | null
   onError: NativeChatStructuredComposerTransport['onError']
   reveal: { revealLatest: () => void; captureRevealLatest: () => () => void }
   /** Host reason for refusing turns and holding Send. */
@@ -109,7 +111,7 @@ export function useNativeChatStructuredComposerTransport(args: {
 }): NativeChatStructuredComposerTransport {
   const { props, controller, forks, sendThroughLaunch, starting, worktreeId, optionPickerRequest } =
     args
-  const { setOptionPickerRequest, onError } = args
+  const { setOptionPickerRequest, onError, harnessSwitch } = args
   const { revealLatest: onSubmitted, captureRevealLatest: captureAdmittedReveal } = args.reveal
   const { transportEnabled } = args
   const sendBlockedReason = args.sendBlockedReason ?? null
@@ -129,14 +131,6 @@ export function useNativeChatStructuredComposerTransport(args: {
     hostAgent?.capabilities.mcpServers === true &&
     (props.target.kind === 'local' || remoteManagesMcp)
   const mcpTray = useNativeChatMcpTray(props.sessionId, props.isVisible)
-  const swarmBoard = useNativeChatSwarmBoard({
-    agent: props.agent,
-    sessionId: props.sessionId,
-    target: props.target,
-    isVisible: props.isVisible,
-    isWorking: controller.isWorking,
-    sessionCommands: controller.sessionCommands
-  })
   const { fork, sideChat } = forks
   // Turned off while one shows: the read restarts without asking, and this hides what it held.
   const showsPromptSuggestions = useAppStore((state) =>
@@ -147,16 +141,14 @@ export function useNativeChatStructuredComposerTransport(args: {
     const mcpPanel = managesMcp
       ? { ...mcpTray, agent: props.agent, agentLabel: structuredAgentLabel(props.agent) }
       : undefined
-    const activeSwarmBoard =
-      swarmBoard.canOpen || swarmBoard.snapshot !== null ? swarmBoard : undefined
     // A held host takes no turn; pausing or clearing a goal starts none.
     const changeThreadGoal = threadGoal?.hostChanges
-      ? (change: AgentSessionThreadGoalChange) =>
+      ? (change: AgentSessionThreadGoalChange): Promise<AgentSessionThreadGoalOutcome> =>
           sendBlockedReason === null ||
           change.kind === 'clear' ||
           (change.kind === 'status' && change.status === 'paused')
             ? threadGoal.change(change)
-            : Promise.resolve(false)
+            : Promise.resolve('refused')
       : null
     return {
       accountUsage:
@@ -170,7 +162,6 @@ export function useNativeChatStructuredComposerTransport(args: {
             }
           : undefined,
       mcpPanel,
-      ...(activeSwarmBoard ? { swarmBoard: activeSwarmBoard } : {}),
       fork: nativeChatForkCommand({ fork, sideChat }, controller.isWorking, props.agent),
       capturePresentation: controller.capturePresentation,
       ...(sideChat ? { sideChat } : {}),
@@ -213,9 +204,13 @@ export function useNativeChatStructuredComposerTransport(args: {
             conversationCommands: controller.conversationCommands,
             compactInstructions: controller.compactInstructions,
             runConversationCommand: controller.runConversationCommand,
-            ...(changeThreadGoal ? { changeThreadGoal } : {}),
-            ...(mcpPanel ? { openMcpPanel: mcpPanel.open } : {}),
-            ...(swarmBoard.canOpen ? { openSwarmBoard: swarmBoard.open } : {})
+            ...(changeThreadGoal
+              ? {
+                  changeThreadGoal: async (change: AgentSessionThreadGoalChange) =>
+                    (await changeThreadGoal(change)) === 'accepted'
+                }
+              : {}),
+            ...(mcpPanel ? { openMcpPanel: mcpPanel.open } : {})
           },
           onSent
         ).then(localizeStructuredComposerOutcome),
@@ -228,12 +223,14 @@ export function useNativeChatStructuredComposerTransport(args: {
         : {}),
       sendOut: controller.sendOut,
       sendFollowUp: controller.sendFollowUp,
+      steerInterrupts: controller.queuedMessages.steerInterrupts === true,
       ...(sendBlockedReason !== null ? { sendBlockedReason } : {}),
       optionsSurface: controller.optionSurface,
       conversationCommands: controller.conversationCommands,
       compactInstructions: controller.compactInstructions,
       optionSnapshot: controller.optionSnapshot,
       optionPickerRequest,
+      ...(harnessSwitch ? { harnessSwitch } : {}),
       sessionCommands: controller.sessionCommands,
       refreshCommands: controller.refreshCommands,
       setCommandsMenuOpen: controller.setCommandsMenuOpen,
@@ -261,13 +258,13 @@ export function useNativeChatStructuredComposerTransport(args: {
     controller,
     managesMcp,
     mcpTray,
-    swarmBoard,
     fork,
     sideChat,
     worktreeId,
     onError,
     onSubmitted,
     captureAdmittedReveal,
+    harnessSwitch,
     optionPickerRequest,
     props.agent,
     props.sessionId,

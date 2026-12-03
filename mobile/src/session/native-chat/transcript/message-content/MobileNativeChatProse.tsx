@@ -127,7 +127,7 @@ export function Prose({
               ? withoutPendingNativeChatVisualDirectiveTail(text)
               : text
           }
-          growing={revealing}
+          growing={growing || revealing}
           streaming={growing || revealing}
           renderVisual={renderVisual}
           tone="reply"

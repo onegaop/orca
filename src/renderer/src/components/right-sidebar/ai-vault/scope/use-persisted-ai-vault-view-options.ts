@@ -7,11 +7,11 @@ import {
   type AiVaultSort
 } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
 import {
+  AI_VAULT_PINNED_SESSIONS_MAX,
   createDefaultAiVaultViewOptions,
   enabledAiVaultAgents,
   readAiVaultViewOptions,
   writeAiVaultViewOptions,
-  AI_VAULT_PINNED_SESSIONS_MAX,
   type AiVaultViewOptions
 } from './ai-vault-view-options-persistence'
 import type { AiVaultSessionLimit } from '../session-list/ai-vault-session-limit'
@@ -132,21 +132,14 @@ export function usePersistedAiVaultViewOptions(localAgents?: readonly AiVaultAge
       ),
     []
   )
-  // Newest pin first so the Pinned group lists recency and the cap drops the oldest.
-  const togglePinnedSession = useCallback(
-    (id: string) =>
-      updateOptions((current) => {
-        const without = current.pinnedSessions.filter((pinned) => pinned !== id)
-        if (without.length === current.pinnedSessions.length) {
-          return {
-            ...current,
-            pinnedSessions: [id, ...without].slice(0, AI_VAULT_PINNED_SESSIONS_MAX)
-          }
-        }
-        return { ...current, pinnedSessions: without }
-      }),
-    []
-  )
+  const togglePinnedSession = useCallback((id: string) => {
+    updateOptions((current) => ({
+      ...current,
+      pinnedSessions: current.pinnedSessions.includes(id)
+        ? current.pinnedSessions.filter((pinned) => pinned !== id)
+        : [id, ...current.pinnedSessions].slice(0, AI_VAULT_PINNED_SESSIONS_MAX)
+    }))
+  }, [])
   const [localDisabledAgents, setLocalDisabledAgents] = useState(() =>
     localAgents ? AI_VAULT_AGENTS.filter((agent) => !localAgents.includes(agent)) : null
   )
@@ -171,7 +164,10 @@ export function usePersistedAiVaultViewOptions(localAgents?: readonly AiVaultAge
     updateOptions((current) => ({
       ...createDefaultAiVaultViewOptions(),
       pinnedSessions: current.pinnedSessions,
-      ...(local ? { disabledAgents: current.disabledAgents } : {})
+      // The Session History picker resets only what it shows, so the sidebar keeps its agents and empty-session setting.
+      ...(local
+        ? { disabledAgents: current.disabledAgents, hideEmptySessions: current.hideEmptySessions }
+        : {})
     }))
     if (local) {
       setLocalDisabledAgents([])

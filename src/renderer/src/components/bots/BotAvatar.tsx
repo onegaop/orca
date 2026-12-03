@@ -136,7 +136,7 @@ export function BotAvatarTile({
   generating = false
 }: {
   src: string | null
-  fallback: string
+  fallback: React.ReactNode
   outfit?: BotOutfitArt | null
   className?: string
   style?: React.CSSProperties
