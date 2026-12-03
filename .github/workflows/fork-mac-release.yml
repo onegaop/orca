@@ -369,7 +369,7 @@ jobs:
               fi
               echo ""
               echo "### 产物说明"
-              echo "- \`orca-macos-x64.dmg\`：Intel Mac 安装包（手动安装，未公证，签名方式：${sign_label}）。"
+              echo "- \`orca-macos-x64.dmg\` / \`Orca-${VERSION}-mac.zip\`：Intel Mac 主安装包与自动更新包（签名方式：${sign_label}，未公证；从旧版 ad-hoc 升级需先手动安装 DMG 一次，后续支持应用内自动更新）。"
               echo "- \`orca-macos-arm64.dmg\` / \`Orca-${VERSION}-arm64-mac.zip\`：Apple Silicon 主安装包与自动更新包（内置 Orca Inbox ${INBOX_VERSION}，签名方式：${sign_label}）。"
               echo "- \`Orca-Inbox-${INBOX_VERSION}-arm64-mac.zip\`：独立版 Orca Inbox（v${INBOX_VERSION}）。"
               echo "- \`latest-mac.yml\` 与 \`.blockmap\`：桌面端自动更新清单与差分块索引。"
@@ -423,6 +423,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout manifest merger
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.resolve.outputs.source_sha }}
+          sparse-checkout: config/scripts/desktop-distribution/macos/merge-fork-mac-update-manifests.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: orca-fork-mac-arm64-${{ needs.resolve.outputs.version }}
@@ -461,14 +468,22 @@ jobs:
             echo "::error::Expected one Orca Inbox ZIP in $arm64_assets; found ${#inbox[@]}."
             exit 1
           fi
+          node config/scripts/desktop-distribution/macos/merge-fork-mac-update-manifests.mjs \
+            --version "$VERSION" \
+            --arm64-dir "$arm64_assets" \
+            --intel-dir release/intel \
+            --output release/latest-mac.yml
           assets=(
-            "$arm64_assets/latest-mac.yml"
+            "release/latest-mac.yml"
             "$arm64_assets/Orca-${VERSION}-arm64-mac.zip"
             "$arm64_assets/Orca-${VERSION}-arm64-mac.zip.blockmap"
             "$arm64_assets/orca-macos-arm64.dmg"
             "$arm64_assets/orca-macos-arm64.dmg.blockmap"
             "${inbox[0]}"
-            release/intel/orca-macos-x64.dmg
+            "release/intel/Orca-${VERSION}-mac.zip"
+            "release/intel/Orca-${VERSION}-mac.zip.blockmap"
+            "release/intel/orca-macos-x64.dmg"
+            "release/intel/orca-macos-x64.dmg.blockmap"
           )
           for file in "${assets[@]}" release/arm64/release-notes.md; do
             if [[ ! -s "$file" ]]; then

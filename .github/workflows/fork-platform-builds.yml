@@ -91,7 +91,7 @@ jobs:
           set -euo pipefail
           node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron
           pnpm exec electron-builder --config config/fork-platform-artifact-builder.cjs --mac --x64 --publish never
-      - name: Verify Intel DMG and application
+      - name: Verify Intel DMG, updater ZIP, manifest, and signatures
         shell: bash
         env:
           SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
@@ -104,14 +104,35 @@ jobs:
           fi
           test "$(lipo -archs 'dist/mac/Orca.app/Contents/MacOS/Orca')" = x86_64
           test "$(lipo -archs 'dist/mac/Orca.app/Contents/Resources/Orca Computer Use.app/Contents/MacOS/orca-computer-use-macos')" = x86_64
+          effective_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 'dist/mac/Orca.app/Contents/Info.plist')
           if [[ -n "$ORCA_LOCAL_BUILD_VERSION" ]]; then
-            actual=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 'dist/mac/Orca.app/Contents/Info.plist')
-            [[ "$actual" == "$ORCA_LOCAL_BUILD_VERSION" ]]
+            [[ "$effective_version" == "$ORCA_LOCAL_BUILD_VERSION" ]]
           fi
+          grep -q 'owner: onegaop' 'dist/mac/Orca.app/Contents/Resources/app-update.yml'
+          grep -q 'repo: orca' 'dist/mac/Orca.app/Contents/Resources/app-update.yml'
           hdiutil verify dist/orca-macos-x64.dmg
+          test -s "dist/Orca-${effective_version}-mac.zip"
+          test -s "dist/Orca-${effective_version}-mac.zip.blockmap"
+          test -s "dist/orca-macos-x64.dmg.blockmap"
+          test -s "dist/latest-mac.yml"
+          node -e '
+            const fs = require("node:fs"), crypto = require("node:crypto");
+            const ver = process.argv[1];
+            const yml = fs.readFileSync("dist/latest-mac.yml", "utf8");
+            for (const f of [`Orca-${ver}-mac.zip`, "orca-macos-x64.dmg"]) {
+              const b = fs.readFileSync("dist/" + f);
+              const sha = crypto.createHash("sha512").update(b).digest("base64");
+              if (!yml.includes(sha) || !yml.includes("size: " + b.length)) {
+                throw new Error("SHA512/size mismatch for " + f);
+              }
+              console.log("VERIFIED", f, b.length, sha.slice(0, 20) + "...");
+            }
+          ' "$effective_version"
           if [[ -n "$SIGNING_FINGERPRINT" ]]; then
             bash config/scripts/desktop-distribution/macos/verify-fork-mac-app-signature.sh \
               'dist/mac/Orca.app' "$SIGNING_FINGERPRINT"
+            bash config/scripts/desktop-distribution/macos/verify-fork-updater-zip.sh \
+              "dist/Orca-${effective_version}-mac.zip" "$SIGNING_FINGERPRINT"
             mount_dir="$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/orca-x64-dmg-verify.XXXXXXXX")"
             cleanup_mount() {
               hdiutil detach "$mount_dir" -force >/dev/null 2>&1 || true
@@ -126,11 +147,16 @@ jobs:
             codesign --verify --deep --strict 'dist/mac/Orca.app'
             codesign --verify --deep --strict 'dist/mac/Orca.app/Contents/Resources/Orca Computer Use.app'
           fi
-      - name: Upload installer as a build artifact
+      - name: Upload installer and updater assets as build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: orca-mac-x64-${{ inputs.source_sha || github.sha }}
-          path: dist/orca-macos-x64.dmg
+          path: |
+            dist/latest-mac.yml
+            dist/orca-macos-x64.dmg
+            dist/orca-macos-x64.dmg.blockmap
+            dist/Orca-*-mac.zip
+            dist/Orca-*-mac.zip.blockmap
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

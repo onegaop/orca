@@ -139,6 +139,21 @@ async function getReleaseAssetReadiness(tag: string, assetName: string): Promise
   return response.statusCode === 404 ? 'not-ready' : ready ? 'ready' : 'unavailable'
 }
 
+export function hasCompatibleMacManifestZip(
+  assetNames: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): boolean {
+  if (platform !== 'darwin' || arch !== 'x64') {
+    return true
+  }
+  // electron-updater's MacUpdater excludes arm64 entries on x64 Macs; an arm64-only manifest would throw ERR_UPDATER_NO_FILES_PROVIDED.
+  return assetNames.some((name) => {
+    const normalized = name.toLowerCase()
+    return normalized.endsWith('.zip') && !normalized.includes('arm64')
+  })
+}
+
 export async function getPlatformManifestStatus(tag: string): Promise<PlatformManifestStatus> {
   const status = (readiness: ReleaseReadiness, daemonProtocolVersion: number | null = null) => ({
     readiness,
@@ -165,6 +180,7 @@ export async function getPlatformManifestStatus(tag: string): Promise<PlatformMa
     }
     if (
       assetNames.length === 0 ||
+      !hasCompatibleMacManifestZip(assetNames) ||
       (WEEKLY_RELEASE_BUILD && assetNames.some((name) => !/^[\w][\w.-]*$/.test(name)))
     ) {
       return status('not-ready')

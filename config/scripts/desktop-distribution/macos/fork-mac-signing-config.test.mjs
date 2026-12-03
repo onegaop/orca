@@ -44,19 +44,24 @@ describe('fork macOS signing configuration', () => {
     })
   })
 
-  it('wires Intel fork-platform-artifact-builder.cjs to sign-mac-app.mjs when CSC_NAME is configured', () => {
+  it('wires Intel fork-platform-artifact-builder.cjs to sign-mac-app.mjs and fork updater feed when CSC_NAME is configured', () => {
     const signed = loadBuilderConfigInSubprocess('config/fork-platform-artifact-builder.cjs', {
-      CSC_NAME: 'DEADBEEF0123456789ABCDEF0123456789ABCDEF'
+      CSC_NAME: 'DEADBEEF0123456789ABCDEF0123456789ABCDEF',
+      ORCA_WEEKLY_RELEASE: '1'
     })
-    expect(signed.publish).toBeNull()
+    expect(signed.publish).toMatchObject({ provider: 'github', owner: 'onegaop', repo: 'orca' })
     expect(signed.macSign).toBe(signMacAppPath)
     expect(signed.macIdentity).toBeNull()
-    expect(signed.macTarget).toEqual([{ target: 'dmg', arch: ['x64'] }])
+    expect(signed.macTarget).toEqual([
+      { target: 'dmg', arch: ['x64'] },
+      { target: 'zip', arch: ['x64'] }
+    ])
 
     const unsigned = loadBuilderConfigInSubprocess('config/fork-platform-artifact-builder.cjs', {
-      CSC_NAME: ''
+      CSC_NAME: '',
+      ORCA_WEEKLY_RELEASE: '1'
     })
-    expect(unsigned.publish).toBeNull()
+    expect(unsigned.publish).toMatchObject({ provider: 'github', owner: 'onegaop', repo: 'orca' })
     expect(unsigned.macSign).toBeNull()
     expect(unsigned.macIdentity).toBe('-')
   })

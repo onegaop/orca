@@ -6,13 +6,18 @@ const {
 
 const root = resolve(__dirname, '..')
 
-// The Intel package has no updater metadata; the release workflow stages its DMG.
+// Builds the Intel DMG, updater ZIP, blockmaps, app-update.yml, and x64 latest-mac.yml;
+// fork-mac-release.yml merges arm64 and x64 manifests before publishing.
 module.exports = {
   ...base,
-  publish: null,
+  files: [
+    ...base.files,
+    '!{dist,test-results,.cache,.tmp,.anti-slop-plugin}{,/**/*}',
+    '!.mcp.json'
+  ],
   mac: {
     ...base.mac,
-    target: [{ target: 'dmg', arch: ['x64'] }],
+    target: ['dmg', 'zip'].map((target) => ({ target, arch: ['x64'] })),
     ...resolveForkMacSigningOptions(process.env, root)
   }
 }
