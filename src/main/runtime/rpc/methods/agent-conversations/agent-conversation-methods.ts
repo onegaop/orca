@@ -2,6 +2,8 @@ import { defineMethod } from '../../core'
 import {
   AgentListParams,
   AgentReadParams,
+  AgentReplyParams,
+  AgentRespondParams,
   AgentSendParams,
   AgentShowParams,
   AgentWaitParams
@@ -9,6 +11,9 @@ import {
 import type {
   AgentListResult,
   AgentReadResult,
+  AgentReplyResult,
+  AgentRequestsResult,
+  AgentRespondResult,
   AgentSendResult,
   AgentShowResult,
   AgentWaitResult
@@ -18,6 +23,11 @@ import {
   projectAgentConversationList
 } from '../../../agent-conversations/agent-conversation-list'
 import { resolveAgentConversation } from '../../../agent-conversations/agent-conversation-address'
+import {
+  readAgentPendingRequests,
+  replyToAgentConversation,
+  respondToAgentConversationPrompt
+} from '../../../agent-conversations/agent-conversation-actions'
 import { readAgentConversation } from '../../../agent-conversations/agent-conversation-read'
 import { sendToAgentConversation } from '../../../agent-conversations/agent-conversation-send'
 import { waitForAgentSend } from '../../../agent-conversations/agent-conversation-wait'
@@ -25,8 +35,6 @@ import { waitForAgentSend } from '../../../agent-conversations/agent-conversatio
 // Listing reads every workspace's open agents, so no workspace page may hide one.
 const AGENT_LIST_WORKTREE_LIMIT = 10_000
 
-/** `orca agent list/show/read/send/wait`: agents by their Orca session ID. Only `send` writes: one
- *  message into a chat, kept under its request ID; the rest never send to, start or wake an agent. */
 export const AGENT_CONVERSATION_METHODS = [
   defineMethod({
     name: 'agent.list',
@@ -69,5 +77,34 @@ export const AGENT_CONVERSATION_METHODS = [
     permission: 'workspace',
     params: AgentWaitParams,
     handler: async (params, ctx): Promise<AgentWaitResult> => waitForAgentSend(ctx, params)
+  }),
+  defineMethod({
+    name: 'agent.requests',
+    permission: 'workspace',
+    params: AgentShowParams,
+    handler: async (params, ctx): Promise<AgentRequestsResult> =>
+      readAgentPendingRequests(ctx, await resolveAgentConversation(ctx.runtime, params.id))
+  }),
+  defineMethod({
+    name: 'agent.reply',
+    permission: 'workspace',
+    params: AgentReplyParams,
+    handler: async (params, ctx): Promise<AgentReplyResult> =>
+      replyToAgentConversation(
+        ctx,
+        await resolveAgentConversation(ctx.runtime, params.id),
+        params.text
+      )
+  }),
+  defineMethod({
+    name: 'agent.respond',
+    permission: 'workspace',
+    params: AgentRespondParams,
+    handler: async (params, ctx): Promise<AgentRespondResult> =>
+      respondToAgentConversationPrompt(
+        ctx,
+        await resolveAgentConversation(ctx.runtime, params.id),
+        params
+      )
   })
 ]
