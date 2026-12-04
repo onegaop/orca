@@ -25,6 +25,8 @@ import {
   nativeChatNotesMediaKey,
   useNativeChatHeldNotesCount
 } from '../../media/notes/native-chat-held-notes'
+import { localImagePathToSrc } from '@/components/editor/document-images/local-image-src-path'
+import { observeTranscriptVisibility } from '../../media/images/native-chat-image-visibility'
 import {
   copyableNativeChatImageSrc,
   keepPreviewOpenForChatMenu
@@ -180,25 +182,15 @@ function NativeChatImageThumbnail({
   const thumbnailRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const element = thumbnailRef.current
-    if (!element) {
+    if (!element || isNearViewport) {
       return
     }
-    if (typeof IntersectionObserver === 'undefined') {
-      setIsNearViewport(true)
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setIsNearViewport(true)
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '128px' }
-    )
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
+    return observeTranscriptVisibility(element, (visible) => {
+      if (visible) {
+        setIsNearViewport(true)
+      }
+    })
+  }, [isNearViewport])
   const isPending = attachment.pending === true
   // A stored attachment is a path on the paired server, read back through that server.
   const readEnvironmentId =
@@ -217,7 +209,7 @@ function NativeChatImageThumbnail({
     [readEnvironmentId]
   )
   const localSrc = useLocalImageSrc(
-    !isPending && (isNearViewport || isOpen) ? attachment.path : undefined,
+    !isPending && (isNearViewport || isOpen) ? localImagePathToSrc(attachment.path) : undefined,
     attachment.path,
     attachment.connectionId,
     hostReadContext,

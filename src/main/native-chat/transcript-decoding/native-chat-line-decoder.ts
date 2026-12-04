@@ -4,6 +4,7 @@ import type { TranscriptDecoderResult } from '../transcript-streaming/transcript
 import { decodeAntigravityTranscriptLine } from './transcript-line-decoders-antigravity'
 import { decodeClaudeChatTranscriptLine } from './transcript-line-decoders-claude'
 import { decodeCodexTranscriptLine } from './transcript-line-decoders-codex'
+import { decodeCopilotTranscriptLine } from './transcript-line-decoders-copilot'
 import { decodeGrokTranscriptLine } from './transcript-line-decoders-grok'
 import { decodeOmpTranscriptLine } from './transcript-line-decoders-omp'
 
@@ -15,6 +16,7 @@ const LINE_DECODERS: Partial<
   antigravity: decodeAntigravityTranscriptLine,
   claude: decodeClaudeChatTranscriptLine,
   codex: decodeCodexTranscriptLine,
+  copilot: decodeCopilotTranscriptLine,
   grok: decodeGrokTranscriptLine,
   omp: decodeOmpTranscriptLine
 }

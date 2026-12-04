@@ -21,6 +21,11 @@ import { executionHostIdForStructuredTarget } from '@/runtime/native-chat/sessio
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { throwIfSignalAborted } from '../../../../../shared/concurrency/abort-signal-reason'
 import {
+  captureBotGroupMemberTarget,
+  wrapLocateForBotGroupMember,
+  type LocatedBotGroupMember
+} from './open-bot-group-member-room'
+import {
   callStructuredSessionParty,
   refreshPairedStructuredSessionTab,
   revealStructuredSession,
@@ -32,6 +37,10 @@ import { pairedBotThreadRecovery, revealedChat } from './paired-bot-thread-recov
 import { nextReceivedSessionTabsFrame } from '@/runtime/web-session-tabs-sync/state'
 import { refreshLocalStructuredSessionWorktreeTabs } from '@/runtime/local-structured-session-tabs-sync/inventory-refresh'
 import { historyChatOpenKey, watchChatOpenIntent } from './chat-open-intent'
+import {
+  structuredSessionOpenOutcome,
+  type StructuredSessionOpenOutcome
+} from './structured-session-open-outcome'
 
 export type StructuredSessionOpenAdapterDeps = {
   activate: typeof activateStructuredAgentSessionById
@@ -110,23 +119,6 @@ export function pairedBotThreadOpenDeps(
   }
 }
 
-export type StructuredSessionOpenOutcome = 'activated' | 'gone' | 'host-cannot-open' | 'unavailable'
-
-export function structuredSessionOpenOutcome(
-  result: StructuredSessionOpenResult
-): StructuredSessionOpenOutcome {
-  if (result.kind === 'opened') {
-    return 'activated'
-  }
-  if (result.kind === 'failed' && result.failure.reason === 'gone') {
-    return 'gone'
-  }
-  if (result.kind === 'failed' && result.failure.reason === 'unsupported') {
-    return 'host-cannot-open'
-  }
-  return 'unavailable'
-}
-
 type DesktopInteractionOptions = {
   target?: RuntimeClientTarget
   deps?: StructuredSessionOpenAdapterDeps
@@ -134,6 +126,7 @@ type DesktopInteractionOptions = {
   current?: () => boolean
   locate?: StructuredSessionOpenDeps['locate']
   initialize?: () => boolean
+  onGroupMember?: (member: LocatedBotGroupMember) => void
   present: (result: StructuredSessionOpenResult, owner: RuntimeClientTarget) => void
   onError?: () => void
 }
@@ -197,7 +190,7 @@ export async function openDesktopStructuredSessionInteraction(
       initialized = (intent ? intent.navigate(options.initialize) : options.initialize()) !== false
     }
     return initialized
-      ? executeDesktopStructuredSession(source, owner, { ...deps, current }, options.locate)
+      ? executeDesktopStructuredSession(source, owner, { ...deps, current }, options)
       : {
           kind: 'failed' as const,
           failure: { reason: 'unreachable' as const, beforeEffects: true }
@@ -248,44 +241,59 @@ async function executeDesktopStructuredSession(
   source: StructuredSessionOpenSource,
   owner: RuntimeClientTarget,
   deps: StructuredSessionOpenAdapterDeps,
-  locate?: StructuredSessionOpenDeps['locate']
+  options: Pick<DesktopInteractionOptions, 'locate' | 'onGroupMember'>
 ): Promise<StructuredSessionOpenResult> {
+  const { locate, onGroupMember } = options
   let minimumReceivedFrame: number | undefined
-  const party =
-    (method: 'orchestration.partyLocation' | 'orchestration.partyOpen') =>
-    async (address: string, messageIds: readonly string[]) => {
-      try {
-        return await withStructuredSessionRestoreTimeout(
-          callStructuredSessionParty(
-            owner,
-            method,
-            address,
-            messageIds,
-            deps.signal ? { beforeSend: () => throwIfSignalAborted(deps.signal) } : undefined
-          ),
-          { signal: deps.signal }
-        )
-      } catch (error) {
-        return structuredSessionOpenFailure(error)
-      }
-    }
+  const party = (method: 'orchestration.partyLocation' | 'orchestration.partyOpen') =>
+    wrapLocateForBotGroupMember(
+      async (address, messageIds) => {
+        try {
+          return await withStructuredSessionRestoreTimeout(
+            callStructuredSessionParty(
+              owner,
+              method,
+              address,
+              messageIds,
+              deps.signal ? { beforeSend: () => throwIfSignalAborted(deps.signal) } : undefined
+            ),
+            { signal: deps.signal }
+          )
+        } catch (error) {
+          return structuredSessionOpenFailure(error)
+        }
+      },
+      owner,
+      onGroupMember
+    )
+  const baseLocate = locate ?? deps.locate
   return openStructuredAgentSession(source, {
     current: deps.current,
-    locate: locate ?? deps.locate ?? party('orchestration.partyLocation'),
+    locate: baseLocate
+      ? wrapLocateForBotGroupMember(baseLocate, owner, onGroupMember)
+      : party('orchestration.partyLocation'),
     ...(locate ? {} : { open: party('orchestration.partyOpen') }),
-    tabs: (target) => deps.tabs(target, owner),
+    tabs: (target) =>
+      captureBotGroupMemberTarget(target, owner, onGroupMember) ? [] : deps.tabs(target, owner),
     activate: (tab, target) =>
       deps
         .tabs(target, owner)
         .some((row) => row.id === tab.id && row.sessionId === target.sessionId) &&
       deps.activate({ ...target, target: owner }),
-    refresh: (target) =>
-      deps.refresh(target, owner, {
+    refresh: async (target) => {
+      if (captureBotGroupMemberTarget(target, owner, onGroupMember)) {
+        return
+      }
+      await deps.refresh(target, owner, {
         current: deps.current,
         signal: deps.signal,
         minimumReceivedFrame
-      }),
+      })
+    },
     reveal: async (target) => {
+      if (captureBotGroupMemberTarget(target, owner, onGroupMember)) {
+        return { reason: 'unknown', beforeEffects: true }
+      }
       const outcome = await deps.reveal({ ...target, target: owner })
       if (owner.kind === 'environment' && revealedChat(outcome)) {
         // A list already in flight before the reveal may predate the new tab.

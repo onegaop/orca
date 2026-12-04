@@ -1,3 +1,8 @@
+import {
+  PLUGIN_CATALOG_FILENAME,
+  PLUGIN_CATALOG_VERSION
+} from '../../../shared/plugins/catalog/plugin-catalog'
+import { parsePluginMarketplaceIndex } from './plugin-catalog-index'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -66,7 +71,7 @@ it('refreshes a pinned catalog with verified preview bytes and leaves unrelated 
 
     const [, major, minor] = /^git version (\d+)\.(\d+)/.exec(git('version')) ?? []
     const smallDownload = readPluginGitCommit(
-      { ...source, filterBlobs: true, workingDirectory: root, maxDownloadBytes: 256 * 1024 },
+      { ...source, blobless: true, workingDirectory: root, maxDownloadBytes: 256 * 1024 },
       async (directory, commit) => {
         expect(commit).toBe(firstCommit)
         const local = execFileSync('git', ['cat-file', '--batch-check'], {
@@ -289,3 +294,18 @@ it('refreshes a pinned catalog with verified preview bytes and leaves unrelated 
     await rm(root, { recursive: true, force: true })
   }
 }, 30_000)
+
+it('reads an orca-catalog.json saved with a UTF-8 BOM', () => {
+  const catalog = {
+    catalogVersion: PLUGIN_CATALOG_VERSION,
+    name: 'Acme',
+    owner: 'acme',
+    plugins: []
+  }
+  const bytes = Buffer.from(`\uFEFF${JSON.stringify(catalog)}`)
+  expect(parsePluginMarketplaceIndex(PLUGIN_CATALOG_FILENAME, bytes)).toEqual({
+    name: 'Acme',
+    owner: 'acme',
+    plugins: []
+  })
+})

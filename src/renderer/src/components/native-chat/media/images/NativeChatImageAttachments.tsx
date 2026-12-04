@@ -18,66 +18,24 @@ import {
 import type { NativeChatNotesSource } from '../notes/native-chat-attachment-notes'
 import { nativeChatNotesScopeKey } from '../notes/native-chat-notes-handoff'
 import {
-  getLocalImageCacheKey,
-  useLocalImageSrc
-} from '../../../editor/document-images/useLocalImageSrc'
+  renderableImageSource,
+  transcriptImageIdentity,
+  transcriptImageLocalRawSrc,
+  TRANSCRIPT_IMAGE_ACCESS,
+  useTranscriptImageSrc,
+  type ImageRef
+} from './native-chat-transcript-image-source'
+import { useNativeChatPaneVisible } from '../../pane/ownership/native-chat-pane-lifetime'
 import type { RuntimeFileOperationArgs } from '../../../../runtime/files/runtime-file-client-types'
 import { copyableNativeChatImageSrc, keepPreviewOpenForChatMenu } from './native-chat-image-copy'
 import { isNativeChatPastedImagePath } from '../../../../../../shared/native-chat/attachments/native-chat-image-label'
 import { nativeChatImageLabel } from './native-chat-image-label'
-import { chatImageAccess } from '../../../../lib/files/access/local-file-access'
 import { observeTranscriptVisibility } from './native-chat-image-visibility'
 import {
   NativeChatGalleryMessageContext,
   useNativeChatGalleryRecord,
   type NativeChatGalleryImage
 } from './gallery/native-chat-image-gallery-context'
-
-function renderableImageSource(source: string | undefined): boolean {
-  return Boolean(source && /^(?:https?|data|blob):/i.test(source))
-}
-
-function transcriptImageIdentity(
-  block: Extract<NativeChatBlock, { type: 'image-ref' }>,
-  runtimeContext: RuntimeFileOperationArgs | null | undefined
-): string {
-  const source = block.url?.trim() || block.path
-  const filePath = block.path ?? source ?? ''
-  if (renderableImageSource(source)) {
-    return `external\0${source ?? ''}`
-  }
-  return `${source ?? ''}\0${filePath}\0${
-    runtimeContext === null
-      ? 'unresolved'
-      : runtimeContext === undefined
-        ? 'pending'
-        : getLocalImageCacheKey(source ?? '', runtimeContext.connectionId, runtimeContext)
-  }`
-}
-
-// Roles do not prove who chose an auto-loaded path; main must validate local images by real file type.
-const TRANSCRIPT_IMAGE_ACCESS = chatImageAccess()
-
-type ImageRef = Extract<NativeChatBlock, { type: 'image-ref' }>
-
-/** One image's bytes while `active`, read from its owner (a URL loads as itself). */
-function useTranscriptImageSrc(
-  block: ImageRef | undefined,
-  runtimeContext: RuntimeFileOperationArgs | null | undefined,
-  active: boolean
-): { source: string | undefined; displaySrc: string | undefined; external: boolean } {
-  const source = block?.url?.trim() || block?.path
-  const filePath = block?.path ?? source ?? ''
-  const external = renderableImageSource(source)
-  const localSrc = useLocalImageSrc(
-    active && !external && runtimeContext !== undefined ? source : undefined,
-    filePath,
-    runtimeContext?.connectionId,
-    runtimeContext,
-    TRANSCRIPT_IMAGE_ACCESS
-  )
-  return { source, displaySrc: external && active ? source : localSrc, external }
-}
 
 function ImageLabelChip({ label }: { label: string }): React.JSX.Element {
   return (
@@ -107,10 +65,18 @@ export function NativeChatImageTile({
   imageClassName?: string
 }): React.JSX.Element {
   const t = useTranslate()
+  const paneVisible = useNativeChatPaneVisible()
   const [near, setNear] = useState(false)
   const [thumbnailErrorSrc, setThumbnailErrorSrc] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
-  const { source, displaySrc, external } = useTranscriptImageSrc(block, runtimeContext, near)
+  if (!paneVisible && near) {
+    setNear(false)
+  }
+  const active = near && paneVisible
+  if (!active && thumbnailErrorSrc !== null) {
+    setThumbnailErrorSrc(null)
+  }
+  const { source, displaySrc, external } = useTranscriptImageSrc(block, runtimeContext, active)
   const label = nativeChatImageLabel(block)
   const viewImageLabel = t('components.native-chat.composer.viewAttachment', 'View image')
   // Notes kept for this image in this chat (the message box held a command) show on the tile.
@@ -123,15 +89,19 @@ export function NativeChatImageTile({
   const keptLabel = keptCount > 0 ? t('components.native-chat.notes.kept', 'Notes kept') : null
 
   useEffect(() => {
+    if (!paneVisible) {
+      return
+    }
     const element = ref.current
     if (!element) {
       return
     }
     return observeTranscriptVisibility(element, setNear)
-  }, [])
+  }, [paneVisible])
 
   const previewable = Boolean(source) && (external || runtimeContext !== null)
-  const showPreview = previewable && near && Boolean(displaySrc) && displaySrc !== thumbnailErrorSrc
+  const showPreview =
+    previewable && active && Boolean(displaySrc) && displaySrc !== thumbnailErrorSrc
 
   if (!previewable) {
     return (
@@ -169,7 +139,6 @@ export function NativeChatImageTile({
         <img
           src={displaySrc}
           alt={label}
-          loading="lazy"
           onError={() => setThumbnailErrorSrc(displaySrc ?? null)}
           className={imageClassName}
         />
@@ -273,13 +242,14 @@ function galleryAttachment(
   if (renderableImageSource(source)) {
     return { title: label, label, source: { kind: 'url', url: source } }
   }
-  return runtimeContext
+  const rawSrc = transcriptImageLocalRawSrc(block)
+  return runtimeContext && rawSrc
     ? {
         title: label,
         label,
         source: {
           kind: 'local',
-          rawSrc: source,
+          rawSrc,
           filePath: block.path ?? source,
           connectionId: runtimeContext.connectionId,
           runtimeContext,

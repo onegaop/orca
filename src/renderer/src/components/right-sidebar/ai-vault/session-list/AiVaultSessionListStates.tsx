@@ -44,3 +44,56 @@ export function EmptyState({ title }: { title: string }): React.JSX.Element {
     </div>
   )
 }
+
+export function AiVaultSessionListStates({
+  loading,
+  sessionsCount,
+  filteredSessionsCount,
+  scopePending,
+  scanProgressShown,
+  noAgentsSelected,
+  hasError
+}: {
+  loading: boolean
+  sessionsCount: number
+  filteredSessionsCount: number
+  scopePending: boolean
+  scanProgressShown: boolean
+  noAgentsSelected: boolean
+  hasError: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <>
+      {(loading && sessionsCount === 0) ||
+      (scopePending && filteredSessionsCount === 0 && !noAgentsSelected) ? (
+        <SessionLoadingState showLabel={!scanProgressShown} />
+      ) : null}
+
+      {!loading && sessionsCount === 0 && !hasError ? (
+        <EmptyState
+          title={t(
+            'auto.components.right.sidebar.AiVaultPanel.noAgentSessionsFound',
+            'No agent sessions found'
+          )}
+        />
+      ) : null}
+
+      {sessionsCount > 0 && filteredSessionsCount === 0 && (!scopePending || noAgentsSelected) ? (
+        <EmptyState
+          title={
+            noAgentsSelected
+              ? t(
+                  'auto.components.right.sidebar.AiVaultPanel.noAgentsSelected',
+                  'No agents selected'
+                )
+              : t(
+                  'auto.components.right.sidebar.AiVaultPanel.noSessionsMatchFilters',
+                  'No sessions match the current filters'
+                )
+          }
+        />
+      ) : null}
+    </>
+  )
+}

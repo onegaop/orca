@@ -12,10 +12,7 @@ import {
   type CatalogBlobReader
 } from './plugin-catalog-image-extraction'
 import { fillMonorepoReleaseImages } from './plugin-catalog-monorepo-images'
-import {
-  PluginGitBlobRequestUnsupportedError,
-  readPluginGitCommit
-} from '../installation/plugin-git-repository'
+import { readPluginGitCommit } from '../installation/plugin-git-repository'
 import type {
   PluginMarketplaceCachedSnapshot,
   PluginMarketplaceRegisteredSource
@@ -99,28 +96,23 @@ export async function fetchPluginMarketplace(
   return { marketplaceCommit: commit, ...value }
 }
 
-export function readMarketplaceGit<T>(
+export async function readMarketplaceGit<T>(
   source: PluginMarketplaceRegisteredSource['source'],
   ref: string,
   run: (git: CatalogGit) => Promise<T>
 ): Promise<{ commit: string; value: T }> {
-  const read = (pinnedRef: string, filterBlobs: boolean) =>
-    readPluginGitCommit(
-      {
-        url: source.url,
-        ref: pinnedRef,
-        workingDirectory: tmpdir(),
-        maxDownloadBytes: MARKETPLACE_DOWNLOAD_MAX_BYTES,
-        filterBlobs
-      },
-      (repository, commit, fetchBlobs) => run({ repository, commit, fetchBlobs })
-    )
-  return read(ref, true).catch((error: unknown) => {
-    if (error instanceof PluginGitBlobRequestUnsupportedError) {
-      return read(error.commit, false)
-    }
-    throw error
-  })
+  return readPluginGitCommit(
+    {
+      url: source.url,
+      ref,
+      workingDirectory: tmpdir(),
+      maxDownloadBytes: MARKETPLACE_DOWNLOAD_MAX_BYTES,
+      // Large private catalogs also need partial reads when listing only the index.
+      blobless: true
+    },
+    (repository, commit, blobFetcher) =>
+      run({ repository, commit, fetchBlobs: blobFetcher?.fetchObjects })
+  )
 }
 
 export async function readMarketplaceImages(

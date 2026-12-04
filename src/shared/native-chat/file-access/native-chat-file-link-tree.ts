@@ -7,29 +7,12 @@ import {
 } from '../../terminal/links/terminal-links'
 import { ROOTED_PATH_START_PATTERN } from '../../terminal/links/terminal-file-link-detection-ranges'
 import { preferLongestNonOverlappingMatches } from '../../text/longest-non-overlapping-matches'
+import { retainNativeChatAuthoredLinkUrl } from './native-chat-file-link-origin'
 
-/**
- * A chat link's mdast `data` says where it came from: Orca found the path in plain text, or the
- * author wrote the link and `nativeChatAuthoredUrl` is the destination they wrote before it was
- * re-encoded. `data` stays `unknown` here so any mdast tree (desktop or mobile) can be passed in.
- */
-function linkData(node: { data?: unknown }): object | null {
-  return typeof node.data === 'object' && node.data !== null ? node.data : null
-}
-
-/** Whether Orca, not the author, made this link from a plain-text path. */
-export function isDetectedNativeChatPathLink(node: { data?: unknown }): boolean {
-  const data = linkData(node)
-  return data !== null && 'nativeChatDetectedPath' in data && data.nativeChatDetectedPath === true
-}
-
-/** The destination the author wrote, when Orca has since re-encoded the link. */
-export function authoredNativeChatLinkUrl(node: { data?: unknown }): string | undefined {
-  const data = linkData(node)
-  return data && 'nativeChatAuthoredUrl' in data && typeof data.nativeChatAuthoredUrl === 'string'
-    ? data.nativeChatAuthoredUrl
-    : undefined
-}
+export {
+  authoredNativeChatLinkUrl,
+  isDetectedNativeChatPathLink
+} from './native-chat-file-link-origin'
 
 type MarkdownNode = {
   type: string
@@ -130,8 +113,13 @@ function createFileLinkNode(link: ParsedTerminalFileLink, child: MarkdownNode): 
   }
 }
 
-function appendTextSegment(value: string, exists: FileLinkExists, out: MarkdownNode[]): void {
-  const { links: textLinks, guesses } = extractTerminalFileLinkReadings(value)
+function appendTextSegment(
+  value: string,
+  exists: FileLinkExists,
+  windowsHost: boolean,
+  out: MarkdownNode[]
+): void {
+  const { links: textLinks, guesses } = extractTerminalFileLinkReadings(value, windowsHost)
   const links = selectExistingLinks(
     [...textLinks, ...guesses]
       .filter((link) => !hasPartialPathBoundary(value, link))
@@ -156,26 +144,35 @@ function appendTextSegment(value: string, exists: FileLinkExists, out: MarkdownN
   }
 }
 
-function appendUnquotedText(value: string, exists: FileLinkExists, out: MarkdownNode[]): void {
+function appendUnquotedText(
+  value: string,
+  exists: FileLinkExists,
+  windowsHost: boolean,
+  out: MarkdownNode[]
+): void {
   let cursor = 0
   for (const match of value.matchAll(SENTENCE_PATH_PUNCTUATION_PATTERN)) {
     const punctuationIndex = (match.index ?? 0) + match[0].length - 1
     if (!isSafeTrailingBoundary(value, punctuationIndex)) {
       continue
     }
-    appendTextSegment(value.slice(cursor, punctuationIndex), exists, out)
+    appendTextSegment(value.slice(cursor, punctuationIndex), exists, windowsHost, out)
     out.push({ type: 'text', value: value[punctuationIndex] })
     cursor = punctuationIndex + 1
   }
   if (cursor === 0) {
-    appendTextSegment(value, exists, out)
+    appendTextSegment(value, exists, windowsHost, out)
     return
   }
-  appendTextSegment(value.slice(cursor), exists, out)
+  appendTextSegment(value.slice(cursor), exists, windowsHost, out)
 }
 
-function exactFileLink(value: string, exists: FileLinkExists): ParsedTerminalFileLink | null {
-  const { links, guesses } = extractTerminalFileLinkReadings(value)
+function exactFileLink(
+  value: string,
+  exists: FileLinkExists,
+  windowsHost: boolean
+): ParsedTerminalFileLink | null {
+  const { links, guesses } = extractTerminalFileLinkReadings(value, windowsHost)
   // Literal paths with an unmatched `)` are returned as guesses so host verification decides.
   const exactLink = [...links, ...guesses].find(
     (link) => link.startIndex === 0 && link.endIndex === value.length
@@ -206,7 +203,12 @@ function exactFileLink(value: string, exists: FileLinkExists): ParsedTerminalFil
   return isLinkifiableFile(explicitLink, false) && exists(explicitLink) ? explicitLink : null
 }
 
-function appendTextNode(value: string, exists: FileLinkExists, out: MarkdownNode[]): void {
+function appendTextNode(
+  value: string,
+  exists: FileLinkExists,
+  windowsHost: boolean,
+  out: MarkdownNode[]
+): void {
   // Prose paths need a separator (isLinkifiableFile); skip the scans for text that has none.
   if (!/[\\/]/.test(value)) {
     out.push({ type: 'text', value })
@@ -215,43 +217,51 @@ function appendTextNode(value: string, exists: FileLinkExists, out: MarkdownNode
   let cursor = 0
   for (const match of value.matchAll(QUOTED_TEXT_PATTERN)) {
     const content = match[1] ?? match[2]
-    const link = content ? exactFileLink(content, exists) : null
+    const link = content ? exactFileLink(content, exists, windowsHost) : null
     if (!content || !link) {
       continue
     }
     const matchIndex = match.index ?? 0
     const quote = match[0][0]
-    appendUnquotedText(value.slice(cursor, matchIndex), exists, out)
+    appendUnquotedText(value.slice(cursor, matchIndex), exists, windowsHost, out)
     out.push({ type: 'text', value: quote })
     out.push(createFileLinkNode(link, { type: 'text', value: content }))
     out.push({ type: 'text', value: quote })
     cursor = matchIndex + match[0].length
   }
   if (cursor === 0) {
-    appendUnquotedText(value, exists, out)
+    appendUnquotedText(value, exists, windowsHost, out)
     return
   }
-  appendUnquotedText(value.slice(cursor), exists, out)
+  appendUnquotedText(value.slice(cursor), exists, windowsHost, out)
 }
 
-function inlineCodeFileLink(node: MarkdownNode, exists: FileLinkExists): MarkdownNode | null {
+function inlineCodeFileLink(
+  node: MarkdownNode,
+  exists: FileLinkExists,
+  windowsHost: boolean
+): MarkdownNode | null {
   const value = node.value?.trim()
   if (!value) {
     return null
   }
   // Dotted bare words still need separators, keeping versions/model names plain.
-  const bare = extractTerminalFileLinks(value).find(
+  const bare = extractTerminalFileLinks(value, windowsHost).find(
     (candidate) =>
       candidate.startIndex === 0 &&
       candidate.endIndex === value.length &&
       !/[\\/]/.test(candidate.pathText) &&
       (!candidate.pathText.includes('.') || looksLikeFilePath(candidate, false))
   )
-  const link = bare ? (exists(bare) ? bare : null) : exactFileLink(value, exists)
+  const link = bare ? (exists(bare) ? bare : null) : exactFileLink(value, exists, windowsHost)
   return link ? createFileLinkNode(link, node) : null
 }
 
-function singlePathCodeBlock(node: MarkdownNode, exists: FileLinkExists): MarkdownNode | null {
+function singlePathCodeBlock(
+  node: MarkdownNode,
+  exists: FileLinkExists,
+  windowsHost: boolean
+): MarkdownNode | null {
   const value = node.value?.trim()
   if (
     !value ||
@@ -260,7 +270,7 @@ function singlePathCodeBlock(node: MarkdownNode, exists: FileLinkExists): Markdo
   ) {
     return null
   }
-  const link = exactFileLink(value, exists)
+  const link = exactFileLink(value, exists, windowsHost)
   return link
     ? {
         type: 'paragraph',
@@ -269,15 +279,16 @@ function singlePathCodeBlock(node: MarkdownNode, exists: FileLinkExists): Markdo
     : null
 }
 
-function transformFileLinks(node: MarkdownNode, exists: FileLinkExists): void {
+function transformFileLinks(
+  node: MarkdownNode,
+  exists: FileLinkExists,
+  windowsHost: boolean
+): void {
   if (node.type === 'link') {
     const route = routeNativeChatHref(node.url)
     if (route.kind === 'file') {
       // The location encoding is lossy (`a.png%3A3` reads back as line 3), so keep what was written.
-      node.data = {
-        ...linkData(node),
-        nativeChatAuthoredUrl: authoredNativeChatLinkUrl(node) ?? node.url
-      }
+      retainNativeChatAuthoredLinkUrl(node)
       // Resolve URL syntax once before wrapping literal location text.
       node.url = createNativeChatFileHref(formatFileLinkLocation(route))
     }
@@ -290,24 +301,28 @@ function transformFileLinks(node: MarkdownNode, exists: FileLinkExists): void {
   const children: MarkdownNode[] = []
   for (const child of node.children) {
     if (child.type === 'text' && child.value !== undefined) {
-      appendTextNode(child.value, exists, children)
+      appendTextNode(child.value, exists, windowsHost, children)
       continue
     }
     if (child.type === 'code') {
-      children.push(singlePathCodeBlock(child, exists) ?? child)
+      children.push(singlePathCodeBlock(child, exists, windowsHost) ?? child)
       continue
     }
     if (child.type === 'inlineCode') {
-      children.push(inlineCodeFileLink(child, exists) ?? child)
+      children.push(inlineCodeFileLink(child, exists, windowsHost) ?? child)
       continue
     }
-    transformFileLinks(child, exists)
+    transformFileLinks(child, exists, windowsHost)
     children.push(child)
   }
   node.children = children
 }
 
 /** Explicit markdown links stay links; detected paths in an mdast tree link only once `exists` confirms them, in place. */
-export function linkNativeChatFilePaths(tree: MarkdownNode, exists: FileLinkExists): void {
-  transformFileLinks(tree, exists)
+export function linkNativeChatFilePaths(
+  tree: MarkdownNode,
+  exists: FileLinkExists,
+  windowsHost = false
+): void {
+  transformFileLinks(tree, exists, windowsHost)
 }

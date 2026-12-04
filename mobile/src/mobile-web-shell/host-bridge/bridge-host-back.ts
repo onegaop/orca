@@ -19,6 +19,7 @@ export type BridgeSessionBack = {
   /** The page's `ready` said it answers `appResumed` frames. */
   readonly appResumedFrames?: true
   readonly botItemLinks?: true
+  readonly relayedGroupRooms?: true
   readonly terminalKeyRailClaim?: { readonly inputOwner?: string }
   /** The page holds the shell-drawn header, so its presses may be forwarded. */
   readonly pageHeaderClaimed?: true

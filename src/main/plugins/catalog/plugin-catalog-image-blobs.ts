@@ -5,7 +5,7 @@ import {
   type CatalogGit
 } from './plugin-catalog-git-blobs'
 import type { CatalogBufferMemo } from './plugin-catalog-image-extraction'
-import { PluginGitBlobRequestUnsupportedError } from '../installation/plugin-git-repository'
+import { PluginGitFullDownloadRequired } from '../installation/plugin-git-repository'
 import { readPluginGitBatchBlobs, type PluginGitTreeEntry } from '../installation/plugin-git-tree'
 
 // Extraction's 64 MiB image budget plus one round of reads that budget later refuses; past it, read sequentially.
@@ -108,7 +108,7 @@ async function listCatalogPaths(
       listed.set(path, object && size !== undefined ? { object, size } : null)
     }
   } catch (error) {
-    if (error instanceof PluginGitBlobRequestUnsupportedError) {
+    if (error instanceof PluginGitFullDownloadRequired) {
       throw error
     }
     for (const path of paths) {

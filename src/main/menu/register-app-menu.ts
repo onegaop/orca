@@ -28,6 +28,8 @@ export function getNextDefaultOnAppearanceSettingValue(current: boolean | undefi
   return !(current !== false)
 }
 
+type AppMenuReloadAndDevToolsOptions = Parameters<typeof createAppMenuReloadAndDevToolsItems>[0]
+
 type RegisterAppMenuOptions = AppMenuQuitHandlers & {
   onOpenSettings: () => void
   onOpenWorktreePalette: (window?: Electron.BaseWindow | null) => void
@@ -35,7 +37,7 @@ type RegisterAppMenuOptions = AppMenuQuitHandlers & {
   onOpenFeatureTour: (window?: Electron.BaseWindow | null) => void
   onOpenCrashReport: (window?: Electron.BaseWindow | null) => void
   onCheckForUpdates: (options: UpdateCheckOptions) => void
-  onBeforeReload?: (options: { ignoreCache: boolean; webContentsId: number }) => void
+  onBeforeReload?: AppMenuReloadAndDevToolsOptions['onBeforeReload']
   onZoom: (
     direction: UIZoomDirection,
     region?: UIZoomRegion,
@@ -46,7 +48,7 @@ type RegisterAppMenuOptions = AppMenuQuitHandlers & {
   onToggleAppearance: (key: AppearanceMenuKey) => void
   getAppearanceState: () => AppearanceMenuState
   getKeybindings?: () => KeybindingOverrides | undefined
-  toggleFocusedPageDevTools?: (focused: Electron.WebContents) => boolean
+  toggleFocusedPageDevTools?: AppMenuReloadAndDevToolsOptions['toggleFocusedPageDevTools']
   // app.name stays stable for Keychain; menus use the per-branch development label.
   appMenuLabel?: string
 }

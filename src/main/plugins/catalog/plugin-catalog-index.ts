@@ -9,6 +9,7 @@ import {
   pluginCatalogVersionError
 } from '../../../shared/plugins/catalog/plugin-catalog'
 import { formatPluginSchemaIssues } from '../../../shared/plugins/manifest/plugin-schema-issues'
+import { parseJsonWithoutByteOrderMark } from '../../../shared/text/byte-order-mark'
 import {
   catalogTreeObjects,
   prepareCatalogBlobs,
@@ -41,10 +42,10 @@ export async function readMarketplaceIndex(git: CatalogGit): Promise<PluginMarke
   return parsePluginMarketplaceIndex(filename, bytes)
 }
 
-function parsePluginMarketplaceIndex(filename: string, bytes: Buffer): PluginMarketplace {
+export function parsePluginMarketplaceIndex(filename: string, bytes: Buffer): PluginMarketplace {
   let raw: unknown
   try {
-    raw = JSON.parse(bytes.toString('utf8'))
+    raw = parseJsonWithoutByteOrderMark(bytes.toString('utf8'))
   } catch (error) {
     throw new Error(
       `invalid ${filename}: ${error instanceof Error ? error.message : String(error)}`
