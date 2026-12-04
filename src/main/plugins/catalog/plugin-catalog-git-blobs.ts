@@ -1,7 +1,7 @@
 import { gitExecFileAsyncBuffer } from '../../git/command-runner/git-exec-file'
 import {
   PluginGitDownloadLimitError,
-  type PluginGitBlobFetcher
+  type PluginGitObjectFetcher
 } from '../installation/plugin-git-repository'
 
 const MARKETPLACE_GIT_TIMEOUT_MS = 120_000
@@ -11,7 +11,7 @@ const CATALOG_PACK_OVERHEAD_BYTES = 1024 * 1024
 export type CatalogGit = {
   repository: string
   commit: string
-  fetchBlobs?: PluginGitBlobFetcher
+  fetchBlobs?: PluginGitObjectFetcher['fetchObjects']
 }
 
 export async function readCatalogGit(

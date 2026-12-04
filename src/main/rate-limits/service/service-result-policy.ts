@@ -6,6 +6,7 @@ import {
   isCodexUsageWaitingForCodex
 } from '../../../shared/agent-usage/status-copy/usage-waiting-for-cli'
 import { RateLimitServiceFetchControl } from './service-fetch-control'
+import type { CopilotUsageHost } from './service-copilot-usage-fetch'
 import { hasUsageWindows, withoutResetWindows } from './service-usage-windows'
 import {
   INDIVIDUALLY_REFRESHABLE_PROVIDERS,
@@ -136,5 +137,21 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
       return current
     }
     return { ...current, status: 'fetching' }
+  }
+
+  protected copilotUsageHost(): CopilotUsageHost {
+    return {
+      isEnabled: () => this.providerUsageGate.isEnabled('copilot', this.usageViewers > 0),
+      providerSignal: () => this.providerUsageGate.signal('copilot'),
+      getCurrent: () => this.state.copilot,
+      setCurrent: (copilot) => this.updateState({ ...this.state, copilot }),
+      getConfigured: () => this.copilotAuthConfigured,
+      setConfigured: (configured) => {
+        this.copilotAuthConfigured = configured
+      },
+      withFetchingStatus: (prev) => this.withFetchingStatus(prev, 'copilot'),
+      applyStalePolicy: (fresh, prev) => this.applyStalePolicy(fresh, prev),
+      trackFailureStreak: (reading) => this.trackActiveFailureStreak('copilot', reading)
+    }
   }
 }

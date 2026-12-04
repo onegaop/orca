@@ -12,6 +12,7 @@ export type SessionIdLookupAgent =
   | 'antigravity'
   | 'claude'
   | 'codex'
+  | 'copilot'
   | 'grok'
   | 'grok-agent-host'
   | 'omp'
@@ -42,6 +43,11 @@ export const SESSION_FILE_ID_LAYOUTS: Record<SessionIdLookupAgent, SessionFileId
       const name = stem(path)
       return name === id || name.endsWith(`-${id}`)
     }
+  },
+  copilot: {
+    fileMatchesId: (path, id) =>
+      win32.basename(path) === 'events.jsonl' && win32.basename(win32.dirname(path)) === id,
+    directoryPredicate: (name, depth, wanted) => depth === 0 && wanted(name)
   },
   grok: {
     fileMatchesId: (path, id) =>

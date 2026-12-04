@@ -24,8 +24,9 @@ export const STREAM_STALL_WITH_INPUT_WATCHDOG_MS = 2_000
 
 export class SessionProducerPause {
   private paused = false
-  private handoverPaused = false
   private streamBackpressured = false
+  /** Untimed handover pause owned by the transfer transaction (never auto-resumed by failsafe). */
+  private handoverPaused = false
   private failsafeTimer: ReturnType<typeof setTimeout> | null = null
   private streamStallTimer: ReturnType<typeof setTimeout> | null = null
   private inputStallTimer: ReturnType<typeof setTimeout> | null = null
@@ -72,6 +73,17 @@ export class SessionProducerPause {
     return true
   }
 
+  setHandoverPaused(paused: boolean): void {
+    const wasPaused = this.isPaused()
+    this.handoverPaused = paused
+    const nowPaused = this.isPaused()
+    if (nowPaused && !wasPaused) {
+      this.subprocess.pause?.()
+    } else if (wasPaused && !nowPaused) {
+      this.subprocess.resume?.()
+    }
+  }
+
   setStreamBackpressured(paused: boolean): void {
     const wasPaused = this.isPaused()
     const wasStreamBackpressured = this.streamBackpressured
@@ -108,17 +120,6 @@ export class SessionProducerPause {
     const wasPaused = this.paused
     this.paused = false
     if (wasPaused && !this.isPaused()) {
-      this.subprocess.resume?.()
-    }
-  }
-
-  private setHandoverPaused(paused: boolean): void {
-    const wasPaused = this.isPaused()
-    this.handoverPaused = paused
-    const nowPaused = this.isPaused()
-    if (nowPaused && !wasPaused) {
-      this.subprocess.pause?.()
-    } else if (wasPaused && !nowPaused) {
       this.subprocess.resume?.()
     }
   }

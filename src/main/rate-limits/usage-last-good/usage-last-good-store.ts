@@ -12,6 +12,8 @@ export type UsageLastGoodSnapshot = Partial<Record<ProviderKey, ProviderRateLimi
 const PROVIDER_BY_KEY: Record<ProviderKey, ProviderRateLimits['provider']> = {
   claude: 'claude',
   codex: 'codex',
+  copilot: 'copilot',
+  deepseek: 'deepseek',
   opencodeGo: 'opencode-go',
   kimi: 'kimi',
   minimax: 'minimax',

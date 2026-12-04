@@ -34,7 +34,7 @@ import {
   MobileHomeTabHeader,
   MobileHomeTabTitle,
   useMobileHomeTabTitle
-} from './MobileHomeTabHeader'
+} from './MobileHomeFoldingTabHeader'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 
 const RECENT_RUN_LIMIT = 5

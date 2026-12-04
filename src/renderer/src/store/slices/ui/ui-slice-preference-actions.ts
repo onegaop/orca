@@ -45,6 +45,7 @@ import { createUiBotPreferenceActions } from './ui-slice-bot-preference-actions'
 import { createUiVerticalTabListActions } from './ui-slice-vertical-tab-list'
 import { toggleCollapsedGroupSet } from './collapsed-group-toggle'
 import { clearGroupByModeCollapsedGroups } from '../../../../../shared/sidebar-list/sections/group-keys'
+import { scheduleRemoteAntigravityUsageToggleSync } from './remote-antigravity-usage-toggle-sync'
 
 /** Builds preference defaults and setters for the UI slice, leaving durable writes to the persistence layer. */
 export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
@@ -273,15 +274,16 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     },
 
     statusBarItems: [...DEFAULT_STATUS_BAR_ITEMS],
-    toggleStatusBarItem: (item) =>
-      set((s) => {
-        const current = s.statusBarItems || DEFAULT_STATUS_BAR_ITEMS
-        const updated = current.includes(item)
-          ? current.filter((i) => i !== item)
-          : [...current, item]
-        window.api.ui.set({ statusBarItems: updated }).catch(console.error)
-        return { statusBarItems: updated }
-      }),
+    toggleStatusBarItem: (item) => {
+      const current = get().statusBarItems || DEFAULT_STATUS_BAR_ITEMS
+      const enabled = !current.includes(item)
+      const updated = enabled ? [...current, item] : current.filter((i) => i !== item)
+      set({ statusBarItems: updated })
+      const persisted = window.api.ui.set({ statusBarItems: updated }).catch(console.error)
+      if (item === 'antigravity') {
+        scheduleRemoteAntigravityUsageToggleSync(get, persisted, enabled)
+      }
+    },
 
     agentDashboardDrawerOpen: false,
     setAgentDashboardDrawerOpen: (open) => set({ agentDashboardDrawerOpen: open }),
@@ -294,16 +296,12 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     setUsagePercentageDisplay: (display) => {
       const normalized = normalizeUsagePercentageDisplay(display)
       // Why: changing the control is the discovery path, so permanently dismiss the one-time change notice.
-      window.api.ui
-        .set({
-          usagePercentageDisplay: normalized,
-          usagePercentageDisplayChangeNoticeDismissed: true
-        })
-        .catch(console.error)
-      set({
+      const updates = {
         usagePercentageDisplay: normalized,
         usagePercentageDisplayChangeNoticeDismissed: true
-      })
+      }
+      window.api.ui.set(updates).catch(console.error)
+      set(updates)
     },
     statusBarUsageFormat: { ...DEFAULT_STATUS_BAR_USAGE_FORMAT },
     setStatusBarUsageFormat: (format) => {

@@ -79,6 +79,8 @@ async function persistThenRestart(
   before.record({
     claude: readings.claude ?? null,
     codex: null,
+    copilot: null,
+    deepseek: null,
     opencodeGo: null,
     kimi: readings.kimi ?? null,
     minimax: null,

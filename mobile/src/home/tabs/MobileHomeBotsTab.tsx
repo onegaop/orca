@@ -36,7 +36,7 @@ import {
   MobileHomeTabHeader,
   MobileHomeTabTitle,
   useMobileHomeTabTitle
-} from './MobileHomeTabHeader'
+} from './MobileHomeFoldingTabHeader'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** Every bot on every paired computer and the servers they relay, needs-you first. */
@@ -79,6 +79,7 @@ export function MobileHomeBotsTab(props: {
   )
   const newGroup = useHomeNewGroup({
     hosts: data.sortedHosts,
+    bots: data.bots,
     hostStates: data.hostStates,
     botsByHost: data.botsByHost,
     clientOf,

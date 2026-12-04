@@ -1,0 +1,84 @@
+import { lstat, readdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
+import {
+  pluginGitResolveUrlArgs,
+  pluginGitSupportsBlobFetch
+} from '../../../shared/plugins/installation/plugin-git-arguments'
+
+const PLUGIN_GIT_TIMEOUT_MS = 120_000
+
+/** Overrides any user `protocol.<helper>.allow`, so an insteadOf rewrite cannot reach a custom
+ *  git-remote-* helper; a stricter inherited allowlist still narrows it. */
+export function pluginGitAllowedProtocols(inherited = process.env.GIT_ALLOW_PROTOCOL): string {
+  const allowed = ['https', 'ssh']
+  if (inherited === undefined) {
+    return allowed.join(':')
+  }
+  const narrowed = new Set(inherited.split(':'))
+  // An empty list allows no transport, matching Git's reading of an empty variable.
+  return allowed.filter((name) => narrowed.has(name)).join(':')
+}
+
+const pluginGitShutdown = new AbortController()
+
+/** Stops every running and later plugin Git call so no clone outlives the app. */
+export function abortPluginGitForShutdown(): void {
+  pluginGitShutdown.abort()
+}
+
+/** Runs system Git with argv-only invocation so credential helpers and SSH
+ * remotes work without exposing an executable remote-helper surface. */
+export async function runPluginGit(
+  args: string[],
+  cwd: string,
+  signal?: AbortSignal,
+  stdin?: string
+): Promise<string> {
+  const { stdout } = await gitExecFileAsync(args, {
+    cwd,
+    env: { ...process.env, GIT_ALLOW_PROTOCOL: pluginGitAllowedProtocols() },
+    timeout: PLUGIN_GIT_TIMEOUT_MS,
+    stdin,
+    signal: signal ? AbortSignal.any([signal, pluginGitShutdown.signal]) : pluginGitShutdown.signal,
+    // Why: abort must stop remote-https and index-pack too, and settle only once they exit.
+    terminationBarrier: true
+  })
+  return stdout.trim()
+}
+
+export async function directoryBytes(path: string): Promise<number> {
+  let total = 0
+  for (const entry of await readdir(path, { withFileTypes: true }).catch(() => [])) {
+    const child = join(path, entry.name)
+    total += entry.isDirectory()
+      ? await directoryBytes(child)
+      : await lstat(child).then(
+          (stat) => stat.size,
+          () => 0
+        )
+  }
+  return total
+}
+
+export class PluginGitDownloadLimitError extends Error {
+  constructor() {
+    super('plugin repository exceeds the download size limit')
+  }
+}
+
+let blobFetchSupport: Promise<boolean> | undefined
+export function gitSupportsBlobFetch(): Promise<boolean> {
+  blobFetchSupport ??= runPluginGit(['version'], tmpdir()).then(
+    pluginGitSupportsBlobFetch,
+    () => false
+  )
+  return blobFetchSupport
+}
+
+/** Whether Git downloads `url` over HTTPS once the user's insteadOf rewrites apply. */
+export async function pluginGitUrlResolvesToHttps(url: string): Promise<boolean> {
+  const resolved = await runPluginGit(pluginGitResolveUrlArgs(url), tmpdir())
+  return URL.parse(resolved)?.protocol === 'https:'
+}

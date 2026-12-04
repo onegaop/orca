@@ -8,7 +8,6 @@ import type { MobileWorkerApproval } from '../../input/prompts/use-mobile-worker
 import type { NativeChatTaskList } from '../../../../../../src/shared/native-chat/input/task-lists/native-chat-task-list'
 import {
   MobileNativeChatQueuedMessages,
-  mobileNativeChatChordHeadId,
   type MobileNativeChatQueuedMessagesProps
 } from '../../input/queued-messages/MobileNativeChatQueuedMessages'
 import type { MobileStructuredBackgroundTasks } from '../../input/tasks/use-mobile-structured-background-tasks'
@@ -18,6 +17,24 @@ import {
   createMobileQueuedCardActionStore,
   useMobileQueuedCardActions
 } from '../../input/queued-messages/mobile-queued-card-actions'
+import { headSteerableQueuedMessageCard } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queued-cards'
+
+/** The card an empty Cmd/Ctrl+Enter presses, or null where it presses none. */
+function mobileNativeChatChordHeadId(
+  {
+    cards,
+    steerHeld,
+    agentWorking,
+    editor
+  }: Pick<MobileNativeChatQueuedMessagesProps, 'cards' | 'steerHeld' | 'agentWorking' | 'editor'>,
+  alternateSteers: boolean
+): string | null {
+  // Mid-turn only where the chord's other way is steer, or a second press would steer the card
+  // the first one just queued; with no turn running the card's own Send (a paused queue after Stop).
+  const steers = !steerHeld && (alternateSteers || !agentWorking)
+  const head = cards && steers ? headSteerableQueuedMessageCard(cards) : null
+  return head && editor?.messageId !== head.messageId ? head.messageId : null
+}
 
 /** The head queued card as an empty Cmd/Ctrl+Enter reaches it. */
 export type MobileNativeChatSteerHead = {
@@ -68,6 +85,7 @@ export function useMobileNativeChatComposerTray({
   const {
     cards,
     onSend,
+    sendAll,
     onDelete,
     onClearAll,
     clearIds,
@@ -110,6 +128,7 @@ export function useMobileNativeChatComposerTray({
           actions,
           cards,
           onSend,
+          sendAll,
           onDelete,
           onClearAll,
           clearIds,
@@ -151,6 +170,7 @@ export function useMobileNativeChatComposerTray({
       workerDock,
       workerApprovals,
       cards,
+      sendAll,
       composerInputRef,
       editQueuedMessage,
       editor,
