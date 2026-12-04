@@ -15,6 +15,21 @@ Chat UI is available to everyone. Supported agents inherit your global Chat or T
 
 You can also choose whether each supported agent opens as a chat in **Settings → Agents**: each agent's row in the **Installed** list has a **Chat | CLI** choice. Choosing **CLI** makes its new sessions open in the terminal. Agents whose chat runs on a program Orca downloads, such as Claude and Codex, show that download when you expand their row.
 
+## Custom ACP agents
+
+Register a custom ACP launcher with the local Orca CLI on the machine running the workspace. The executable can be on that host’s PATH or at an absolute path. Supply arguments as a JSON array of literal strings.
+
+```sh
+orca agent custom-acp register --id custom-acp-example --name "Example agent" \
+  --command example-agent --args-json '["acp"]'
+```
+
+Select the named agent in the workspace’s new-tab menu to open a native chat. A paired Web client reads the host’s registered agents. New chats start with **Ask** for permission requests.
+
+For a launcher that implements the account quota contract, add `--account-quota` to the registration command. The chat’s **/usage** command opens the account quota dialog. **Refresh quota** runs the launcher’s fixed `quota --json` command on the execution host, independently of chat arguments. Quota access follows the chat’s existing workspace access.
+
+Use `orca agent custom-acp unregister --id custom-acp-example` on the execution host to remove the registration. To replace its launch configuration, unregister the ID and register it again.
+
 ## Continue a conversation in chat or the terminal
 
 To open a saved conversation in another form:

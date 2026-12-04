@@ -53,9 +53,11 @@ export function cliMissingSentence(
   say: AgentSessionFailureSay
 ): string {
   return joinSentences([
-    context.wslDistro
-      ? say('cliMissingInWslDistro', { ...agent(say, context), distro: context.wslDistro })
-      : say('cliMissing', agent(say, context)),
+    context.customAcp
+      ? say('customAcpCliMissing')
+      : context.wslDistro
+        ? say('cliMissingInWslDistro', { ...agent(say, context), distro: context.wslDistro })
+        : say('cliMissing', agent(say, context)),
     ...(context.command && !context.retryControl
       ? [say('runCommandAgain', { command: context.command })]
       : [])
