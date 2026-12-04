@@ -7,6 +7,7 @@ import type { AgentSessionMutationEnvelope } from '../../../../shared/agent-sess
 import type { AgentSessionWireRefusal } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
+import { isCustomAcpAgentId } from '../../../../shared/agent-launch/custom-acp/custom-acp-agent'
 import type { AgentSessionFailureWordsContext } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import { journalOpenRefusal } from '../../agent-session-journal/replay/journal-open-failure'
 import {
@@ -179,6 +180,7 @@ export function structuredAgentSessionFailureWordsContext(
     ...(record && isTuiAgent(record.provider)
       ? { agentName: TUI_AGENT_DISPLAY_NAMES[record.provider] }
       : {}),
+    ...(isCustomAcpAgentId(record?.provider) ? { customAcp: true } : {}),
     ...(command ? { command } : {})
   }
 }

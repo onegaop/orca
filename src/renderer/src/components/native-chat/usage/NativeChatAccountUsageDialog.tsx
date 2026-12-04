@@ -10,6 +10,7 @@ import {
   type NativeChatAccountUsageModalRequest
 } from './native-chat-account-usage-modal'
 import { useNativeChatAccountUsage } from './use-native-chat-account-usage'
+import { NativeChatAccountQuota } from './NativeChatAccountQuota'
 
 /** `/usage`'s modal: each opening mounts a fresh read of the chat's account. */
 export default function NativeChatAccountUsageDialog(): React.JSX.Element | null {
@@ -26,12 +27,13 @@ function UsageDialog({
 }): React.JSX.Element {
   const t = useTranslate()
   const closeModal = useAppStore((s) => s.closeModal)
-  const usage = useNativeChatAccountUsage(request.sessionId, request.target)
   // Why: the slot has no trigger element for the dialog to hand focus back to.
   const [returnFocusTo] = useState(() =>
     document.activeElement instanceof HTMLElement ? document.activeElement : null
   )
-  const title = t('components.native-chat.usage.title', 'Codex usage')
+  const title = request.accountQuota
+    ? t('components.native-chat.usage.quota.title', 'Account quota')
+    : t('components.native-chat.usage.title', 'Codex usage')
   // Sized to the card, capped at /resume's height. The top is pinned where /resume's top sits,
   // so title and Close stay put while the card grows from its loading layout to the loaded one.
   return (
@@ -63,14 +65,25 @@ function UsageDialog({
           </DialogClose>
         </div>
         <div className="scrollbar-sleek min-h-0 overflow-y-auto">
-          <NativeChatAccountUsageCard
-            result={usage.result}
-            notice={usage.notice}
-            target={request.target}
-            onRetry={usage.refresh}
-          />
+          {request.accountQuota ? (
+            <NativeChatAccountQuota sessionId={request.sessionId} target={request.target} />
+          ) : (
+            <CodexUsageContent request={request} />
+          )}
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function CodexUsageContent({ request }: { request: NativeChatAccountUsageModalRequest }) {
+  const usage = useNativeChatAccountUsage(request.sessionId, request.target)
+  return (
+    <NativeChatAccountUsageCard
+      result={usage.result}
+      notice={usage.notice}
+      target={request.target}
+      onRetry={usage.refresh}
+    />
   )
 }

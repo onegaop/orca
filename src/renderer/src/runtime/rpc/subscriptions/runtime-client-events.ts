@@ -12,6 +12,7 @@ import { answerBrowserClientHostRequest } from '../../browser/client-hosting/bro
 import { readHostPRAutoRefreshCadence } from '@/store/github/refresh/remote-host-pr-auto-refresh-cadence-sync'
 import { emitProviderAccountOrderChanged } from '@/lib/provider-account-order-window-event'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { reloadPairedHostStructuredAgents } from '../../native-chat/agent-catalogs/host-structured-agents-sync'
 
 export type RuntimeClientEventSubscription = {
   unsubscribe: () => void
@@ -87,6 +88,9 @@ function handleRuntimeClientEventResponse(
   }
   // The host's own PR auto-refresh setting governs this client's timers for that host's workspaces.
   if (message.type === 'settingsChanged') {
+    if (Array.isArray(message.keys) && message.keys.includes('customAcpAgents')) {
+      reloadPairedHostStructuredAgents(environmentId)
+    }
     if (Array.isArray(message.keys) && message.keys.includes('prAutoRefresh')) {
       void readHostPRAutoRefreshCadence(environmentId)
     }

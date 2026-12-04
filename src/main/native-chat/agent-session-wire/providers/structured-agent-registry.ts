@@ -48,7 +48,10 @@ export type StructuredAgentLateRegistrations = {
 export class StructuredAgentRegistry {
   private readonly byAgent: ReadonlyMap<string, StructuredAgentRegistration>
   // A late agent keeps its adapter after it is removed from settings, so its running chats close.
-  private readonly lateAdapters = new Map<string, StructuredAgentSessionAdapter>()
+  private readonly lateAdapters = new Map<
+    StructuredAgentDefinition,
+    StructuredAgentSessionAdapter
+  >()
 
   constructor(
     registrations: readonly StructuredAgentRegistration[],
@@ -91,11 +94,11 @@ export class StructuredAgentRegistry {
     if (!definition) {
       return null
     }
-    let adapter = this.lateAdapters.get(agent)
+    let adapter = this.lateAdapters.get(definition)
     if (!adapter) {
       adapter = this.late.createAdapter(agent)
       assertAdapterCoversCapabilities({ definition, adapter })
-      this.lateAdapters.set(agent, adapter)
+      this.lateAdapters.set(definition, adapter)
     }
     return { definition, adapter }
   }

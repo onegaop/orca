@@ -33,7 +33,12 @@ import {
   withNativeChatVisualsEnv
 } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import type { AcpKeptLaunch, AcpLaunchSpec, AcpPreparedAccount } from './acp-launch-contract'
-import { acpLaunchSpecForAccount, resolveAcpLaunchCommand } from './acp-launch-command'
+import {
+  acpLaunchSpecForAccount,
+  resolveAcpLaunchCommand,
+  resolveAcpLaunchCommandAsync
+} from './acp-launch-command'
+import { isCustomAcpAgentId } from '../../../shared/agent-launch/custom-acp/custom-acp-agent'
 import { keptRunningProviderRelayPid } from '../../provider-relay/app-provider-relays'
 import { homeBeforeFirstTurn } from './acp-launch-home-before-first-turn'
 import type { SavedProviderTurnReads } from '../../native-chat/agent-session-journal/journal-provider-turn-saved'
@@ -166,8 +171,15 @@ async function readAcpLaunchInvocation(
     keptRunningProviderRelayPid(deps.chat) !== null
   let invocation: StructuredAgentCommand & { version?: string; kept?: AcpKeptLaunch }
   try {
+    const command = isCustomAcpAgentId(spec.agent)
+      ? await resolveAcpLaunchCommandAsync(spec, resolved.env, {
+          commandSettings,
+          dataDirectory: deps.dataDirectory,
+          homePath: deps.homePath
+        })
+      : resolveAcpLaunchCommand(spec, resolved.env, { ...deps, commandSettings })
     invocation = {
-      ...resolveAcpLaunchCommand(spec, resolved.env, { ...deps, commandSettings }),
+      ...command,
       ...(kept ? { kept: 'running' } : {})
     }
   } catch (error) {

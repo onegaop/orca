@@ -12,6 +12,7 @@ import {
 import { listStructuredAgentRuntimeMetadata } from '../../../../agent-session/installation/structured-agent-runtime-metadata'
 import {
   customAcpAgentDisabled,
+  customAcpAgentHasAccountQuota,
   customAcpAgentName
 } from '../../../../../acp/custom/custom-acp-agent-registry'
 import { defineMethod, defineStreamingMethod } from '../../../core'
@@ -49,6 +50,9 @@ export const STRUCTURED_AGENT_SESSION_AGENTS_METHODS = [
               },
               ...(definition.managedRuntime?.() ? { managedRuntime: true as const } : {}),
               ...(label ? { label } : {}),
+              ...(customAcpAgentHasAccountQuota(definition.agent)
+                ? { accountQuota: true as const }
+                : {}),
               ...(customAcpAgentDisabled(definition.agent) ? { disabled: true as const } : {})
             }
           })
