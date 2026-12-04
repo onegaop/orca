@@ -3,11 +3,8 @@ import { join } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { UsageHistoryRecorder } from '../../rate-limits/usage-history/usage-history-recorder'
 import { UsageLastGoodStore } from '../../rate-limits/usage-last-good/usage-last-good-store'
+import { setAntigravityAccountSwitchingEnabled } from '../../antigravity/native-account-host'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
-// oxfmt-ignore
-import { ensureAgentHookBirthProof, runAfterAgentHookBirthProof } from '../../agent-hooks/installation/agent-hook-birth-proof'
-import { pendingAgentHookBirthProof } from '../../agent-hooks/installation/agent-hook-birth-proof-pending'
-import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import type { Store } from '../../persistence/loading-store/store'
 import { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 import { CodexRuntimeHomeService } from '../../codex-accounts/runtime-home-service'
@@ -28,6 +25,7 @@ import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-w
 import { AGY_HOST_SELECTION } from '../../antigravity/agy-account-selection'
 import { createAntigravityAccountUsageRecorder } from '../../rate-limits/providers/antigravity/antigravity-account-usage'
 import { resolveProviderUsagePolicy } from './provider-usage-policy'
+import { providerLiveUsageAccounts } from './provider-live-usage-accounts'
 
 export type ProviderAccountServices = {
   rateLimits: RateLimitService
@@ -45,10 +43,7 @@ export function createProviderAccountServices(
   }
 ): ProviderAccountServices {
   const agentView = getClaudeAgentViewService()
-  // A profile created by this launch has no route yet; its first Agent View pass waits for one.
-  runAfterAgentHookBirthProof(ensureAgentHookBirthProof(store, getProfileUserDataPath()), () => {
-    void agentView.reconcile(store.getSettings())
-  })
+  void agentView.reconcile(store.getSettings())
   const rateLimits = new RateLimitService()
   rateLimits.setUsageHistoryRecorder(
     new UsageHistoryRecorder(
@@ -57,9 +52,11 @@ export function createProviderAccountServices(
         : null
     )
   )
-  rateLimits.setAccountUsageDeltasEnabled(
-    () => store.getSettings().experimentalAccountSwitching === true
-  )
+  const accountSwitchingEnabled = () => store.getSettings().experimentalAccountSwitching === true
+  rateLimits.setLiveUsageAccountResolver(providerLiveUsageAccounts(() => store.getSettings()))
+  rateLimits.setAccountUsageDeltasEnabled(accountSwitchingEnabled)
+  rateLimits.setAccountSwitchingEnabled(accountSwitchingEnabled)
+  setAntigravityAccountSwitchingEnabled(accountSwitchingEnabled)
   const codexRuntimeHome = new CodexRuntimeHomeService(store)
   const codexAccounts = new CodexAccountService(
     store,
@@ -131,10 +128,7 @@ export function createProviderAccountServices(
     store.getSettings()
   )
   store.onSettingsChanged((updates, settings) => {
-    const birthProof = pendingAgentHookBirthProof()
-    runAfterAgentHookBirthProof(birthProof, () => {
-      void agentView.reconcile(birthProof ? store.getSettings() : settings)
-    })
+    void agentView.reconcile(settings)
     if (
       'disabledTuiAgents' in updates ||
       'claudeManagedAccounts' in updates ||

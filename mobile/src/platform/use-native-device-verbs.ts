@@ -1,5 +1,8 @@
 import { useEffect, useMemo } from 'react'
-import type { BridgeNativeVerb } from '../mobile-web-shell/bridge/native-capabilities/bridge-native-verbs'
+import type {
+  BridgeHostFileVerb,
+  BridgeNativeVerb
+} from '../mobile-web-shell/bridge/native-capabilities/bridge-native-verbs'
 import type { BRIDGE_STORE_VERB } from '../mobile-web-shell/bridge/native-capabilities/bridge-store-verb'
 import type { BRIDGE_DIALOG_VERB } from '../mobile-web-shell/bridge/native-capabilities/bridge-dialog-verb'
 import { useMediaHandleRegistry } from '../mobile-web-shell/native-capabilities/use-media-handle-registry'
@@ -22,8 +25,7 @@ import { directPairingInstallationIds } from '../host-descriptors/direct-pairing
 export type NativeDeviceVerb = Exclude<
   BridgeNativeVerb,
   | 'native.storage.read'
-  | 'native.pdf.view'
-  | 'native.file.share'
+  | BridgeHostFileVerb
   | 'native.image.act'
   | typeof BRIDGE_STORE_VERB
   | typeof BRIDGE_DIALOG_VERB

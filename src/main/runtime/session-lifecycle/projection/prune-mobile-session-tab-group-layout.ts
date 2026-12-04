@@ -33,7 +33,10 @@ import {
   retitleStructuredConversationTabs,
   titleStructuredConversationTabs
 } from '../../session-tabs/chat/structured-conversation-tab-title'
-import { structuredConversationTabNamer } from '../../session-tabs/chat/structured-conversation-tab-namer'
+import {
+  structuredConversationForked,
+  structuredConversationTabNamer
+} from '../../session-tabs/chat/structured-conversation-tab-namer'
 import {
   hostMobileTerminalTheme,
   notifyHostMobileTerminalThemeSnapshots
@@ -62,10 +65,7 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
     }
     const first = this.pruneMobileSessionTabGroupLayout(layout.first, validGroupIds)
     const second = this.pruneMobileSessionTabGroupLayout(layout.second, validGroupIds)
-    if (first && second) {
-      return { ...layout, first, second }
-    }
-    return first ?? second
+    return first && second ? { ...layout, first, second } : (first ?? second)
   }
 
   protected mergeMobileSessionTabGroups(
@@ -127,6 +127,14 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
     return () => this.getWorkspaceSessionForWorktree(workspaceId)?.unifiedTabs?.[workspaceId]
   }
 
+  /** Desktop main: rows main writes take the OS appearance for the `system` theme, as a window's did. */
+  followSystemAppearance(
+    prefersDark: () => boolean,
+    onUpdated: (changed: () => void) => void
+  ): void {
+    this.hostMobileTerminalTheme.followSystemAppearance(prefersDark, onUpdated)
+  }
+
   protected getMobileSessionProjectionHost(): RuntimeMobileSessionProjectionHost {
     return {
       getRendererStatus: (paneKey) =>
@@ -158,7 +166,7 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
       pruneGroupLayout: (layout, validGroupIds) =>
         this.pruneMobileSessionTabGroupLayout(layout, validGroupIds),
       collectTabIds: (tabs) => this.collectReturnedSessionTabIds(tabs),
-      hostTerminalTheme: this.hostMobileTerminalTheme
+      hostTerminalTheme: this.hostMobileTerminalTheme.read
     }
   }
 
@@ -314,8 +322,4 @@ export abstract class OrcaRuntimeWithPruneMobileSessionTabGroupLayout extends Or
   getAgentStatusTerminalHandleForPaneKey(paneKey: string): string | undefined {
     return this.getTerminalHandleForPaneKey(paneKey) ?? undefined
   }
-}
-
-function structuredConversationForked(sessionId: string): boolean {
-  return !!getStructuredAgentSessionHost()?.deps?.store?.getConversation(sessionId)?.forkedFrom
 }

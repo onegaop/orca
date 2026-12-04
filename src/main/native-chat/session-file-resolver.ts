@@ -44,6 +44,7 @@ function claudeProjectsDirs(): string[] {
 export type ResolveSessionFileOptions = {
   strictErrors?: boolean
   antigravityBrainDir?: string
+  assertCurrent?: () => void
   claudeProjectsDir?: string
   /** Claude only: probe this cwd's project bucket first in each root. */
   cwd?: string
@@ -154,6 +155,7 @@ async function resolveSessionFileById(
       wslTier: wslTier && !override,
       cwd: options.cwd,
       signal,
+      assertCurrent: options.assertCurrent,
       strictErrors: options.strictErrors
     })
   }
@@ -163,6 +165,7 @@ async function resolveSessionFileById(
       wslTier: wslTier && !override,
       ...(override ? {} : { accountDirs: codexAccountSessionsDirs }),
       signal,
+      assertCurrent: options.assertCurrent,
       strictErrors: options.strictErrors,
       includeCompressed: options.includeCompressedCodex
     })
@@ -201,13 +204,9 @@ async function resolveTiered(
   agent: SessionIdLookupAgent,
   sessionId: string,
   hostDirs: readonly string[],
-  options: {
+  options: HostSessionLookupOptions & {
     wslTier: boolean
     accountDirs?: () => readonly string[]
-    cwd?: string
-    signal?: AbortSignal
-    strictErrors?: boolean
-    includeCompressed?: boolean
   }
 ): Promise<string | null> {
   const { signal } = options

@@ -1,9 +1,15 @@
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import { namesSameLocalWorktreePath } from '../../../../shared/worktree/id'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { structuredChatDisplayName } from '../../../../shared/agent-session/view/structured-chat-row-name'
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { agentSessionRecordShownName } from '../../agent-session/records/agent-session-record-shown-name'
 
 type SavedTabs = () => readonly Tab[] | undefined
+
+export function structuredConversationForked(sessionId: string): boolean {
+  return !!getStructuredAgentSessionHost()?.deps?.store?.getConversation(sessionId)?.forkedFrom
+}
 
 /** Names a workspace's chat tabs: the desktop tab's rename, else the chat's saved name; null leaves the agent's default label. */
 export function structuredConversationTabNamer(
@@ -15,7 +21,11 @@ export function structuredConversationTabNamer(
     const store = getStructuredAgentSessionHost()?.deps?.store
     const record = store?.getConversation(sessionId)
     const conversationName =
-      store && record?.location.workspaceId === workspaceId
+      store &&
+      record &&
+      (record.location.workspaceId === workspaceId ||
+        (record.location.executionHostId === LOCAL_EXECUTION_HOST_ID &&
+          namesSameLocalWorktreePath(record.location.workspaceId, workspaceId, process.platform)))
         ? agentSessionRecordShownName(store, record)
         : null
     return (

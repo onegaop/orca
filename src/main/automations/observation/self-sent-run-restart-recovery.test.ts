@@ -54,6 +54,7 @@ async function sendRunPrompt(chat: QueuedMessageTestRig): Promise<void> {
 async function quitBeforeTheAgentGotIt(): Promise<QueuedMessageTestRig> {
   const chat = await createQueuedMessageTestRig({
     starting: true,
+    restartable: true,
     probeOwner: async () => ({ outcome: 'pid-absent' })
   })
   rig = chat

@@ -7,6 +7,7 @@ import { cn } from '@/lib/class-names'
 import { AUTOMATION_RESULT_NOTE_COPY } from '../../../../../../shared/bots/bot-automation-result-note'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
+import { isNativeChatTemporaryUserMessage } from '../../../../../../shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
 import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatDeliveryNotice } from './NativeChatMessageRow'
 import { NativeChatRewindAction } from '../actions/NativeChatRewindAction'
@@ -42,12 +43,15 @@ function UserMessageMeta({
   messageId,
   timestamp,
   sending,
+  replyable,
   rewind
 }: {
   markdown: string
   messageId: string
   timestamp: number | null
   sending: boolean
+  /** Delivered, so its id is the message's own: a sending or not-sent row's id goes away. */
+  replyable: boolean
   rewind?: { itemId: string; surface: NativeChatRewindSurface }
 }): React.JSX.Element | null {
   if (!markdown && timestamp === null && !rewind) {
@@ -60,7 +64,7 @@ function UserMessageMeta({
       className={cn('flex select-none items-center gap-1', USER_META_REVEAL)}
     >
       {markdown ? <NativeChatCopyButton text={markdown} /> : null}
-      {markdown ? (
+      {markdown && replyable ? (
         <NativeChatReplyAction source={{ messageId, author: 'user', text: markdown }} />
       ) : null}
       <NativeChatMessageTimestamp timestamp={timestamp} focusable />
@@ -98,6 +102,9 @@ export function NativeChatUserMessageRow({
   // Agent-authored input belongs to the turn but uses a left-aligned sender row instead of the person’s bubble.
   const from = message.from
   const sending = deliveryNotice?.sending === true
+  // Only the transcript's own message keeps its id: a pending send or launch prompt loses it on
+  // settling, with or without a delivery notice, and so does a sending or not-sent row.
+  const replyable = deliveryNotice === undefined && !isNativeChatTemporaryUserMessage(message)
   const slackPost = useNativeChatSlackMirrorPost(message.id)
   // A bot request's answer shows on its card, not as a mailbox pointer.
   const folded = useFoldedIntoBotRequest(from)
@@ -115,6 +122,8 @@ export function NativeChatUserMessageRow({
       // Read by the context menu: only rows showing the hover copy or rewind offer them there.
       data-native-chat-message-id={markdown ? message.id : undefined}
       data-native-chat-message-author={from ? undefined : 'user'}
+      // Read by the context menu, so it offers Reply only where the row's own Reply shows.
+      data-native-chat-reply-unavailable={from || replyable ? undefined : ''}
       data-native-chat-rewind-item={rewind && !sending ? message.id : undefined}
       data-native-chat-slack-posted={slackPost?.state === 'posted' ? message.id : undefined}
       className={cn(
@@ -207,6 +216,7 @@ export function NativeChatUserMessageRow({
           messageId={message.id}
           timestamp={message.timestamp}
           sending={sending}
+          replyable={replyable}
           {...(rewind ? { rewind: { itemId: message.id, surface: rewind } } : {})}
         />
       ) : null}

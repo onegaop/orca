@@ -1,5 +1,5 @@
 // A message the next send replies to, kept per draft scope apart from the draft record so the
-// draft schema stays unchanged; small and bounded, so localStorage holds it across reloads.
+// Each window keeps its own bounded reply drafts across renderer reloads.
 
 import { useSyncExternalStore } from 'react'
 import type { NativeChatComposerDraftOwner } from '../../drafts/native-chat-composer-draft-storage'
@@ -8,10 +8,7 @@ import {
   nativeChatReplyExcerpt,
   nativeChatReplyQuoteOf
 } from './native-chat-reply-quote'
-import {
-  NATIVE_CHAT_REPLY_SOURCE_AMBIGUOUS,
-  nativeChatReplySourceOf
-} from './native-chat-reply-sources'
+import { nativeChatReplySourceOf } from './native-chat-reply-sources'
 import { resolveNativeChatComposerDraftOwner } from '../../drafts/native-chat-composer-draft-memory'
 
 export type NativeChatReplyTarget = {
@@ -28,7 +25,7 @@ export type NativeChatReplyTarget = {
 }
 
 /** Scopes remembered at once; older targets are dropped first. */
-const NATIVE_CHAT_REPLY_TARGETS_MAX = 30
+export const NATIVE_CHAT_REPLY_TARGETS_MAX = 30
 const STORAGE_KEY = 'orca.nativeChat.replyTargets.v1'
 
 const targets = new Map<string, NativeChatReplyTarget>()
@@ -73,7 +70,7 @@ function load(): void {
   }
   loaded = true
   try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEY)
+    const raw = globalThis.sessionStorage?.getItem(STORAGE_KEY)
     const entries: unknown = raw ? JSON.parse(raw) : []
     if (!Array.isArray(entries)) {
       return
@@ -101,7 +98,7 @@ function load(): void {
 function save(): void {
   try {
     const kept = [...targets].filter(([scopeKey]) => !ephemeral.has(scopeKey))
-    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(kept))
+    globalThis.sessionStorage?.setItem(STORAGE_KEY, JSON.stringify(kept))
   } catch {
     // Quota or blocked storage: the target still works for this session.
   }
@@ -213,7 +210,7 @@ export function restoreNativeChatReplyTarget(
       current.author === target.author &&
       current.excerpt === target.excerpt &&
       current.agentLabel === target.agentLabel &&
-      sameOriginal(current.messageId, target.messageId)
+      current.messageId === target.messageId
     )
   }
   if (takenAt !== undefined && nativeChatReplyCustody(scopeKey) !== takenAt) {
@@ -221,12 +218,6 @@ export function restoreNativeChatReplyTarget(
   }
   setNativeChatReplyTarget(scopeKey, target)
   return true
-}
-
-/** Whether two replies can be to the same message: yes unless both name different known originals. */
-function sameOriginal(a: string, b: string): boolean {
-  const unknown = (id: string): boolean => !id || id === NATIVE_CHAT_REPLY_SOURCE_AMBIGUOUS
-  return unknown(a) || unknown(b) || a === b
 }
 
 /** A send left the box: it takes the reply it quoted (if still that one) and ends any "Reply cancelled"
@@ -295,7 +286,10 @@ export function clearNativeChatReplyTarget(scopeKey: string, id?: string): boole
   return true
 }
 
-function subscribe(scopeKey: string, listener: () => void): () => void {
+export function subscribeToNativeChatReplyTarget(
+  scopeKey: string,
+  listener: () => void
+): () => void {
   let set = listeners.get(scopeKey)
   if (!set) {
     set = new Set()
@@ -312,7 +306,7 @@ function subscribe(scopeKey: string, listener: () => void): () => void {
 
 export function useNativeChatReplyTarget(scopeKey: string): NativeChatReplyTarget | null {
   return useSyncExternalStore(
-    (listener) => subscribe(scopeKey, listener),
+    (listener) => subscribeToNativeChatReplyTarget(scopeKey, listener),
     () => readNativeChatReplyTarget(scopeKey)
   )
 }
@@ -321,7 +315,7 @@ export function useNativeChatReplyTarget(scopeKey: string): NativeChatReplyTarge
 export function nativeChatReplyTargetFromSentText(
   text: string,
   /** The chat it was sent in, whose record of the exact original it reads. */
-  conversation: string
+  conversation?: string
 ): {
   rest: string
   target: NativeChatReplyTarget | null
@@ -336,10 +330,20 @@ export function nativeChatReplyTargetFromSentText(
     target: {
       id: `${Date.now().toString(36)}-${sequence}`,
       // The original, when this client sent the reply; otherwise the transcript finds it by its words.
-      messageId: nativeChatReplySourceOf(conversation, text) ?? '',
+      messageId: (conversation && nativeChatReplySourceOf(conversation, text)) || '',
       author: quote.author,
       ...(quote.label ? { agentLabel: quote.label } : {}),
       excerpt: quote.excerpt
     }
   }
+}
+
+export function resetNativeChatReplyTargetsForTests(): void {
+  targets.clear()
+  custody.clear()
+  custodyOwners.clear()
+  ephemeral.clear()
+  cancelled.clear()
+  listeners.clear()
+  save()
 }

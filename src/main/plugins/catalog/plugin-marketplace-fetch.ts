@@ -18,9 +18,8 @@ import type {
   PluginMarketplaceRegisteredSource
 } from './plugin-marketplace-store'
 import type { PluginImageCache } from '../media/plugin-image-cache'
-import { resolvePluginGitSource } from '../installation/plugin-git-ref-resolution'
+import { resolvePluginGitRefCommit } from '../installation/plugin-git-ref-resolution'
 import { readCachedCatalogImages } from './plugin-catalog-cached-images'
-import { PLUGIN_COMMIT_PATTERN } from '../../../shared/plugins/installation/plugin-install-lockfile'
 
 // Why its own cap: a catalog repository may hold far more than one plugin, and only its index is read.
 const MARKETPLACE_DOWNLOAD_MAX_BYTES = 512 * 1024 * 1024
@@ -46,33 +45,31 @@ export async function fetchPluginMarketplace(
     snapshot.source.ref === source.source.ref
       ? snapshot
       : null
-  const cached =
-    previous && mode === 'eager' ? await readCachedCatalogImages(previous.marketplace, cache) : null
-  let reusable: PluginMarketplaceCachedSnapshot | null = null
+  let reusable: { snapshot: PluginMarketplaceCachedSnapshot; blobs: Map<string, Buffer> } | null =
+    null
   if (
     previous?.schemaVersion === 3 &&
     (previous.reusable || (mode === 'listing' && previous.previewsDeferred))
   ) {
-    const resolved = PLUGIN_COMMIT_PATTERN.test(source.source.ref)
-      ? { ok: true as const, commit: source.source.ref }
-      : await resolvePluginGitSource({ ...source.source, branchFirst: true })
-    if (resolved.ok && resolved.commit === previous.marketplaceCommit) {
+    const resolved = await resolvePluginGitRefCommit(source.source)
+    if (resolved === previous.marketplaceCommit) {
       if (mode === 'listing') {
         return {
-          marketplaceCommit: resolved.commit,
+          marketplaceCommit: resolved,
           marketplace: previous.marketplace,
           reusable: previous.reusable,
           previewsDeferred: previous.previewsDeferred
         }
       }
-      if (cached?.complete) {
+      const cached = await readCachedCatalogImages(previous.marketplace, cache)
+      if (cached.complete) {
         return {
-          marketplaceCommit: resolved.commit,
+          marketplaceCommit: resolved,
           marketplace: previous.marketplace,
           reusable: true
         }
       }
-      reusable = previous
+      reusable = { snapshot: previous, blobs: cached.blobs }
     }
   }
 
@@ -80,17 +77,17 @@ export async function fetchPluginMarketplace(
     source.source,
     source.source.ref,
     async (git) => {
-      const index = reusable?.marketplaceCommit === git.commit ? reusable.marketplace : undefined
+      const repair = reusable?.snapshot.marketplaceCommit === git.commit ? reusable : null
       if (mode === 'listing') {
         return { marketplace: await readMarketplaceIndex(git), previewsDeferred: true }
       }
-      return readMarketplaceImages(
-        git,
-        source.source.url,
-        index ?? (await readMarketplaceIndex(git)),
-        cached?.blobs ?? new Map(),
-        { repair: Boolean(index) }
-      )
+      const marketplace = repair?.snapshot.marketplace ?? (await readMarketplaceIndex(git))
+      const blobs =
+        repair?.blobs ??
+        (await readCachedCatalogImages(marketplace, cache, previous?.marketplace)).blobs
+      return readMarketplaceImages(git, source.source.url, marketplace, blobs, {
+        repair: repair !== null
+      })
     }
   )
   return { marketplaceCommit: commit, ...value }

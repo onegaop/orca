@@ -25,16 +25,8 @@ import {
   selectWorktreesByRepo
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import type { HostPersistenceState } from './workspace-session-host-persistence'
-
-type RoutingState = Pick<
-  HostPersistenceState,
-  | 'repos'
-  | 'worktreesByRepo'
-  | 'folderWorkspaces'
-  | 'projectGroups'
-  | 'contestedPrimaryHostBySessionKey'
-  | 'restoredRuntimeHostIdByWorkspaceSessionKey'
->
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
+import { memoizedHostSessionRouting, type HostRoutingState } from './host-session-routing-memo'
 
 function getRestoredRuntimeHostId(
   owners: Record<string, ExecutionHostId> | undefined,
@@ -44,7 +36,7 @@ function getRestoredRuntimeHostId(
   return hostId && parseExecutionHostId(hostId)?.kind === 'runtime' ? hostId : null
 }
 
-function getFolderWorkspacePartitionHostId(state: RoutingState, key: string): ExecutionHostId {
+function getFolderWorkspacePartitionHostId(state: HostRoutingState, key: string): ExecutionHostId {
   const scope = parseWorkspaceKey(key)
   if (scope?.type !== 'folder') {
     return LOCAL_EXECUTION_HOST_ID
@@ -101,7 +93,13 @@ function catalogReattributedAwayFrom(
 }
 
 /** Route all nonlocal hosts to their own partitions, matching main; local-only SSH writes created split ownership/read-as-absence (#12721/#12723). Contested IDs retain one primary plus parked co-claimants. */
-export function buildHostSessionRouting(state: RoutingState): HostSessionRouting {
+export function buildHostSessionRouting(state: HostRoutingState): HostSessionRouting {
+  return ORCA_LAYOUT_OWNER_IS_MAIN
+    ? memoizedHostSessionRouting(state, buildHostSessionRoutingFresh)
+    : buildHostSessionRoutingFresh(state)
+}
+
+function buildHostSessionRoutingFresh(state: HostRoutingState): HostSessionRouting {
   const repoHostById = buildRepoHostById(state.repos)
   const claims = indexWorktreeHostClaims(selectWorktreesByRepo(state), repoHostById)
   const restoredPrimaryByWorktreeId = new Map<string, ExecutionHostId>()
@@ -200,6 +198,6 @@ export function sessionRoutingFor(state: HostPersistenceState): HostSessionRouti
   return cachedRouting.routing
 }
 
-export function buildHostIdByWorktreeId(state: RoutingState): HostIdByWorktreeId {
+export function buildHostIdByWorktreeId(state: HostRoutingState): HostIdByWorktreeId {
   return buildHostSessionRouting(state).hostIdByWorktreeId
 }

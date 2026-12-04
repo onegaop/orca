@@ -70,7 +70,7 @@ describe('resumeRefusal', () => {
 
   // A quit cut mid-turn reads as failed in its thread, so its Resume continues it once.
   it('lets a chat a quit cut resume, then refuses once it ran again', async () => {
-    rig = await createQueuedMessageTestRig(OWNED)
+    rig = await createQueuedMessageTestRig({ ...OWNED, restartable: true })
     const id = await rig.workingSend()
     const turnId = `turn-${id}`
     await rig.settleAccepted(id, id)

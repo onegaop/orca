@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import type { TabBarProps } from '../tab-bar-props'
 import type { TabBarItem } from './tab-bar-item-model'
+import type { TabPinOptions } from '@/store/slices/tabs/tabs-slice-contract'
 import { buildTabDropIndicators } from './tab-bar-item-model'
 import type { TabBarRuntimeModel } from './use-tab-bar-runtime-model'
 import {
@@ -119,17 +120,17 @@ export function useTabBarModel(props: TabBarProps, runtime: TabBarRuntimeModel):
     () => stripSortableIdsWithoutPinnedHome(sortableIds, pinnedHomeId),
     [sortableIds, pinnedHomeId]
   )
-  const togglePinned = (item: TabBarItem): void => {
+  const togglePinned = (item: TabBarItem, opts?: TabPinOptions): void => {
     // pinTab/unpinTab mirror the change to the host for remote-server tabs.
     if (item.isPinned) {
-      runtime.unpinTab(item.unifiedTabId)
+      runtime.unpinTab(item.unifiedTabId, opts)
       return
     }
-    if (item.type === 'editor' && onPinFile) {
+    if (item.type === 'editor' && onPinFile && !opts?.layoutOwnerHandled) {
       onPinFile(item.data.id, item.unifiedTabId)
       return
     }
-    runtime.pinTab(item.unifiedTabId)
+    runtime.pinTab(item.unifiedTabId, opts)
   }
   const itemActions = useTabBarItemActions({
     props,

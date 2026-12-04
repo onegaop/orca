@@ -64,6 +64,7 @@ afterEach(() => {
 })
 
 describe('bot worktree cleanup SQLite and automation-index N/10N bounds', () => {
+  // Building the migrated SQLite fixtures can exceed the default timeout on a busy runner.
   it('keeps SQLite usage-limit queries O(1) indexed without temp B-tree or scans across N=1k and 10N=10k rows', () => {
     const runScenario = (opts: {
       commandTurnCount: number
@@ -517,7 +518,7 @@ describe('bot worktree cleanup SQLite and automation-index N/10N bounds', () => 
         expect(steps).toBeLessThanOrEqual(100)
       }
     }
-  })
+  }, 120_000)
 
   it('builds BotAutomationIndex once across N=75 and 10N=750 removed workspaces with 10k runs and invalidates on automationsChanged', async () => {
     const RETAINED_RUNS = 10_000

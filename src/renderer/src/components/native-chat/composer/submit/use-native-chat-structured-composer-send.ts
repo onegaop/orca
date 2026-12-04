@@ -10,22 +10,22 @@ import {
   settleNativeChatReplySend
 } from '../reply/native-chat-reply-target'
 import { withNativeChatReplyContext } from '../reply/native-chat-reply-quote'
+import type { NativeChatPickerState } from '../pickers/use-native-chat-picker-state'
 import {
   hasNativeChatStagedFiles,
   captureNativeChatStagedInput
 } from '../../drafts/native-chat-draft-attachment-staging'
 import { mayHoldAgentReferences } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
-import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
-import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
-import { MAX_SKILL_REFS } from '../../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
-import { SkillRefLimitError } from '../../../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import {
   promptHasInteractionModeSkill,
   promptSkillRefs
 } from '../editor/native-chat-prompt-document'
 import { useCallback } from 'react'
-import { completeNativeChatStructuredUserAction } from './native-chat-structured-user-action'
+import {
+  completeNativeChatStructuredUserAction,
+  reportNativeChatStructuredSendError
+} from './native-chat-structured-user-action'
 import {
   isStructuredAgentSessionHostCommand,
   isStructuredAgentSessionGoalCommand,
@@ -38,8 +38,6 @@ import type { NativeChatComposerSendIntent } from './native-chat-composer-send-i
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { NativeChatComposerImageAttachment } from '../../attachments/chips/native-chat-image-attachment'
 import { nativeChatAttachImagesAgainReason } from '../../attachments/chips/native-chat-image-reattach'
-import { nativeChatNoticeFromError } from '../controls/native-chat-composer-notice'
-import { agentSessionWriteNoticeText } from '../../messages/notices/agent-session-write-notice-text'
 import { translate } from '@/i18n/i18n'
 import {
   captureNativeChatComposerSubmission,
@@ -62,6 +60,8 @@ export type UseNativeChatStructuredComposerSendArgs = {
   imageAttachments: readonly NativeChatComposerImageAttachment[]
   structuredTransport?: NativeChatStructuredComposerTransport
   isComposing: () => boolean
+  /** The picker's reading of the text: a command, the chat's or the agent's, never carries a reply. */
+  classifySend: NativeChatPickerState['classifySend']
   clearSkillOrigin: () => void
   setDraft: (value: string) => void
   setCaret: (caret: number) => void
@@ -80,6 +80,7 @@ export function useNativeChatStructuredComposerSend({
   imageAttachments,
   structuredTransport,
   isComposing,
+  classifySend,
   clearSkillOrigin,
   setDraft,
   setCaret
@@ -97,6 +98,7 @@ export function useNativeChatStructuredComposerSend({
       const submittedText = text
       text = projectNativeChatPastedText(text, submitted.pastedTextFiles)
       const pickedModeSkill = promptHasInteractionModeSkill(agent, text, submitted.document)
+      const classification = classifySend(text)
       const hostCommand =
         !pickedModeSkill &&
         isStructuredAgentSessionHostCommand(
@@ -152,7 +154,10 @@ export function useNativeChatStructuredComposerSend({
       const notedIds = hostCommand ? [] : attachments.map((attachment) => attachment.id)
       text = withNativeChatAttachmentNotes(text, draftScopeKey, notedIds)
       // A reply is part of the message, quoted once here; commands never carry one.
-      const reply = hostCommand ? null : readNativeChatReplyTarget(draftScopeKey)
+      const reply =
+        !hostCommand && !pickedModeSkill && classification !== 'command'
+          ? readNativeChatReplyTarget(draftScopeKey)
+          : null
       if (reply) {
         text = withNativeChatReplyContext(text, reply, formatAgentTypeLabel(agent))
       }
@@ -219,11 +224,8 @@ export function useNativeChatStructuredComposerSend({
       }
       // A refused command returns only to an empty composer; a lone command typed since would be replaced.
       const recoversDraft = () => {
-        const current = readNativeChatComposerDraft(draftScopeKey)
-        return (
-          consumed &&
-          (!hostCommand || (current.text.trim() === '' && (current.images?.length ?? 0) === 0))
-        )
+        const { text, images } = readNativeChatComposerDraft(draftScopeKey)
+        return consumed && (!hostCommand || (text.trim() === '' && !images?.length))
       }
       // A refusal after the pending hand-off restores the draft; the reply it carried comes back with it.
       const returnReply = () => {
@@ -233,6 +235,11 @@ export function useNativeChatStructuredComposerSend({
       }
       const stored = trackNativeChatStructuredStoredText(stagedInput, structuredTransport)
       const prepareAttachments = stored.prepareAttachments
+      const rememberReply = () => {
+        if (reply) {
+          stored.rememberReply(draftScopeKey, text, attachments, reply.messageId)
+        }
+      }
       return dispatchNativeChatStructuredComposerText(
         structuredTransport,
         text,
@@ -241,8 +248,18 @@ export function useNativeChatStructuredComposerSend({
         {
           ...intent,
           ...(prepareAttachments
-            ? { prepareAttachments, onSettled: () => stagedInput?.release() }
-            : {})
+            ? {
+                prepareAttachments,
+                onSettled: (outcome) => {
+                  stagedInput?.release()
+                  if (outcome === 'recorded') {
+                    rememberReply()
+                  }
+                }
+              }
+            : {}),
+          // Read if the message comes back: only a reply this send took, still undecided since, returns.
+          ...(reply ? { replyCustody: () => replyTakenAt ?? null } : {})
         },
         consume
       )
@@ -264,8 +281,8 @@ export function useNativeChatStructuredComposerSend({
           consume()
           // Notes leave with their images only once the send is accepted; a refusal returns both.
           clearNativeChatAttachmentNotes(draftScopeKey, notedIds)
-          if (reply) {
-            stored.rememberReply(draftScopeKey, text, attachments, reply.messageId)
+          if (!prepareAttachments) {
+            rememberReply()
           }
           return true
         })
@@ -275,20 +292,7 @@ export function useNativeChatStructuredComposerSend({
           if (hostCommand && !isCurrent()) {
             return false
           }
-          const notice = nativeChatNoticeFromError(
-            error,
-            error instanceof SkillRefLimitError
-              ? translate(
-                  'components.native-chat.composer.tooManySkills',
-                  'Your message was not sent to {{agent}}. Keep at most {{limit}} selected skill files and try again.',
-                  {
-                    agent: isTuiAgent(agent) ? getAgentLabel(agent) : formatAgentTypeLabel(agent),
-                    limit: MAX_SKILL_REFS
-                  }
-                )
-              : agentSessionWriteNoticeText([hostCommand ? 'notDoneCommand' : 'notDoneSend'])
-          )
-          structuredTransport.onError(notice.text, { errorText: notice.errorText })
+          reportNativeChatStructuredSendError(structuredTransport, error, agent, hostCommand)
           return false
         })
         .finally(() => {
@@ -300,6 +304,7 @@ export function useNativeChatStructuredComposerSend({
     },
     [
       agent,
+      classifySend,
       clearSkillOrigin,
       draftScopeKey,
       imageAttachments,

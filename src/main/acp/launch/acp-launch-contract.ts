@@ -43,6 +43,10 @@ export type AcpConversationBackend = {
     launch: Pick<AcpStructuredLaunch, 'antigravityChatAuth'>
   ): boolean
   movedAfterResume?(cursor: string | undefined, response: AcpSessionStarted['response']): boolean
+  offeredResumeModel?(
+    cursor: string | undefined,
+    response: AcpSessionStarted['response']
+  ): string | undefined
 }
 
 /** A built-in agent, or one the host's settings define. */

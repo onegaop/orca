@@ -6,10 +6,7 @@ import { buildSavedAgentResumeTabOptions } from '@/lib/agent-session/resume/save
 import { agentResumeOriginNamesAnotherExecutionHost } from '@/lib/agent-session/resume/sleeping-record-execution-host-scope'
 import type { SleepingAgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
-import {
-  isWindowsAbsolutePathLike,
-  relativePathInsideRoot
-} from '../../../../../shared/file-access/cross-platform-path'
+import { rebasePathInsideRoot } from '../../../../../shared/file-access/cross-platform-path'
 import {
   getRecentlyClosedTabPosition,
   restoreRecentlyClosedTabPosition,
@@ -74,22 +71,10 @@ export function remapClosedTerminalTabSnapshotCwds(
   newWorktreePath: string
 ): ClosedTerminalTabSnapshot[] {
   return snapshots.map((snapshot) => {
-    if (!snapshot.startupCwd) {
-      return snapshot
-    }
-    const relative = relativePathInsideRoot(oldWorktreePath, snapshot.startupCwd)
-    if (relative === null) {
-      return snapshot
-    }
-    if (!relative) {
-      return { ...snapshot, startupCwd: newWorktreePath }
-    }
-    const useBackslash =
-      isWindowsAbsolutePathLike(newWorktreePath) && newWorktreePath.includes('\\')
-    const separator = useBackslash ? '\\' : '/'
-    const base = newWorktreePath.replace(/[\\/]+$/g, '')
-    const suffix = useBackslash ? relative.replace(/\//g, '\\') : relative
-    return { ...snapshot, startupCwd: `${base}${separator}${suffix}` }
+    const startupCwd =
+      snapshot.startupCwd &&
+      rebasePathInsideRoot(snapshot.startupCwd, oldWorktreePath, newWorktreePath)
+    return startupCwd ? { ...snapshot, startupCwd } : snapshot
   })
 }
 

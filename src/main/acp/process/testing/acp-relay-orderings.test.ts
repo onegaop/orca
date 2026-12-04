@@ -17,6 +17,7 @@ import { acpRelayFloors } from '../acp-relay-turns'
 // another message's row); after a crash a line may show twice, but none is lost.
 
 const SEEDS = Number(process.env.ACP_ORDERING_SEEDS ?? 3000)
+const SEEDS_PER_BATCH = 500
 const STEPS = 160
 
 function random(seed: number): () => number {
@@ -448,24 +449,27 @@ function replaysInOrder(text: string, got: string): boolean {
 }
 
 describe('ACP relay orderings', () => {
-  // Thousands of seeded runs take a few seconds, past the default on slow runners.
-  it('saves every message whole across seeded orderings of output, acks, cuts and restarts', async () => {
-    const failures: string[] = []
-    for (let seed = 1; seed <= SEEDS && failures.length < 5; seed += 1) {
-      // Odd seeds also crash: then a line saved twice may show twice, but none may be lost.
-      const { expected, saved, crashed } = await run(seed, seed % 2 === 1)
-      for (const [key, text] of expected) {
-        const got = saved.get(key) ?? ''
-        if (crashed ? !replaysInOrder(text, got) : got !== text) {
-          failures.push(`seed ${seed} ${key}: saved ${got} want ${text}`)
+  for (let start = 1; start <= SEEDS; start += SEEDS_PER_BATCH) {
+    const end = Math.min(SEEDS, start + SEEDS_PER_BATCH - 1)
+    // Each batch exercises hundreds of orderings through the real relay on slower workers.
+    it(`saves every message whole across output, acks, cuts and restarts (seeds ${start}–${end})`, async () => {
+      const failures: string[] = []
+      for (let seed = start; seed <= end && failures.length < 5; seed += 1) {
+        // Odd seeds also crash: then a line saved twice may show twice, but none may be lost.
+        const { expected, saved, crashed } = await run(seed, seed % 2 === 1)
+        for (const [key, text] of expected) {
+          const got = saved.get(key) ?? ''
+          if (crashed ? !replaysInOrder(text, got) : got !== text) {
+            failures.push(`seed ${seed} ${key}: saved ${got} want ${text}`)
+          }
+        }
+        for (const key of saved.keys()) {
+          if (!expected.has(key)) {
+            failures.push(`seed ${seed}: row ${key} is no message's`)
+          }
         }
       }
-      for (const key of saved.keys()) {
-        if (!expected.has(key)) {
-          failures.push(`seed ${seed}: row ${key} is no message's`)
-        }
-      }
-    }
-    expect(failures).toEqual([])
-  }, 60_000)
+      expect(failures).toEqual([])
+    }, 60_000)
+  }
 })

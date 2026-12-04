@@ -5,7 +5,8 @@ import {
   OFFICIAL_MARKETPLACE_OWNER,
   isOfficialMarketplaceGitSource,
   isOfficialOrganizationGitSource,
-  isReservedPluginIdentity
+  isReservedPluginIdentity,
+  type PluginMarketplace
 } from '../../../shared/plugins/catalog/plugin-marketplace'
 import type { PluginMarketplaceFetchResult } from './plugin-marketplace-fetch'
 import type {
@@ -45,6 +46,26 @@ export async function readMarketplaceSnapshots(
   )
 }
 
+function collectSnapshotImageHashes(marketplace: PluginMarketplace, target: Set<string>): void {
+  for (const plugin of marketplace.plugins) {
+    for (const release of plugin.releases ?? []) {
+      const images = release.images
+      if (!images) {
+        continue
+      }
+      if (images.icon) {
+        target.add(images.icon.sha256)
+      }
+      if (images.cover) {
+        target.add(images.cover.sha256)
+      }
+      for (const shot of images.screenshots ?? []) {
+        target.add(shot.sha256)
+      }
+    }
+  }
+}
+
 export async function pruneMarketplaceImageCache(
   store: PluginMarketplaceStore,
   cache: PluginImageCache | null
@@ -60,23 +81,7 @@ export async function pruneMarketplaceImageCache(
     if (!snapshot || snapshot.schemaVersion === 1) {
       continue
     }
-    for (const plugin of snapshot.marketplace.plugins) {
-      for (const release of plugin.releases ?? []) {
-        const images = release.images
-        if (!images) {
-          continue
-        }
-        if (images.icon) {
-          retain.add(images.icon.sha256)
-        }
-        if (images.cover) {
-          retain.add(images.cover.sha256)
-        }
-        for (const shot of images.screenshots ?? []) {
-          retain.add(shot.sha256)
-        }
-      }
-    }
+    collectSnapshotImageHashes(snapshot.marketplace, retain)
   }
   await cache.prune(retain)
 }

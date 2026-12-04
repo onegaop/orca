@@ -33,7 +33,6 @@ import type { NestedWorkerDepthSettings } from '../orchestration/workers/nested-
 import type { SshRemoteControlSettings } from '../remote-runtime/ssh/ssh-remote-control-settings'
 import type { AgentWorkspaceTrustSettings } from '../agent-launch/permissions/agent-workspace-trust-decision'
 import type { KeybindingGlobalSettings } from '../keybindings/global-settings'
-import type { AgentHookConsentGlobalSettings } from '../agent-hook-listener/configuration/agent-hook-consent'
 import type { TabStripPositionSettings } from '../workspace-layout/tab-strip-position'
 import type { FloatingWorkspaceRolloutSettings } from './floating-workspace-settings-types'
 import type { WorkspaceCleanupPolicySettings } from '../workspace-cleanup/workspace-cleanup-policy'
@@ -54,6 +53,7 @@ type AnimationSettings = {
   smoothSpinners?: boolean
 }
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
+import type { AutomaticAccountSwitchSettings } from './host-owned-settings'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -95,6 +95,7 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   WorktreeCardDisplaySettings &
   ClaudeAccountSwitchSettings &
   AntigravityAccountSwitchSettings &
+  AutomaticAccountSwitchSettings &
   AgentPermissionGlobalSettings &
   BrowserLinkOpeningSettings &
   BrowserExtensionGlobalSettings &
@@ -120,7 +121,6 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   NestedWorkerDepthSettings &
   AgentWorkspaceTrustSettings &
   KeybindingGlobalSettings &
-  AgentHookConsentGlobalSettings &
   WorkspaceCleanupPolicySettings &
   PRAutoRefreshSettings &
   GiteaGlobalSettings &

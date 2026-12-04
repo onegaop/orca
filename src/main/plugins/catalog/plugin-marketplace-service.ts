@@ -59,6 +59,7 @@ export class PluginMarketplaceService {
   private readonly imageCache: PluginImageCache | null
   private readonly refreshChains = new Map<string, Promise<PluginMarketplaceSourceState>>()
   private readonly listingRefreshes = new Map<string, Promise<PluginMarketplaceSourceState>>()
+  private readonly eagerRefreshes = new Map<string, Promise<PluginMarketplaceSourceState>>()
   private readonly sourceErrors = new Map<string, string>()
   private officialSeedPromise: Promise<PluginMarketplaceSourceState> | null = null
   private officialSeedRequested = false
@@ -176,21 +177,20 @@ export class PluginMarketplaceService {
     sourceId: string,
     mode: 'eager' | 'listing'
   ): Promise<PluginMarketplaceSourceState> {
-    const inFlight = this.listingRefreshes.get(sourceId)
-    if (mode === 'listing' && inFlight) {
+    const refreshes = mode === 'listing' ? this.listingRefreshes : this.eagerRefreshes
+    const inFlight = refreshes.get(sourceId)
+    if (inFlight) {
       return inFlight
     }
     const previous = this.refreshChains.get(sourceId) ?? Promise.resolve(null)
     const refresh = previous.catch(() => null).then(() => this.performRefresh(sourceId, mode))
     this.refreshChains.set(sourceId, refresh)
-    if (mode === 'listing') {
-      this.listingRefreshes.set(sourceId, refresh)
-    }
+    refreshes.set(sourceId, refresh)
     try {
       return await refresh
     } finally {
-      if (this.listingRefreshes.get(sourceId) === refresh) {
-        this.listingRefreshes.delete(sourceId)
+      if (refreshes.get(sourceId) === refresh) {
+        refreshes.delete(sourceId)
       }
       if (this.refreshChains.get(sourceId) === refresh) {
         this.refreshChains.delete(sourceId)
@@ -277,13 +277,13 @@ export class PluginMarketplaceService {
     if (!source) {
       throw new Error(`unknown marketplace source: ${sourceId}`)
     }
+    const cached = await this.store.readSnapshot(source.id).catch(() => null)
     try {
       const fetched = await this.fetchAndValidate(source, mode)
       const snapshot = await saveMarketplaceSnapshot(this.store, source, fetched, this.imageCache)
       this.sourceErrors.delete(source.id)
       return pluginMarketplaceSourceState(source, snapshot, undefined, this.teamPolicy)
     } catch (error) {
-      const cached = await this.store.readSnapshot(source.id).catch(() => null)
       const message = pluginMarketplaceErrorMessage(error)
       this.sourceErrors.set(source.id, message)
       if (!cached) {

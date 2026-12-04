@@ -13,7 +13,10 @@ import {
   restoreNativeChatReplyTarget,
   settleNativeChatReplySend
 } from '../reply/native-chat-reply-target'
-import { withNativeChatReplyContext } from '../reply/native-chat-reply-quote'
+import {
+  nativeChatSendCarriesReply,
+  withNativeChatReplyContext
+} from '../reply/native-chat-reply-quote'
 import { rememberNativeChatReplySource } from '../reply/native-chat-reply-sources'
 import {
   admitNativeChatPastedText,
@@ -50,7 +53,7 @@ import {
 } from '../../session/options/terminal/use-native-chat-local-command-answer'
 
 /** How a terminal chat delivers a send: slash-like text alone is typed as a command; anything with images is a message. */
-function nativeChatPtySendRoute(
+export function nativeChatPtySendRoute(
   classification: NativeChatSendClassification,
   imageCount: number
 ): 'command' | 'message' {
@@ -129,7 +132,7 @@ export function useNativeChatPtyComposerSend(args: {
       const route = nativeChatPtySendRoute(classification, imagePaths.length)
       // Only a message carries the reply; a real command keeps it for the next message.
       const reply =
-        !retry && route === 'message' && classification !== 'command'
+        !retry && nativeChatSendCarriesReply(classification, imagePaths.length)
           ? readNativeChatReplyTarget(args.draftScopeKey)
           : null
       if (reply) {

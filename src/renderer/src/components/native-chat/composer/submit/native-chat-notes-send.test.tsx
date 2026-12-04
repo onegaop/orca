@@ -144,6 +144,7 @@ it('a structured send that is refused after going pending keeps the images’ no
       imageAttachments: [{ id: 'img-1', path: '/tmp/marked.png' }],
       structuredTransport: transport,
       isComposing: () => false,
+      classifySend: () => 'chat',
       clearSkillOrigin: vi.fn(),
       setDraft: draft.setDraft,
       setCaret: vi.fn()

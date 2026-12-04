@@ -1,11 +1,10 @@
 // Which message each accepted reply answered, keyed by its chat and the exact text sent. A reply
 // rebuilt from that text in the same chat (Rewind, "not sent → Edit", a queued edit) gets its
 // original back even when another message has the same words; another chat never borrows it.
-// Small and bounded, so localStorage holds it across reloads.
+// Small and bounded, so the window's session storage holds it across renderer reloads.
 
 // v2 keys each record by its chat; v1 records named no chat, so they're not trusted and are dropped.
 const STORAGE_KEY = 'orca.nativeChat.replySources.v2'
-const LEGACY_STORAGE_KEY = 'orca.nativeChat.replySources.v1'
 /** Sent replies remembered at once; older ones are dropped first. */
 const NATIVE_CHAT_REPLY_SOURCES_MAX = 200
 
@@ -36,8 +35,11 @@ function load(): void {
   }
   loaded = true
   try {
-    globalThis.localStorage?.removeItem(LEGACY_STORAGE_KEY)
-    const entries: unknown = JSON.parse(globalThis.localStorage?.getItem(STORAGE_KEY) ?? '[]')
+    const entries: unknown = JSON.parse(
+      globalThis.sessionStorage?.getItem(STORAGE_KEY) ??
+        globalThis.localStorage?.getItem(STORAGE_KEY) ??
+        '[]'
+    )
     for (const entry of Array.isArray(entries) ? entries : []) {
       if (Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string') {
         sources.set(entry[0], entry[1])
@@ -72,7 +74,7 @@ export function rememberNativeChatReplySource(
     sources.delete(oldest)
   }
   try {
-    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify([...sources]))
+    globalThis.sessionStorage?.setItem(STORAGE_KEY, JSON.stringify([...sources]))
   } catch {
     // Quota or blocked storage: this session still remembers it.
   }
