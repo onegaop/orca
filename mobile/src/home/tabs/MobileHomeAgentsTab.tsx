@@ -39,7 +39,7 @@ import {
   MobileHomeTabHeader,
   MobileHomeTabTitle,
   useMobileHomeTabTitle
-} from './MobileHomeTabHeader'
+} from './MobileHomeFoldingTabHeader'
 
 /** Every agent on every paired computer, grouped the way the user picked. */
 export function MobileHomeAgentsTab(props: {

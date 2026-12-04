@@ -30,7 +30,7 @@ import {
   MobileHomeTabHeader,
   MobileHomeTabTitle,
   useMobileHomeTabTitle
-} from './MobileHomeTabHeader'
+} from './MobileHomeFoldingTabHeader'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 
 /** Home's first tab: bots, agents that need you or are working, the computers, and Tasks. */
