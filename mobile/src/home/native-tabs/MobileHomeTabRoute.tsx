@@ -1,9 +1,11 @@
 import { useIsFocused } from 'expo-router'
 import { useState } from 'react'
-import { Alert } from 'react-native'
+import { Alert, Platform, StyleSheet } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { Plus } from '../../components/icons/app-icons'
 import type { ScreenHeaderAction } from '../../components/nav-bar/ScreenHeader'
 import { spacing } from '../../theme/mobile-theme'
+import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import type { HomeCreateAction } from '../use-mobile-home-controller'
 import type { HomeTabId } from '../tabs/home-tabs'
 import { MobileHomeTabContent } from '../tabs/MobileHomeTabContent'
@@ -26,6 +28,7 @@ function headerCreateAction(create: HomeCreateAction | null): ScreenHeaderAction
 /** One native Home tab. Its body mounts on first visit, as the drawn bar's tabs do. */
 export function MobileHomeTabRoute({ tab }: { tab: HomeTabId }) {
   const home = useMobileHome()
+  const colors = useMobileColors()
   const focused = useIsFocused()
   const [visited, setVisited] = useState(focused)
   const [automationsHostId, setAutomationsHostId] = useState<string | null>(null)
@@ -35,7 +38,7 @@ export function MobileHomeTabRoute({ tab }: { tab: HomeTabId }) {
   if (!visited) {
     return null
   }
-  return (
+  const content = (
     <MobileHomeTabContent
       id={tab}
       home={home}
@@ -45,4 +48,14 @@ export function MobileHomeTabRoute({ tab }: { tab: HomeTabId }) {
       onAutomationsHostChange={setAutomationsHostId}
     />
   )
+  // Native tabs inset the scroll view on iOS, leaving our custom header outside that inset.
+  return Platform.OS === 'ios' ? (
+    <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.groupedPage }]}>
+      {content}
+    </SafeAreaView>
+  ) : (
+    content
+  )
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } })
