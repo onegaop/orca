@@ -3,7 +3,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { writePluginFileAtomically } from '../../plugins/installation/plugin-atomic-file-write'
 import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { hasUsageWindows, withoutResetWindows } from '../service/service-result-policy'
+import { hasUsageWindows, withoutResetWindows } from '../service/service-usage-windows'
 import { LONG_STALE_THRESHOLD_MS, type InternalRateLimitState } from '../service/service-types'
 
 type ProviderKey = keyof InternalRateLimitState

@@ -1,7 +1,4 @@
-import type {
-  RateLimitWindow,
-  ProviderRateLimits
-} from '../../../shared/agent-usage/rate-limits/rate-limit-types'
+import type { ProviderRateLimits } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { isSameUsageSlot } from '../../../shared/agent-usage/rate-limits/account-usage-observations'
 import { isCodexUsageSignInRequired } from '../../../shared/agent-accounts/codex/codex-auth-errors'
 import {
@@ -10,6 +7,7 @@ import {
 } from '../../../shared/agent-usage/status-copy/usage-waiting-for-cli'
 import { RateLimitServiceFetchControl } from './service-fetch-control'
 import type { CopilotUsageHost } from './service-copilot-usage-fetch'
+import { hasUsageWindows, withoutResetWindows } from './service-usage-windows'
 import {
   INDIVIDUALLY_REFRESHABLE_PROVIDERS,
   LONG_STALE_THRESHOLD_MS,
@@ -18,16 +16,7 @@ import {
   type ActiveRateLimitProvider
 } from './service-types'
 
-export function hasUsageWindows(limits: ProviderRateLimits): boolean {
-  return Boolean(
-    limits.session ||
-    limits.weekly ||
-    limits.fableWeekly ||
-    limits.monthly ||
-    (limits.buckets && limits.buckets.length > 0) ||
-    limits.prepaidBalance
-  )
-}
+export { hasUsageWindows, withoutResetWindows } from './service-usage-windows'
 
 // Another runtime's or login's last reading must not stand in for this one's failure.
 export function hasKnownProvenanceChange(
@@ -47,22 +36,6 @@ export function hasKnownProvenanceChange(
       freshSlot !== undefined &&
       !isSameUsageSlot(previousSlot, freshSlot))
   )
-}
-
-// Why: a window past its reset no longer describes the account, and 0% would hide use on another device.
-export function withoutResetWindows(limits: ProviderRateLimits, now: number): ProviderRateLimits {
-  const isCurrent = (window: RateLimitWindow): boolean =>
-    typeof window.resetsAt !== 'number' || window.resetsAt > now
-  const current = (window: RateLimitWindow | null | undefined): RateLimitWindow | null =>
-    window && isCurrent(window) ? window : null
-  return {
-    ...limits,
-    session: current(limits.session),
-    weekly: current(limits.weekly),
-    ...(limits.fableWeekly ? { fableWeekly: current(limits.fableWeekly) } : {}),
-    ...(limits.monthly ? { monthly: current(limits.monthly) } : {}),
-    ...(limits.buckets ? { buckets: limits.buckets.filter(isCurrent) } : {})
-  }
 }
 
 export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetchControl {

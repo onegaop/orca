@@ -1,8 +1,22 @@
 // Antigravity lifecycle predicates shared by normalization, prefetch and result discovery.
 import { readFirstString } from '../../interactive-tool'
 import type { AntigravityChildWork } from '../../listener-event'
-import { readAntigravityToolCall } from './antigravity-tool-fields'
 import type { AntigravityTranscriptOrigin } from './antigravity-transcript-prefetch-scope'
+
+export function readAntigravityToolCall(hookPayload: Record<string, unknown>): {
+  toolName?: string
+  toolInputSource?: unknown
+} {
+  const toolCall = hookPayload.toolCall
+  if (typeof toolCall !== 'object' || toolCall === null) {
+    return {}
+  }
+  const record = toolCall as Record<string, unknown>
+  return {
+    toolName: readFirstString(record, ['name', 'toolName', 'tool_name']),
+    toolInputSource: record.args
+  }
+}
 
 export function isAntigravityChildConversationHook(
   hookPayload: Record<string, unknown>,
