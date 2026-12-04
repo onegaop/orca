@@ -67,7 +67,6 @@ import { LazyPeerMailRelay } from './orchestration/federation/peer-mail/lazy-pee
 import { structuredAgentSessionHostTabId } from '../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { runtimeBotChatTreeIndex } from '../bots/bot-chat-tree-host'
 import { publishActivityMarkChanges } from './client/activity-marks/activity-mark-registry'
-import { installCustomAcpAgentSettings } from '../acp/custom/custom-acp-agent-registry'
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- SAFETY: The existing Linear installer supplies the canonical prototype surface.
 class OrcaRuntimeService extends OrcaRuntimeWithClosedTabReopen {
@@ -197,7 +196,6 @@ class OrcaRuntimeService extends OrcaRuntimeWithClosedTabReopen {
 
   constructor(...args: ConstructorParameters<typeof OrcaRuntimeWithClosedTabReopen>) {
     super(...args)
-    installCustomAcpAgentSettings(this.store)
     // Headless hosts must register both invalidators themselves; they never load desktop IPC.
     registerDetectedWorktreeScanInvalidation()
     registerWorktreeChangeInvalidator((repoId) => this.invalidateWorktreeCatalog(repoId))

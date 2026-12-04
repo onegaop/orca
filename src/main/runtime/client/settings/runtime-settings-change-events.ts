@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { installCustomAcpAgentSettings } from '../../../acp/custom/custom-acp-agent-registry'
 import type { RuntimeClientEvent } from '../../../../shared/remote-runtime/session-graph/runtime-client-events'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 
@@ -7,7 +8,11 @@ export function publishSettingsChanges(
   store: Pick<RuntimeStore, 'getSettings' | 'onSettingsChanged'> | null,
   emit: (event: RuntimeClientEvent) => void
 ): void {
-  if (!store?.getSettings || !store.onSettingsChanged) {
+  if (!store?.getSettings) {
+    return
+  }
+  installCustomAcpAgentSettings(store)
+  if (!store.onSettingsChanged) {
     return
   }
   let previous = new Map<string, unknown>(Object.entries(store.getSettings()))
