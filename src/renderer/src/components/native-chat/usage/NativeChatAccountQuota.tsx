@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { getIntlLocale } from '@/i18n/i18n'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import type {
   CustomAcpQuota,
@@ -54,7 +53,8 @@ function quotaMessage(reason: CustomAcpQuotaUnavailable, t: Translate): string {
 
 function QuotaDetails({ quota }: { quota: CustomAcpQuota }): React.JSX.Element {
   const t = useTranslate()
-  const localize = new Intl.NumberFormat(getIntlLocale())
+  const locale = useIntlLocale()
+  const localize = new Intl.NumberFormat(locale)
   const pool = quota.pool
   const allocated = quota.limit > 0
   return (
