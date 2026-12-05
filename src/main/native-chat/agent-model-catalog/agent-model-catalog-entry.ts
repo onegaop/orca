@@ -1,7 +1,6 @@
 import {
   configuredDeclarationModels,
-  mergedAgentModelCatalogModels,
-  projectAgentModelCatalogDefaults
+  mergedAgentModelCatalogModels
 } from './agent-model-catalog-models'
 import {
   configuredCatalogChoice,
@@ -29,7 +28,6 @@ export type AgentModelCatalogSource = 'discovery' | 'live'
 
 export type AgentModelCatalogSuccess = {
   models: AgentSessionModelOption[]
-  previewReportedEmpty?: true
   /** Transient probe progress; unvisited demands remain eligible for the next batch. */
   attemptedModels?: readonly string[]
   fastModeSupport?: AgentSessionFastModeSupport
@@ -108,7 +106,7 @@ export function agentModelCatalogResultFromEntry(
   const models = useConfigured ? entry.models : (entry.discovered?.models ?? entry.models)
   return {
     origin: entry.origin,
-    models: projectAgentModelCatalogDefaults(entry, models, namesDefault),
+    models: models.map((model) => (namesDefault ? { ...model } : { ...model, isDefault: false })),
     ...(entry.fastModeSupport ? { fastModeSupport: entry.fastModeSupport } : {}),
     fetchedAt: entry.fetchedAt,
     listingNamesConfiguredModel: namesDefault && namesConfigured

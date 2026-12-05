@@ -241,9 +241,7 @@ function TabBarCreateEntrySession({
       }
       const accepted = onLaunchAgentOption
         ? onLaunchAgentOption(selectedOption.option)
-        : selectedOption.option.botChat
-          ? false
-          : onLaunchAgent?.(selectedOption.option.agent)
+        : onLaunchAgent?.(selectedOption.option.agent)
       if (accepted !== false) {
         onDidOpenEntry?.()
       }

@@ -42,14 +42,9 @@ export function sendAcpTurnPrompt(
   },
   earlier?: Promise<PromptResponse>
 ): void {
-  const { projectModelChange } = entry.send
-  const meta =
-    deps.lane.translator.injectsPromptIdentity || projectModelChange
-      ? {
-          ...(deps.lane.translator.injectsPromptIdentity ? { promptId, requestId: promptId } : {}),
-          ...(projectModelChange ? { 'orca.dev/projectModelChange': projectModelChange } : {})
-        }
-      : undefined
+  const meta = deps.lane.translator.injectsPromptIdentity
+    ? { promptId, requestId: promptId }
+    : undefined
   let settled = false
   const onResult = (result: PromptResponse): void => {
     if (settled) {

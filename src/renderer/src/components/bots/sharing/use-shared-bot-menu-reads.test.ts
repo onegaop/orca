@@ -3,7 +3,7 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import type { Bot } from '../../../../../shared/bot-types'
-import { useBotHostNewChatAgents } from './use-shared-bot-menu-reads'
+import { useSharedBotOwnerAgents } from './use-shared-bot-menu-reads'
 
 const mocks = vi.hoisted(() => ({ call: vi.fn() }))
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc: mocks.call }))
@@ -21,7 +21,7 @@ it('reads the owner’s agents each time the menu opens, and a failed read is ne
   // The owner's computer doesn't answer the first read: nothing kept, so the next open asks again.
   mocks.call.mockRejectedValueOnce(new Error('offline'))
   const { result, rerender } = renderHook(
-    ({ open }: { open: boolean }) => useBotHostNewChatAgents(ivy, open),
+    ({ open }: { open: boolean }) => useSharedBotOwnerAgents(ivy, true, open),
     { initialProps: { open: true } }
   )
   await waitFor(() => expect(mocks.call).toHaveBeenCalledTimes(1))

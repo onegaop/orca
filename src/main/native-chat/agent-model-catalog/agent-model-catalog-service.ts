@@ -10,7 +10,6 @@ import { createAgentModelCatalogRefreshes } from './agent-model-catalog-refresh'
 import { createAgentModelCatalogLiveListings } from './agent-model-catalog-live-listings'
 import { prewarmAgentModelCatalog } from './agent-model-catalog-prewarm'
 import { agentModelCatalogSessionPeek } from './agent-model-catalog-session-peek'
-import { createAgentModelCatalogInitializeRefresh } from './agent-model-catalog-initialize-refresh'
 
 import type {
   AgentModelCatalogServiceDeps,
@@ -94,7 +93,6 @@ export function createAgentModelCatalogService(
   }
   return {
     captureRead,
-    refreshInitializeOnly: createAgentModelCatalogInitializeRefresh(deps, lifetime.signal),
     snapshot: (params) => {
       flush(params)
       return snapshot(params)

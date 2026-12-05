@@ -9,10 +9,8 @@ import {
 } from '../../../shared/agent-launch/custom-acp/custom-acp-agent'
 import { customAcpLaunchSpec } from './custom-acp-launch-spec'
 import { setConfiguredAgentLabelSource } from '../../../shared/agent-status/presentation/agent-type-label'
-import { acpAcceptsSystemPrompt } from '../capabilities/acp-system-prompt-support'
-import type { InitializeResponse } from '../generated/acp-protocol.generated'
 
-type Entry = { agent: CustomAcpAgent; spec: AcpLaunchSpec; acceptsBotInstructions?: boolean }
+type Entry = { agent: CustomAcpAgent; spec: AcpLaunchSpec }
 
 const entries = new Map<string, Entry>()
 const listeners = new Set<() => void>()
@@ -36,7 +34,6 @@ export function syncCustomAcpAgents(saved: unknown): void {
     } else if (!sameAgent(entry.agent, agent)) {
       Object.assign(entry.spec, customAcpLaunchSpec(agent))
       entry.agent = agent
-      delete entry.acceptsBotInstructions
       changed = true
     }
   }
@@ -67,28 +64,8 @@ export function customAcpAgentDisabled(agent: string): boolean {
   return isCustomAcpAgentId(agent) && entries.get(agent)?.agent.disabled === true
 }
 
-export function customAcpAgentHasAccountQuota(agent: string): boolean {
-  const configured = entries.get(agent)?.agent
-  return configured?.accountQuota === true && configured.disabled !== true
-}
-
 export function listCustomAcpAgents(): readonly CustomAcpAgent[] {
   return [...entries.values()].map(({ agent }) => agent)
-}
-
-export function observeCustomAcpSystemPrompt(
-  spec: AcpLaunchSpec,
-  initialized: InitializeResponse
-): void {
-  const entry = entries.get(spec.agent)
-  // A process started before a registration edit cannot vouch for the edited launcher.
-  if (entry?.spec.args === spec.args) {
-    entry.acceptsBotInstructions = acpAcceptsSystemPrompt(initialized)
-  }
-}
-
-export function customAcpAcceptsBotInstructions(agent: string): boolean {
-  return entries.get(agent)?.acceptsBotInstructions === true
 }
 
 export function onCustomAcpAgentsChanged(listener: () => void): () => void {

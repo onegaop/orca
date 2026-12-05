@@ -73,11 +73,12 @@ function useSharedBotMenuRead<T>(
   return answer?.key === key ? answer.value : null
 }
 
-export function useBotHostNewChatAgents(
+export function useSharedBotOwnerAgents(
   bot: Bot | null,
+  shared: boolean,
   menuOpen: boolean
 ): readonly BotNewChatAgent[] | null {
-  return useSharedBotMenuRead(bot, true, menuOpen, '', readSharedBotOwnerAgents)
+  return useSharedBotMenuRead(bot, shared, menuOpen, '', readSharedBotOwnerAgents)
 }
 
 export function useSharedBotHostShells(

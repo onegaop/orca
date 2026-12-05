@@ -115,8 +115,7 @@ async function readBotChatBase(host: BotChatTreeHost, bot: Bot) {
 export async function openEmptyBotChat(
   host: BotChatTreeHost,
   bot: Bot,
-  reusable: (chatId: string) => boolean = () => true,
-  agent: string = bot.agent
+  reusable: (chatId: string) => boolean = () => true
 ): Promise<string | null> {
   const { store, inputs, build } = await readBotChatBase(host, bot)
   const tabbed = new Set((await host.chatTabs(inputs.workspaceId)).map((tab) => tab.sessionId))
@@ -124,7 +123,7 @@ export async function openEmptyBotChat(
     (entry) =>
       entry.empty &&
       (tabbed.has(entry.chatId) || store?.isSessionInBackground?.(entry.chatId) === true) &&
-      store?.getRecord(entry.chatId)?.provider === agent &&
+      store?.getRecord(entry.chatId)?.provider === bot.agent &&
       reusable(entry.chatId)
   )
   return chat?.chatId ?? null

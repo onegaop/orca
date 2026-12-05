@@ -3,25 +3,6 @@ import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-
 
 export const AGENT_LAUNCH_COMMAND_SPECS: CommandSpec[] = [
   {
-    path: ['agent', 'custom-acp', 'register'],
-    summary: 'Register a local ACP executable for native Chat',
-    usage:
-      'orca agent custom-acp register --id custom-acp-<slug> --name <name> --command <executable> [--args-json <array>] [--account-quota] [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id', 'name', 'command', 'args-json', 'account-quota'],
-    booleanFlags: ['account-quota'],
-    notes: [
-      'Run on the execution host. The local Orca CLI registers an executable name on PATH or an absolute path, with Ask approval for new chats.',
-      'Each string in --args-json is a literal argument. Select the registered agent from the workspace new-tab menu.',
-      '--account-quota allows the selected chat’s usage dialog to read this executable with the fixed arguments quota --json.'
-    ]
-  },
-  {
-    path: ['agent', 'custom-acp', 'unregister'],
-    summary: 'Remove a local ACP agent from new native Chats',
-    usage: 'orca agent custom-acp unregister --id custom-acp-<slug> [--json]',
-    allowedFlags: [...GLOBAL_FLAGS, 'id']
-  },
-  {
     path: ['agent', 'launch'],
     summary: 'Start an agent in an existing workspace, as a chat or a terminal',
     usage:

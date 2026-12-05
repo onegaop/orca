@@ -34,8 +34,6 @@ import { withAcpSessionOpen } from '../../launch/acp-instructions'
 import type { AcpStructuredSessionAdapterDeps } from '../acp-structured-session-adapter-deps'
 import { AcpStructuredTurns } from '../../turns/acp-structured-turns'
 import type { AcpStructuredTurnsDeps } from '../../turns/acp-turn-dispatch-contract'
-import { acpAcceptsSystemPrompt } from '../../capabilities/acp-system-prompt-support'
-import { observeCustomAcpSystemPrompt } from '../../custom/custom-acp-agent-registry'
 import { acpNoModelSelected } from '../../turns/acp-model-command'
 import { applyAcpHandshakePermissionMode } from '../../options/acp-live-permission-mode'
 import { bindAcpResumeCursor, completeAcpHandshakeLink } from '../../options/acp-resume-cursor-sync'
@@ -85,10 +83,6 @@ export async function initializeAcpStructuredSession(
   const initialized = await connection.initialize()
   assertStarting()
   observeAcpForkSupport(spec.agent, initialized)
-  observeCustomAcpSystemPrompt(spec, initialized)
-  if (launch.systemPrompt && !acpAcceptsSystemPrompt(initialized)) {
-    throw new Error(`${agentName} does not accept this chat's standing instructions over ACP`)
-  }
   const sessionMetaRefused = Boolean(
     launch.sessionMeta && launch.takesSessionMeta && !launch.takesSessionMeta(initialized)
   )
@@ -113,7 +107,6 @@ export async function initializeAcpStructuredSession(
         })
   const setup = {
     authMethodId,
-    ...(launch.systemPrompt ? { systemPrompt: launch.systemPrompt } : {}),
     ...(spec.authMethodBeforeSession ? { authenticateBeforeSession: true } : {}),
     authMethodUnavailableMessage: spec.authMethodUnavailableMessage,
     resumePreference: spec.resumePreference

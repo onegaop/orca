@@ -5,14 +5,12 @@ import type { InitializeResponse } from '../generated/acp-protocol.generated'
 export type AcpModelDiscovery =
   | {
       kind: 'initialize'
-      allowEmpty?: true
-      manualPreview?: true
       read(
         initialized: InitializeResponse,
         connection: {
           requestSessionFreeExtension(method: string, params: unknown): Promise<unknown>
         }
-      ): Promise<AgentSessionModelOption[] | undefined>
+      ): Promise<AgentSessionModelOption[]>
       listingNamesConfiguredModel: boolean
     }
   | {
@@ -31,8 +29,6 @@ export type AcpModelDiscovery =
 export type AcpSessionModelDiscovery = {
   kind: 'session'
   listingNamesConfiguredModel: boolean
-  /** Prefer provider-advertised, session-free choices when available. */
-  readInitializedModels?(initialized: InitializeResponse): AgentSessionModelOption[] | undefined
   /** Providers that copy account data into a listing own its temporary storage and cleanup. */
   createSessionFolder?(dataDirectory: string): Promise<{ path: string; remove(): Promise<void> }>
   /** The agent's listing arguments when its session storage must live in a disposable folder. */

@@ -1,9 +1,4 @@
-import {
-  providerDiagnostic,
-  withProviderDiagnostic
-} from '../../../../shared/agent-session/failures/agent-session-failure'
-import { isCustomAcpAgentId } from '../../../../shared/agent-launch/custom-acp/custom-acp-agent'
-import { AcpAgentError } from '../../transport/acp-errors'
+import { withProviderDiagnostic } from '../../../../shared/agent-session/failures/agent-session-failure'
 import '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { AgentSessionAcquisitionRefusal } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import type { StructuredAgentSessionAdapter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
@@ -47,19 +42,6 @@ export async function openAcpStart(
     })
   } catch (error) {
     if (child) {
-      if (
-        isCustomAcpAgentId(child.spec.agent) &&
-        error instanceof AcpAgentError &&
-        error.code === -32602
-      ) {
-        withProviderDiagnostic(
-          error,
-          providerDiagnostic(
-            'Check the custom ACP launcher arguments and any required project setting.',
-            'person'
-          )
-        )
-      }
       withAcpStartupDiagnostic(error, child.connection, child.spec.dialect)
     }
     throw acpStartFailure(error, child?.connection.exited === true && !child.closeRequested)

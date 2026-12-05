@@ -122,7 +122,6 @@ export function pairedBotThreadOpenDeps(
 type DesktopInteractionOptions = {
   target?: RuntimeClientTarget
   deps?: StructuredSessionOpenAdapterDeps
-  signal?: AbortSignal
   current?: () => boolean
   locate?: StructuredSessionOpenDeps['locate']
   initialize?: () => boolean
@@ -158,18 +157,7 @@ export async function openDesktopStructuredSessionInteraction(
     options.onError?.()
     throw error
   }
-  const signal = options.signal
-  const deps =
-    options.deps ??
-    (signal
-      ? {
-          ...defaultDeps,
-          current: () => !signal.aborted,
-          signal,
-          reveal: (target: Parameters<typeof revealStructuredSession>[0]) =>
-            revealStructuredSession({ ...target, signal })
-        }
-      : defaultDeps)
+  const deps = options.deps ?? defaultDeps
   const key = deps.signal
     ? undefined
     : historyChatOpenKey(source, executionHostIdForStructuredTarget(owner))

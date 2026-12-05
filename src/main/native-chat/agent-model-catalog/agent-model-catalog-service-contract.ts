@@ -41,10 +41,6 @@ export type AgentModelCatalogService = {
   demand: (params: AgentModelCatalogReadParams) => Promise<void>
   /** Explicitly resolves saved scope without listing or refreshing the environment. */
   prepareSaved: (params: AgentModelCatalogReadParams) => Promise<AgentSessionModelCatalogResult>
-  refreshInitializeOnly?: (
-    agent: string,
-    signal?: AbortSignal
-  ) => Promise<AgentSessionModelCatalogResult>
   captureSource: (
     record: Pick<AgentSessionRecord, 'provider' | 'location'>
   ) => AgentModelCatalogSource

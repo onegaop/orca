@@ -27,9 +27,7 @@ export function useNativeChatComposerCatalog(
   const compactInstructions = structuredTransport?.compactInstructions
   const interactionModeSupported =
     structuredTransport?.optionSnapshot.some((entry) => entry.id === 'interactionMode') === true
-  const accountUsage = structuredTransport?.accountUsage?.accountQuota
-    ? 'quota'
-    : structuredTransport?.accountUsage !== undefined
+  const accountUsage = structuredTransport?.accountUsage !== undefined
   const mcpPanel = structuredTransport?.mcpPanel !== undefined
   const fork = structuredTransport?.fork !== undefined
   const sideChat = structuredTransport?.sideChat !== undefined

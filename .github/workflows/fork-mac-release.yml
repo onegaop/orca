@@ -230,18 +230,12 @@ jobs:
       - name: Verify macOS entitlements
         run: pnpm verify:macos-entitlements
 
-      - name: Build native helpers & Orca Inbox
-        id: inbox
+      - name: Build native helpers
         shell: bash
         run: |
           set -euo pipefail
           pnpm run build:native
           pnpm run verify:computer-native
-          swift test --disable-sandbox --package-path native/orca-inbox-macos
-          pnpm run build:orca-inbox-macos
-          inbox_ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 'native/orca-inbox-macos/.build/release/Orca Inbox.app/Contents/Info.plist')"
-          echo "version=$inbox_ver" >>"$GITHUB_OUTPUT"
-          echo "Built Orca Inbox v$inbox_ver"
 
       - name: Build desktop, CLI, web, and mobile-web assets
         env:
@@ -255,14 +249,10 @@ jobs:
           ORCA_LOCAL_BUILD_VERSION: ${{ needs.resolve.outputs.version }}
           ORCA_BUILD_COMMIT: ${{ needs.resolve.outputs.commit_short }}
           ORCA_PACKAGE_OUTPUT_DIR: ${{ runner.temp }}/orca-release-out
-          INBOX_VERSION: ${{ steps.inbox.outputs.version }}
         run: |
           set -euo pipefail
           rm -rf "$ORCA_PACKAGE_OUTPUT_DIR"
           mkdir -p "$ORCA_PACKAGE_OUTPUT_DIR"
-          ditto -c -k --sequesterRsrc --keepParent \
-            "native/orca-inbox-macos/.build/release/Orca Inbox.app" \
-            "$ORCA_PACKAGE_OUTPUT_DIR/Orca-Inbox-${INBOX_VERSION}-arm64-mac.zip"
           pnpm exec electron-builder \
             --config config/scripts/desktop-distribution/macos/fork-arm64-builder-config.cjs \
             --mac --arm64 --publish never
@@ -286,7 +276,6 @@ jobs:
         env:
           OUT: ${{ runner.temp }}/orca-release-out
           VERSION: ${{ needs.resolve.outputs.version }}
-          INBOX_VERSION: ${{ steps.inbox.outputs.version }}
           SIGNING_FINGERPRINT: ${{ steps.sign.outputs.fingerprint }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
@@ -296,19 +285,14 @@ jobs:
             exit 1
           fi
           codesign --verify --deep --strict "$OUT/mac-arm64/Orca.app"
-          codesign --verify --deep --strict "$OUT/mac-arm64/Orca.app/Contents/Resources/Orca Inbox.app"
           if [[ -n "$SIGNING_FINGERPRINT" ]]; then
             requirement="-R=certificate leaf = H\"$SIGNING_FINGERPRINT\""
             codesign --verify --strict "$requirement" "$OUT/mac-arm64/Orca.app"
-            codesign --verify --strict "$requirement" "$OUT/mac-arm64/Orca.app/Contents/Resources/Orca Inbox.app"
-            codesign --verify --strict "$requirement" "native/orca-inbox-macos/.build/release/Orca Inbox.app"
-            echo "Signing certificate $SIGNING_FINGERPRINT verified for Orca and both Orca Inbox bundles."
+            echo "Signing certificate $SIGNING_FINGERPRINT verified for Orca."
           fi
 
           app_ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$OUT/mac-arm64/Orca.app/Contents/Info.plist")"
-          bundled_inbox_ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$OUT/mac-arm64/Orca.app/Contents/Resources/Orca Inbox.app/Contents/Info.plist")"
           test "$app_ver" = "$VERSION"
-          test "$bundled_inbox_ver" = "$INBOX_VERSION"
 
           grep -q 'owner: onegaop' "$OUT/mac-arm64/Orca.app/Contents/Resources/app-update.yml"
           grep -q 'repo: orca' "$OUT/mac-arm64/Orca.app/Contents/Resources/app-update.yml"
@@ -355,7 +339,6 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
-          INBOX_VERSION: ${{ steps.inbox.outputs.version }}
           PREV_TAG: ${{ needs.resolve.outputs.prev_tag }}
           CUSTOM_NOTES: ${{ inputs.notes }}
           SIGNED: ${{ steps.sign.outputs.signed }}
@@ -383,8 +366,7 @@ jobs:
               echo ""
               echo "### 产物说明"
               echo "- \`orca-macos-x64.dmg\` / \`Orca-${VERSION}-mac.zip\`：Intel Mac 主安装包与自动更新包（签名方式：${sign_label}，未公证；从旧版 ad-hoc 升级需先手动安装 DMG 一次，后续支持应用内自动更新）。"
-              echo "- \`orca-macos-arm64.dmg\` / \`Orca-${VERSION}-arm64-mac.zip\`：Apple Silicon 主安装包与自动更新包（内置 Orca Inbox ${INBOX_VERSION}，签名方式：${sign_label}）。"
-              echo "- \`Orca-Inbox-${INBOX_VERSION}-arm64-mac.zip\`：独立版 Orca Inbox（v${INBOX_VERSION}）。"
+              echo "- \`orca-macos-arm64.dmg\` / \`Orca-${VERSION}-arm64-mac.zip\`：Apple Silicon 主安装包与自动更新包（签名方式：${sign_label}）。"
               echo "- \`latest-mac.yml\` 与 \`.blockmap\`：桌面端自动更新清单与差分块索引。"
             } >"$notes_file"
           fi
@@ -401,7 +383,6 @@ jobs:
             ${{ runner.temp }}/orca-release-out/Orca-${{ needs.resolve.outputs.version }}-arm64-mac.zip.blockmap
             ${{ runner.temp }}/orca-release-out/orca-macos-arm64.dmg
             ${{ runner.temp }}/orca-release-out/orca-macos-arm64.dmg.blockmap
-            ${{ runner.temp }}/orca-release-out/Orca-Inbox-${{ steps.inbox.outputs.version }}-arm64-mac.zip
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
@@ -474,13 +455,7 @@ jobs:
           else
             [[ "$(gh api "repos/$repo/commits/$TAG" --jq .sha)" == "$SOURCE_SHA" ]]
           fi
-          shopt -s nullglob
           arm64_assets=release/arm64/orca-release-out
-          inbox=("$arm64_assets"/Orca-Inbox-*-arm64-mac.zip)
-          if [[ "${#inbox[@]}" -ne 1 ]]; then
-            echo "::error::Expected one Orca Inbox ZIP in $arm64_assets; found ${#inbox[@]}."
-            exit 1
-          fi
           node config/scripts/desktop-distribution/macos/merge-fork-mac-update-manifests.mjs \
             --version "$VERSION" \
             --arm64-dir "$arm64_assets" \
@@ -492,7 +467,6 @@ jobs:
             "$arm64_assets/Orca-${VERSION}-arm64-mac.zip.blockmap"
             "$arm64_assets/orca-macos-arm64.dmg"
             "$arm64_assets/orca-macos-arm64.dmg.blockmap"
-            "${inbox[0]}"
             "release/intel/Orca-${VERSION}-mac.zip"
             "release/intel/Orca-${VERSION}-mac.zip.blockmap"
             "release/intel/orca-macos-x64.dmg"

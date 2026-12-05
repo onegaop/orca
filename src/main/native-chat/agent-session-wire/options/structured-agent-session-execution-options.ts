@@ -25,10 +25,6 @@ export function captureStructuredExecutionOptions(
           ...(saved.interactionMode ? { interactionMode: saved.interactionMode } : {}),
           ...selection
         }
-  // Only a send's explicit selection can carry this action, never a stored preference or launch.
-  if (!selection?.projectModelChange || selection.projectModelChange !== candidate.model) {
-    delete candidate.projectModelChange
-  }
   // A missing Fast pick has a definite baseline on hosts that offer it.
   if (
     candidate.fastMode === undefined &&
@@ -51,9 +47,7 @@ export function captureStructuredExecutionOptions(
     ctx.agents,
     ctx.agent,
     Object.fromEntries(
-      Object.entries(options).filter(
-        ([key]) => key !== 'projectModelChange' && !(ctx.agent === 'codex' && key === 'fastMode')
-      )
+      Object.entries(options).filter(([key]) => !(ctx.agent === 'codex' && key === 'fastMode'))
     )
   )
   return refusal ? { refusal } : { options }

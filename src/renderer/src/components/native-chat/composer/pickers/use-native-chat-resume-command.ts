@@ -28,7 +28,7 @@ const MCP_DRAFT = /^\/mcp\s*$/i
 /** Orca’s /resume, /usage and /fork rows in this app’s words. */
 export function withNativeChatResumeCommand(
   commands: readonly SlashCommandSuggestion[],
-  accountUsage: boolean | 'quota' = false,
+  accountUsage = false,
   fork = false,
   t: Translate = translate
 ): SlashCommandSuggestion[] {
@@ -37,16 +37,10 @@ export function withNativeChatResumeCommand(
     resumeArgumentHint: t('components.native-chat.resumeCommand.argumentHint', '[search]'),
     ...(accountUsage
       ? {
-          usage:
-            accountUsage === 'quota'
-              ? t(
-                  'components.native-chat.usage.quota.description',
-                  'Show this agent’s monthly account quota'
-                )
-              : t(
-                  'components.native-chat.usage.description',
-                  'Show usage for this chat’s Codex account'
-                )
+          usage: t(
+            'components.native-chat.usage.description',
+            'Show usage for this chat’s Codex account'
+          )
         }
       : {}),
     ...(fork

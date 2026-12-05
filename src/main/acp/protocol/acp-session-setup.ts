@@ -139,8 +139,7 @@ export async function setupAcpSession(
         if (server.type === 'sse') {
           return capabilities?.mcpCapabilities?.sse === true
         }
-        // Stdio is ACP v1's baseline. Partial bridges can explicitly decline that baseline.
-        return !('command' in server) || capabilities?._meta?.['orca.dev/mcpStdio'] !== false
+        return true
       })
     }
     if (sessionId === undefined) {

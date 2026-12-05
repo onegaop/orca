@@ -28,7 +28,6 @@ import type { ActiveOption } from './tab-create-entry-active-option'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
 import { AgentLaunchSetupButton } from '../../agent/AgentLaunchSetupButton'
 import type { AgentPickerDraft } from '../../../../../shared/agent-launch/picker/agent-launch-picker'
-import { isCustomAcpAgentId } from '../../../../../shared/agent-launch/custom-acp/custom-acp-agent'
 
 export const RESULT_LISTBOX_ID = 'tab-create-entry-results'
 
@@ -347,12 +346,7 @@ function getActionPresentation(
       ]
         .filter(Boolean)
         .join(' · '),
-      icon: (
-        <AgentIcon
-          agent={isCustomAcpAgentId(option.option.agent) ? null : option.option.agent}
-          size={14}
-        />
-      ),
+      icon: <AgentIcon agent={option.option.agent} size={14} />,
       label:
         labelOverride ?? t('auto.components.tab.bar.TabBarCreateEntry.b27864279e', 'Launch agent'),
       showDetail: true
