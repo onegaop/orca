@@ -22,6 +22,7 @@ export default function TabGroupSplitLayout({
   isWorktreeFocused?: boolean
   touchesWindowTop?: boolean
 }): React.JSX.Element {
+  const isTeammateView = isPersonWorkspaceKey(worktreeId)
   return (
     <WorkspaceTabDragLayer worktreeId={worktreeId} enabled={isWorktreeActive}>
       {({ isTabDragActive, hoveredTabInsertion, setDragRootNode }) => (
@@ -31,7 +32,7 @@ export default function TabGroupSplitLayout({
           className="workspace-sidebar-seam flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden border-l border-worktree-sidebar-border"
         >
           {/* A teammate's workspace: one row across every strip says whose it is, and drags the window. */}
-          {isPersonWorkspaceKey(worktreeId) ? (
+          {isTeammateView ? (
             isWorktreeActive ? (
               <TeammateViewingRow view={worktreeId} />
             ) : null
@@ -54,12 +55,10 @@ export default function TabGroupSplitLayout({
               rootTouchesTopEdge={touchesWindowTop}
             />
           </div>
-          {isWorktreeActive && !isPersonWorkspaceKey(worktreeId) ? (
+          {isWorktreeActive && !isTeammateView ? (
             <CurrentSideChatPanePlacement worktreeId={worktreeId} />
           ) : null}
-          {isWorktreeActive && !isPersonWorkspaceKey(worktreeId) ? (
-            <BotHomeChat workspaceId={worktreeId} />
-          ) : null}
+          {isWorktreeActive && !isTeammateView ? <BotHomeChat workspaceId={worktreeId} /> : null}
         </div>
       )}
     </WorkspaceTabDragLayer>
