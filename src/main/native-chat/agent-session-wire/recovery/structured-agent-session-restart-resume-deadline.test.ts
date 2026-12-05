@@ -67,6 +67,7 @@ async function createRestartHarness(input: {
   answerWaitMs: number
   fastDispatchedTimeout?: true
   onPublishStatus?: (sessionId: string, phase: string | undefined) => void
+  beforeVerdictWait?: () => Promise<void>
 }) {
   const root = await mkdtemp(join(tmpdir(), 'orca-restart-deadline-'))
   roots.push(root)
@@ -199,7 +200,7 @@ async function createRestartHarness(input: {
   openSettlements.push(settlement)
 
   let activeSettlementWaits = 0
-  const settlementWaitSessions = new Set<string>()
+  let peakSettlementWaits = 0
 
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: candidate eligibility checks only provider support via supportsRecord/supports.
   const adapter = {
@@ -305,9 +306,12 @@ async function createRestartHarness(input: {
           value: { clientMessageId, submission: submission! }
         }
       },
-      waitForSendSettlement: (sessionId, clientMessageId, options) => {
+      waitForSendSettlement: async (sessionId, clientMessageId, options) => {
+        if (input.beforeVerdictWait && options.until !== 'handed-over') {
+          await input.beforeVerdictWait()
+        }
         activeSettlementWaits += 1
-        settlementWaitSessions.add(sessionId)
+        peakSettlementWaits = Math.max(peakSettlementWaits, activeSettlementWaits)
         return settlement
           .wait(
             sessionId,
@@ -360,7 +364,7 @@ async function createRestartHarness(input: {
     publishedPhases,
     handedOverSessions,
     activeSettlementWaits: () => activeSettlementWaits,
-    settlementWaitSessions
+    peakSettlementWaits: () => peakSettlementWaits
   }
 }
 
@@ -587,13 +591,22 @@ describe('restart resume bounded post-handover deadline invariants', () => {
   })
 
   it('clears SendSettlement waiters to zero at deadline, clears deadline timers on early completion, and skips empty capsule writes', async () => {
-    // Part 1: deadline aborts all stuck waiters and skips empty completeResume.
+    // Wait for both handovers before starting the real verdict timers.
+    const verdictsReady = Promise.withResolvers<void>()
+    let readyVerdicts = 0
     const stuckHarness = await createRestartHarness({
       sessions: [
         { sessionId: 'chat-stuck-a', behavior: 'hang' },
         { sessionId: 'chat-stuck-b', behavior: 'hang' }
       ],
-      answerWaitMs: 120
+      answerWaitMs: 120,
+      beforeVerdictWait: () => {
+        readyVerdicts += 1
+        if (readyVerdicts === 2) {
+          verdictsReady.resolve()
+        }
+        return verdictsReady.promise
+      }
     })
     const stuckSetTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
     const stuckClearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
@@ -602,7 +615,7 @@ describe('restart resume bounded post-handover deadline invariants', () => {
 
     await stuckHarness.restartResume.continueAfterRestart(undefined, 'owner-stuck')
 
-    expect(stuckHarness.settlementWaitSessions).toEqual(new Set(['chat-stuck-a', 'chat-stuck-b']))
+    expect(stuckHarness.peakSettlementWaits()).toBeGreaterThanOrEqual(2)
     expect(stuckHarness.activeSettlementWaits()).toBe(0)
     const probeReads = vi.fn()
     const probeJournal: SendSettlementJournal = {
