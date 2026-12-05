@@ -94,7 +94,7 @@ function VerticalTabBar({
       runtime,
       actions: itemActions,
       dropIndicatorByVisibleId: strip.dropIndicatorByVisibleId,
-      includeTopTabBorder: false,
+      disambiguatedTerminalTitles: itemProjection.disambiguatedTerminalTitles,
       activeClientHostedBrowserRowId,
       segments,
       itemOffset,
@@ -176,7 +176,6 @@ function VerticalTabBar({
                         worktreeId={worktreeId}
                         groupId={runtime.resolvedGroupId}
                         groupActiveTabId={props.groupActiveTabId ?? null}
-                        includeTopTabBorder={false}
                       />
                     ) : null}
                   </TabStripTooltipProvider>

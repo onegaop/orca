@@ -117,7 +117,7 @@ export function renderFloatingTerminalPanelSurface(
         {({ isTabDragActive, hoveredTabInsertion, setDragRootNode }) => (
           <div
             ref={setDragRootNode}
-            className="relative flex h-full w-full min-h-0 flex-col overflow-hidden rounded-lg border border-floating-border bg-card"
+            className="relative flex h-full w-full min-h-0 flex-col overflow-hidden rounded-lg border border-floating-border bg-card [--app-canvas:var(--bg-titlebar,var(--tab-bar,var(--card)))] [--tab-dock-base:var(--card)]"
             onPointerDown={handleDragStart}
             onPointerMove={handleDragMove}
             onPointerUp={handleDragEnd}
@@ -126,7 +126,7 @@ export function renderFloatingTerminalPanelSurface(
           >
             {!hasVisibleFloatingTabs && (
               <div
-                className="flex h-(--workspace-tab-row-height) shrink-0 justify-end border-b border-border bg-tab-bar"
+                className="flex h-(--app-header-height) shrink-0 justify-end bg-app-canvas"
                 data-floating-terminal-shortcut-surface
               >
                 {panelControls}
@@ -134,7 +134,7 @@ export function renderFloatingTerminalPanelSurface(
             )}
 
             <div
-              className="relative min-h-0 flex-1 overflow-hidden bg-background"
+              className="relative min-h-0 flex-1 overflow-hidden bg-app-canvas"
               data-contextual-tour-target={
                 hasVisibleFloatingTabs ? 'floating-workspace-surface' : undefined
               }

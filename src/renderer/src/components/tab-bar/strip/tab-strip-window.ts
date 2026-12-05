@@ -1,22 +1,31 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { TAB_STRIP_GAP_PX, TAB_STRIP_INSET_PX } from './tab-strip-pill-metrics'
 import { findTabStripSlot } from './tab-strip-slot-geometry'
-import { VERTICAL_TAB_ROW_PX } from './tab-width-rules'
+import { TAB_PILL_MIN_WIDTH_PX, VERTICAL_TAB_ROW_PX } from './tab-width-rules'
 
-/** Overflowing tabs sit at their 144px minimum (tab-width-rules.ts), so unmounted runs need no measuring. */
-export const TAB_STRIP_WINDOW_SLOT_PX = 144
+/** Overflowing tabs sit at their minimum width (tab-width-rules.ts), so unmounted runs need no measuring. */
+export const TAB_STRIP_WINDOW_SLOT_PX = TAB_PILL_MIN_WIDTH_PX
+const TAB_STRIP_WINDOW_STRIDE_PX = TAB_STRIP_WINDOW_SLOT_PX + TAB_STRIP_GAP_PX
 /** Below this every tab renders; at this count the minimum widths alone overflow any pane. */
 export const TAB_STRIP_WINDOW_MIN_TABS = 100
 // Snap range edges so scrolling re-renders once per block of tabs, not per frame.
 const WINDOW_BLOCK = 16
 
+/** Width of a spacer standing in for `slotCount` unmounted tabs; flex gap supplies the two outer gaps. */
+export function computeTabStripGapWidthPx(slotCount: number, axis: TabStripAxis = 'x'): number {
+  if (slotCount <= 0) {
+    return 0
+  }
+  if (axis === 'y') {
+    return slotCount * VERTICAL_TAB_ROW_PX
+  }
+  return slotCount * TAB_STRIP_WINDOW_SLOT_PX + (slotCount - 1) * TAB_STRIP_GAP_PX
+}
+
 export type TabStripRange = { start: number; end: number }
 
 /** The top strip scrolls along x; the left vertical tab list scrolls fixed-height rows along y. */
 export type TabStripAxis = 'x' | 'y'
-
-export function tabStripWindowSlotPx(axis: TabStripAxis): number {
-  return axis === 'y' ? VERTICAL_TAB_ROW_PX : TAB_STRIP_WINDOW_SLOT_PX
-}
 
 export type TabStripSegment =
   | { kind: 'tabs'; start: number; end: number }
@@ -27,13 +36,15 @@ export function computeTabStripRange(
   count: number,
   scrollOffset: number,
   viewportSize: number,
-  slotPx = TAB_STRIP_WINDOW_SLOT_PX
+  axis: TabStripAxis = 'x'
 ): TabStripRange | null {
   if (count < TAB_STRIP_WINDOW_MIN_TABS) {
     return null
   }
-  const perView = Math.max(1, Math.ceil(viewportSize / slotPx))
-  const first = Math.floor(Math.max(0, scrollOffset) / slotPx)
+  const stride = axis === 'y' ? VERTICAL_TAB_ROW_PX : TAB_STRIP_WINDOW_STRIDE_PX
+  const inset = axis === 'y' ? 0 : TAB_STRIP_INSET_PX
+  const perView = Math.max(1, Math.ceil(viewportSize / stride))
+  const first = Math.floor(Math.max(0, scrollOffset - inset) / stride)
   const start = Math.max(0, Math.floor((first - perView) / WINDOW_BLOCK) * WINDOW_BLOCK)
   const end = Math.min(count, Math.ceil((first + 2 * perView) / WINDOW_BLOCK) * WINDOW_BLOCK)
   return { start, end: Math.max(end, Math.min(count, start + WINDOW_BLOCK)) }
@@ -119,7 +130,7 @@ export function useTabStripWindowState(
     const update = (focusTarget: EventTarget | null = document.activeElement): void => {
       const range =
         axis === 'y'
-          ? computeTabStripRange(count, el.scrollTop, el.clientHeight, VERTICAL_TAB_ROW_PX)
+          ? computeTabStripRange(count, el.scrollTop, el.clientHeight, 'y')
           : computeTabStripRange(count, el.scrollLeft, el.clientWidth)
       // Why read focus with the range: the first windowed render must already keep a focused tab (a rename) mounted.
       const focusedSlotId = slotIdOf(el, focusTarget)
@@ -211,10 +222,10 @@ function unmountedSlotLeft(strip: HTMLElement, index: number): number {
     if (index >= start && index < Number(gap.dataset.tabStripGapEnd)) {
       const gapLeft =
         gap.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft
-      return gapLeft + (index - start) * TAB_STRIP_WINDOW_SLOT_PX
+      return gapLeft + (index - start) * TAB_STRIP_WINDOW_STRIDE_PX
     }
   }
-  return index * TAB_STRIP_WINDOW_SLOT_PX
+  return TAB_STRIP_INSET_PX + index * TAB_STRIP_WINDOW_STRIDE_PX
 }
 
 /** Scroll the first opened tab a windowed strip hasn't mounted into view by its index; false when none. */
@@ -234,10 +245,10 @@ export function revealFirstUnmountedTabStripSlot(
     }
     const left = unmountedSlotLeft(strip, index)
     const right = left + TAB_STRIP_WINDOW_SLOT_PX
-    if (left < strip.scrollLeft) {
-      strip.scrollLeft = left
-    } else if (right > strip.scrollLeft + strip.clientWidth) {
-      strip.scrollLeft = right - strip.clientWidth
+    if (left < strip.scrollLeft + TAB_STRIP_INSET_PX) {
+      strip.scrollLeft = Math.max(0, left - TAB_STRIP_INSET_PX)
+    } else if (right > strip.scrollLeft + strip.clientWidth - TAB_STRIP_INSET_PX) {
+      strip.scrollLeft = right + TAB_STRIP_INSET_PX - strip.clientWidth
     }
     return true
   }

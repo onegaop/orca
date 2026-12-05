@@ -5,6 +5,7 @@ import type { AppState } from '../../store/types'
 import { TabGroupHeaderStrip } from './panel/TabGroupHeaderStrip'
 import { TabGroupBodyRow } from './panel/TabGroupBodyRow'
 import { useTabStripPosition } from '../tab-bar/vertical/TabStripPositionMenu'
+import { tabGroupPaneFrameAttributes } from './panel/tab-group-frame'
 import { getTabPaneBodyDroppableId } from './drag/useTabDragSplit'
 import type { HoveredTabInsertion } from './drag/tab-insertion'
 import { tabGroupBodyAnchorName } from './retained-pane/tab-group-body-anchor'
@@ -18,7 +19,6 @@ import {
 } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { isStructuredTab } from '../../../../shared/agent-session/view/structured-agent-session-tab'
 import { useEditorGroupFileDropOwner } from '../editor/file-drop/use-editor-group-file-drop-owner'
-import { UNFOCUSED_SPLIT_GROUP_OPACITY } from './panel/split-group-dim'
 import { useBotForWorkspace } from '../bots/bot-workspace'
 import { BotPausedBanner } from '../bots/BotPausedBanner'
 import { useWindowBackdropActive } from '@/app-shell/appearance/window-backdrop'
@@ -117,10 +117,6 @@ export default function TabGroupPanel({
   hasSplitGroups,
   hostChrome,
   markdownAnnotationsEnabled = true,
-  touchesRightEdge,
-  touchesLeftEdge,
-  suppressLeftBorder = false,
-  suppressRightBorder = false,
   touchesTopRight,
   reserveClosedExplorerToggleSpace,
   reserveCollapsedSidebarHeaderSpace,
@@ -135,10 +131,6 @@ export default function TabGroupPanel({
   hostChrome: TabGroupHostChrome
   /** Off for scratch workspaces (the floating panel) whose markdown is not a review surface. */
   markdownAnnotationsEnabled?: boolean
-  touchesRightEdge: boolean
-  touchesLeftEdge: boolean
-  suppressLeftBorder?: boolean
-  suppressRightBorder?: boolean
   touchesTopRight: boolean
   reserveClosedExplorerToggleSpace: boolean
   reserveCollapsedSidebarHeaderSpace: boolean
@@ -241,22 +233,14 @@ export default function TabGroupPanel({
     () => ({ anchorName: bodyAnchorName }) as React.CSSProperties,
     [bodyAnchorName]
   )
-  const splitFocusStyle =
-    hasSplitGroups && !isFocused && !backdropActive
-      ? { opacity: UNFOCUSED_SPLIT_GROUP_OPACITY }
-      : undefined
 
   return (
     <div
-      // Why: store focus, not DOM focus, so clicking the sidebar or a dialog keeps the active tab's underline.
+      // Store focus keeps pill selection stable while a sidebar or dialog owns DOM focus.
       data-unfocused-split-group={hasSplitGroups && !isFocused ? '' : undefined}
       data-split-group={hasSplitGroups ? '' : undefined}
-      className={`group/tab-group relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden${
-        hasSplitGroups
-          ? ` ${touchesLeftEdge || suppressLeftBorder ? '' : 'border-l'} ${touchesRightEdge || suppressRightBorder ? '' : 'border-r'} border-border`
-          : ''
-      }`}
-      style={splitFocusStyle}
+      {...tabGroupPaneFrameAttributes(hasSplitGroups)}
+      className="group/tab-group relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
       onPointerDown={focusGroup}
       // Why: keyboard/AT focus can enter a split group without a pointer event.
       onFocusCapture={focusGroup}
@@ -265,10 +249,7 @@ export default function TabGroupPanel({
       {mountAttachedStrip ? (
         <TabGroupHeaderStrip {...stripProps} />
       ) : (
-        <div
-          className="h-(--workspace-tab-row-height) shrink-0 border-b border-border bg-tab-bar"
-          aria-hidden="true"
-        />
+        <div className="h-(--app-header-height) shrink-0" aria-hidden="true" />
       )}
 
       {bot?.paused ? <BotPausedBanner bot={bot} /> : null}

@@ -3,9 +3,8 @@ import { TabHoverCard } from '../strip/TabHoverCard'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ClientHostedBrowserRow } from '../../../../../shared/browser/client-hosting/client-hosted-browser-rows'
 import {
-  getActiveTabIndicatorClasses,
-  getTabRootStateClasses,
-  getTabStripBorderClasses
+  VERTICAL_ACTIVE_TAB_INDICATOR_CLASSES,
+  getTabRootStateClasses
 } from '../strip/drop-indicator'
 import {
   describeClientHostedBrowserRowHost,
@@ -20,17 +19,13 @@ import { useTabStripOrientation } from '../strip/tab-strip-orientation'
 export default function ClientHostedBrowserTab({
   row,
   isActive,
-  hasTabsToRight,
   onActivate,
-  onClose,
-  includeTopTabBorder = true
+  onClose
 }: {
   row: ClientHostedBrowserRow
   isActive: boolean
-  hasTabsToRight: boolean
   onActivate: () => void
   onClose: () => void
-  includeTopTabBorder?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const slotProps = useTabStripSlotProps(row.browserPageId, isActive)
@@ -53,7 +48,7 @@ export default function ClientHostedBrowserTab({
           role={orientation === 'vertical' ? 'tab' : undefined}
           aria-selected={orientation === 'vertical' ? isActive : undefined}
           tabIndex={orientation === 'vertical' ? (isActive ? 0 : -1) : undefined}
-          className={`w-full group relative flex h-full cursor-pointer select-none items-center px-1.5 text-xs outline-none focus:outline-none focus-visible:outline-none ${getTabStripBorderClasses(hasTabsToRight, { includeTopBorder: includeTopTabBorder, orientation })} ${getTabRootStateClasses(isActive, orientation)}`}
+          className={`w-full group relative flex cursor-pointer select-none items-center text-xs ${getTabRootStateClasses(isActive, orientation)}`}
           onPointerDown={onActivate}
           onMouseDown={(event) => {
             if (event.button === 1) {
@@ -69,7 +64,9 @@ export default function ClientHostedBrowserTab({
             }
           }}
         >
-          {isActive && <span className={getActiveTabIndicatorClasses(orientation)} aria-hidden />}
+          {isActive && orientation === 'vertical' && (
+            <span className={VERTICAL_ACTIVE_TAB_INDICATOR_CLASSES} aria-hidden />
+          )}
           <PageIcon
             className={`mr-1 size-3 shrink-0 ${loading ? 'motion-safe:animate-spin' : ''} ${row.hostAbsent ? 'text-muted-foreground' : 'text-blue-500'}`}
             aria-hidden

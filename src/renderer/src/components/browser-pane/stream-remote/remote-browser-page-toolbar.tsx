@@ -160,6 +160,8 @@ export function RemoteBrowserPageToolbar({
           loadFailed={loadErrorCode !== null}
         />
       }
+      reloadLabel={stopHardReloadSupported ? reloadLabels.reloadButtonLabel : undefined}
+      reloadShowsStop={stopHardReloadSupported && reloadLabels.reloadButtonLabelKind === 'stop'}
       reloadControl={
         stopHardReloadSupported ? (
           <BrowserReloadControl

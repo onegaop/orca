@@ -12,10 +12,9 @@ import type { SortableTabProps } from './sortable-tab-props'
 
 import { useAppStore } from '../../../store/index'
 import {
-  getActiveTabIndicatorClasses,
+  VERTICAL_ACTIVE_TAB_INDICATOR_CLASSES,
   getDropIndicatorClasses,
-  getTabRootStateClasses,
-  getTabStripBorderClasses
+  getTabRootStateClasses
 } from '../strip/drop-indicator'
 import { preventMiddleButtonDefault } from '../strip/middle-button-default-guard'
 import { useSortableTabRename } from './use-sortable-tab-rename'
@@ -30,7 +29,7 @@ import { useTabStripOrientation } from '../strip/tab-strip-orientation'
 import { useTabStripPointerActivation } from '../strip/tab-strip-pointer-activation'
 import { useTabContextMenuOpening } from '../strip/tab-context-menu-opening'
 import { AgentStateAccent } from '@/components/agent/status/AgentStateAccent'
-import { TerminalTabLeadingIcon } from './TerminalTabLeadingIcon'
+import { TabLeadingIcon, type TabLeadingIconSpec } from '../strip/TabLeadingIcon'
 import {
   isTerminalTabActivityLive,
   terminalTabHasUnreadActivity,
@@ -41,7 +40,6 @@ import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-a
 
 import { useNativeChatNamingFailure } from '../session-actions/use-native-chat-naming-failure'
 import { ChatTabMarkedName } from './ChatTabMarkedName'
-import { BOT_HOME_TAB_LABEL_CLASSES, BotHomeTabAccent } from '../../bots/home-chat/BotHomeTabAccent'
 
 import {
   LazyNativeChatNamingErrorBlock,
@@ -52,13 +50,14 @@ import {
 export default function SortableTab(props: SortableTabProps): React.JSX.Element {
   const {
     tab,
+    signalTitle,
     agent: tabAgent,
     unifiedTabId,
     groupId,
     tabCount,
-    hasTabsToRight,
     isActive,
     isPinned,
+    hasTabsToRight,
     isExpanded,
     onActivate,
     onClose,
@@ -66,14 +65,12 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
     onToggleExpand,
     dragData,
     dropIndicator,
-    includeTopTabBorder = true,
     canToggleViewMode = false,
     isChatView = false,
     canSplitTerminal = true,
     nativeChat,
     namingFailure,
     closable = true,
-    sizing = 'terminal',
     canPin = true,
     isBotHome = false,
     canContinueInTerminal = true,
@@ -102,7 +99,7 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
   )
   const { activityStatus, programProgress } = useTerminalTabActivity({
     id: statusTabId,
-    title: tab.title,
+    title: signalTitle ?? tab.title,
     launchAgent: tab.launchAgent
   })
 
@@ -112,13 +109,6 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
   // Why: with a provider icon shown, strip the agent's own leading glyph so the tab doesn't show two icons for one agent.
   const displayTitle =
     tab.customTitle ?? (tabAgent ? stripLeadingAgentTitleDecoration(tab.title) : tab.title)
-
-  // Why: carry the resolved agent into the drag overlay so dragged tabs keep the same glyph without another store lookup.
-  const { attributes, listeners, setNodeRef } = useSortableTabDrag(
-    tab.id,
-    { ...dragData, agent: tabAgent },
-    isActive
-  )
 
   // Why: no transform/transition/opacity so tabs stay anchored during drag, only the insertion bar moves (see TabBar.tsx).
   const {
@@ -156,6 +146,22 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
   const showUnreadActivity =
     hasUnreadActivity && !isEditing && !isTerminalTabActivityLive(activityStatus)
 
+  const leadingIcon: TabLeadingIconSpec = {
+    kind: 'terminal',
+    agent: tabAgent,
+    activityStatus,
+    shell: shellForIcon,
+    showUnreadActivity,
+    progress: programProgress,
+    identity: identityIcon
+  }
+  // Why: carry the tab's resolved leading icon into the drag overlay so dragged tabs match their resting avatar and status.
+  const { attributes, listeners, setNodeRef } = useSortableTabDrag(
+    tab.id,
+    { ...dragData, agent: tabAgent, leadingIcon },
+    isActive
+  )
+
   useEffect(() => {
     const closeMenu = (): void => setMenuOpen(false)
     window.addEventListener(CLOSE_ALL_CONTEXT_MENUS_EVENT, closeMenu)
@@ -183,7 +189,7 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
     disabled: isEditing
   })
   const handleMenuOpenChange = useTabContextMenuOpening(setMenuOpen, retirePendingActivation)
-  const slotProps = useTabStripSlotProps(tab.id, isActive, sizing)
+  const slotProps = useTabStripSlotProps(tab.id, isActive)
   const orientation = useTabStripOrientation()
   const tabTitle = tab.customTitle ?? tab.title
   const titleNode =
@@ -204,7 +210,7 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
       {...attributes}
       aria-selected={orientation === 'vertical' ? isActive : undefined}
       {...dragListeners}
-      className={`${fork || sideChat ? '@container/tab ' : ''}w-full group relative flex items-center h-full px-1.5 text-xs cursor-pointer select-none outline-none focus:outline-none focus-visible:outline-none ${getTabStripBorderClasses(hasTabsToRight, { includeTopBorder: includeTopTabBorder, orientation })} ${getDropIndicatorClasses(dropIndicator ?? null, orientation)} ${getTabRootStateClasses(isActive, orientation)}`}
+      className={`${fork || sideChat ? '@container/tab ' : ''}w-full group relative flex items-center text-xs cursor-pointer select-none ${getDropIndicatorClasses(dropIndicator ?? null, orientation)} ${getTabRootStateClasses(isActive, orientation)}`}
       onDoubleClick={(e) => {
         if (isEditing) {
           return
@@ -235,8 +241,9 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
         }
       }}
     >
-      {isActive && <span className={getActiveTabIndicatorClasses(orientation)} aria-hidden />}
-      {isBotHome && <BotHomeTabAccent />}
+      {isActive && orientation === 'vertical' && (
+        <span className={VERTICAL_ACTIVE_TAB_INDICATOR_CLASSES} aria-hidden />
+      )}
       {showAgentStateAccent && !tab.color && !isEditing && !isBotHome && (
         <AgentStateAccent
           state={terminalTabActivityToAgentDotState(activityStatus)}
@@ -246,17 +253,12 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
       )}
       {showUnreadActivity && (
         // Why: a real DOM child keeps both drop-indicator pseudo-elements free and pointer events reaching the tab.
-        <span aria-hidden className="pointer-events-none absolute inset-0 bg-amber-500/10" />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[calc(var(--radius-md)-1px)] bg-annotation-highlight/10"
+        />
       )}
-      <TerminalTabLeadingIcon
-        agent={tabAgent}
-        activityStatus={activityStatus}
-        shell={shellForIcon}
-        showUnreadActivity={showUnreadActivity}
-        isActive={isActive}
-        progress={programProgress}
-        identity={identityIcon}
-      />
+      <TabLeadingIcon spec={leadingIcon} isActive={isActive} />
       {isEditing ? (
         <Input
           ref={setRenameInputElement}
@@ -283,9 +285,7 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
           spellCheck={false}
         />
       ) : (
-        <span
-          className={`${TAB_LABEL_WIDTH_CLASSES} mr-1 ${isBotHome ? BOT_HOME_TAB_LABEL_CLASSES : ''}`}
-        >
+        <span className={`${TAB_LABEL_WIDTH_CLASSES} mr-1 ${isBotHome ? 'font-semibold' : ''}`}>
           {titleNode}
         </span>
       )}
@@ -355,15 +355,7 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
                     : t('tabHoverCard.terminal', 'Terminal'))
               }
               icon={
-                <TerminalTabLeadingIcon
-                  agent={tabAgent}
-                  activityStatus={activityStatus}
-                  shell={shellForIcon}
-                  showUnreadActivity={false}
-                  isActive
-                  progress={programProgress}
-                  identity={identityIcon}
-                />
+                <TabLeadingIcon spec={{ ...leadingIcon, showUnreadActivity: false }} isActive />
               }
               alert={
                 naming

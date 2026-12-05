@@ -86,7 +86,7 @@ export function TabHoverCard({
         // The vertical list's neighbours sit below a row, so its card opens beside the list.
         side={orientation === 'vertical' ? 'right' : 'bottom'}
         align="start"
-        sideOffset={0}
+        sideOffset={4}
         data-tab-hover-card="true"
         // Why: React bubbles portal events to the tab strip, whose handlers would act on the tab.
         onContextMenu={stopTabStripEvent}
