@@ -1,0 +1,164 @@
+name: Verify Orca upstream dfe8a435
+run-name: Verify frozen merge ac2805a8dc23ba1a0c88e5560699fcc3823a2a20
+on:
+  push:
+    branches: [iron/verify-upstream-20261205-dfe8a435]
+    paths:
+      - .github/workflows/verify-upstream-dfe8a435.yml
+      - .github/orca-upstream-dfe8a435-unit-files.json
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Selected unit files shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_CODE_QUALITY_BASE: 1cf178fe437e0937eb1b0f9d956ba38b88787b47
+      ORCA_CROSS_VERSION_BASELINE_REF: v1.4.332
+      CANDIDATE: ac2805a8dc23ba1a0c88e5560699fcc3823a2a20
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Preserve the exact test inventory from the validation branch
+        run: cp .github/orca-upstream-dfe8a435-unit-files.json "$RUNNER_TEMP/unit-files.json"
+      - uses: actions/checkout@v6
+        with:
+          ref: ac2805a8dc23ba1a0c88e5560699fcc3823a2a20
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+          cache-electron-package: 'false'
+          persist-native-cache: 'false'
+      - name: Verify candidate and run the exact selected files
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE" ]]
+          [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]]
+          [[ "$(pnpm --version)" == 12.18.0 ]]
+          node --disable-warning=ExperimentalWarning -e 'const assert=require("node:assert/strict"), {DatabaseSync}=require("node:sqlite"), db=new DatabaseSync(":memory:"); db.exec("CREATE TABLE lookup (k TEXT PRIMARY KEY)"); for (const key of ["plain", "before\u0000after"]) {db.prepare("INSERT INTO lookup VALUES (?)").run(key); assert.equal(db.prepare("SELECT k FROM lookup WHERE k=?").get(key).k,key)}'
+          pnpm run build:packages
+          node config/scripts/electron-installation/platform-layout/install-electron-package-binary.mjs
+          mkdir -p "$RUNNER_TEMP/evidence"
+          jq -e ".[$SHARD]" "$RUNNER_TEMP/unit-files.json" > "$RUNNER_TEMP/evidence/selected.json"
+          mapfile -t selected < <(jq -r '.[]' "$RUNNER_TEMP/evidence/selected.json")
+          test "${#selected[@]}" -gt 0
+          printf '%s\n' "$CANDIDATE" > "$RUNNER_TEMP/evidence/source.sha"
+          status=0
+          timeout 900 node config/scripts/test-runtime/execution-policy/run-vitest.mjs run "${selected[@]}" \
+            --config config/vitest.config.ts --passWithNoTests --maxWorkers=2 \
+            --reporter=dot --reporter=json --outputFile.json="$RUNNER_TEMP/evidence/unit.json" || status=$?
+          printf '%s\n' "$status" > "$RUNNER_TEMP/evidence/exit-code"
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frozen-unit-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+
+  static:
+    name: Changed-scope checks shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_CODE_QUALITY_BASE: 1cf178fe437e0937eb1b0f9d956ba38b88787b47
+      ORCA_CROSS_VERSION_BASELINE_REF: v1.4.332
+      CANDIDATE: ac2805a8dc23ba1a0c88e5560699fcc3823a2a20
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cp .github/orca-upstream-dfe8a435-static.mjs "$RUNNER_TEMP/static.mjs"
+      - uses: actions/checkout@v6
+        with:
+          ref: ac2805a8dc23ba1a0c88e5560699fcc3823a2a20
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: none
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+          persist-native-cache: 'false'
+      - name: Install mobile dependencies
+        run: pnpm --dir mobile install --frozen-lockfile
+      - name: Prefetch the changed paths from the fork baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --no-renames --raw --abbrev=40 "$ORCA_CODE_QUALITY_BASE" HEAD |
+            awk '$3 !~ /^0+$/ { print $3 }' | sort -u |
+            GIT_NO_LAZY_FETCH=1 git cat-file --batch-check='%(objectname)' |
+            awk '$2 == "missing" { print $1 }' > "$RUNNER_TEMP/missing-baseline.txt"
+          if [[ -s "$RUNNER_TEMP/missing-baseline.txt" ]]; then
+            git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head \
+              --filter=blob:none origin --stdin < "$RUNNER_TEMP/missing-baseline.txt"
+          fi
+      - name: Verify frozen source and run the original selected checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE" ]]
+          [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]]
+          [[ "$(pnpm --version)" == 12.18.0 ]]
+          pnpm run build:packages
+          node "$RUNNER_TEMP/static.mjs"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frozen-static-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: error
+
+  compatibility:
+    name: Older paired clients, migration, and daemon protocol
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      ORCA_BACKGROUND_LAUNCH: '1'
+      ORCA_CROSS_VERSION_BASELINE_REF: v1.4.332
+      CANDIDATE: ac2805a8dc23ba1a0c88e5560699fcc3823a2a20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ac2805a8dc23ba1a0c88e5560699fcc3823a2a20
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Fetch and confirm the pinned upstream migration fixture
+        run: |
+          git fetch --no-tags --filter=blob:none https://github.com/stablyai/orca.git refs/tags/v1.4.199:refs/tags/v1.4.199
+          test "$(git rev-parse 'v1.4.199^{commit}')" = 28957d6004dd191b6f0baff493a9fd3d37405d9d
+      - uses: ./.github/actions/install-node-dependencies
+        with:
+          native-runtime: node
+          cache-pnpm-store: 'false'
+          cache-pnpm-verification: 'false'
+          persist-native-cache: 'false'
+      - name: Check the same release compatibility as PR CI
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          pnpm run build:packages
+          timeout 900 pnpm run check:daemon-protocol-crossing
+          timeout 900 pnpm exec vitest run --config config/vitest.config.ts tests/e2e/cross-version-wire/ --maxWorkers=2
