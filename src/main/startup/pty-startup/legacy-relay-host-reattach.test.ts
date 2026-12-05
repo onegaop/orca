@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { daemonRuntimeDirFor } from '../../daemon/endpoint/publication/daemon-runtime-dir'
+import { ensureDaemonSocketDir } from '../../daemon/endpoint/publication/daemon-socket-endpoint-path'
 import {
   getDaemonPidPath,
   getDaemonSocketPath,
@@ -105,6 +106,11 @@ describeUnix(
       const startedAtMs = Math.round(Date.now() - process.uptime() * 1000)
       let idleShutdownFired = false
       const legacySocketPath = getDaemonSocketPath(relayRuntimeDir, PREVIOUS_PROTOCOL_VERSION)
+      ensureDaemonSocketDir(legacySocketPath)
+      const socketDir = dirname(legacySocketPath)
+      if (socketDir !== relayRuntimeDir) {
+        tempDirs.push(socketDir)
+      }
       const legacyTokenPath = getDaemonTokenPath(relayRuntimeDir, PREVIOUS_PROTOCOL_VERSION)
       const legacyPidPath = getDaemonPidPath(relayRuntimeDir, PREVIOUS_PROTOCOL_VERSION)
       legacyServer = new DaemonRelayServer({
