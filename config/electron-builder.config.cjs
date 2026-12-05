@@ -714,7 +714,11 @@ module.exports = {
     verifyPackagedPluginTypings(resourcesDir)
     assertPackagedWebClient(resourcesDir)
     assertPackagedServeSelectionEntry(resourcesDir)
-    finalizePackagedRipgrep(resourcesDir)
+    const macArch =
+      context.electronPlatformName === 'darwin'
+        ? macSliceArch(context.arch, 'macOS resources')
+        : undefined
+    finalizePackagedRipgrep(resourcesDir, macArch)
     const agentBrowserDrivers = readdirSync(resourcesDir).filter((filename) =>
       filename.startsWith('agent-browser-')
     )
@@ -752,12 +756,8 @@ module.exports = {
     })
     // Local builds without an orcad template still need signed darwin ripgrep (ignored by outer app signIgnore).
     if (context.electronPlatformName === 'darwin' && !signedDarwinRipgrep) {
-      for (const rgArch of ['darwin-x64', 'darwin-arm64']) {
-        const rgPath = join(resourcesDir, 'ripgrep', rgArch, 'rg')
-        if (existsSync(rgPath)) {
-          await signMacStandaloneHelper(rgPath, `ripgrep-${rgArch}`, context.packager)
-        }
-      }
+      const rgPath = join(resourcesDir, 'ripgrep', `darwin-${macArch}`, 'rg')
+      await signMacStandaloneHelper(rgPath, `ripgrep-darwin-${macArch}`, context.packager)
     }
     chmodUnixCliLaunchers(resourcesDir, context.electronPlatformName)
     const packagedTerminalHostBin = join(

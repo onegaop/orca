@@ -1,7 +1,7 @@
-const { chmodSync, existsSync } = require('node:fs')
+const { chmodSync, existsSync, rmSync } = require('node:fs')
 const { join } = require('node:path')
 
-// Ship every relay platform: SSH uploads remote-host rg from local bundle; WSL uses Linux rg from Windows installs.
+// Stage every platform so each packager and the Windows WSL search can select its own binaries.
 const BUNDLED_RIPGREP_PLATFORMS = [
   'linux-x64',
   'linux-arm64',
@@ -43,7 +43,10 @@ function assertBundledRipgrepInstalled(projectDir = join(__dirname, '..')) {
   }
 }
 
-function finalizePackagedRipgrep(resourcesDir) {
+function finalizePackagedRipgrep(resourcesDir, macArch) {
+  // Remote deployment templates carry their own target binaries when the desktop copy cannot be shared.
+  const foreignMac =
+    macArch === undefined ? null : `darwin-${macArch === 'arm64' ? 'x64' : 'arm64'}`
   for (const platform of BUNDLED_RIPGREP_PLATFORMS) {
     const binaryPath = join(
       resourcesDir,
@@ -51,6 +54,10 @@ function finalizePackagedRipgrep(resourcesDir) {
       platform,
       ripgrepBinaryName(platform)
     )
+    if (platform === foreignMac) {
+      rmSync(binaryPath, { force: true })
+      continue
+    }
     if (!existsSync(binaryPath)) {
       throw new Error(`Packaged app is missing bundled ripgrep: ${binaryPath}`)
     }

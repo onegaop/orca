@@ -48,7 +48,25 @@ verify_bundle() {
 
 # Check nested helpers directly before deep verification of the enclosing app.
 verify_bundle "$app/Contents/Resources/Orca Computer Use.app" com.stablyai.orca.computer-use
+arch="$(/usr/bin/lipo -archs "$app/Contents/MacOS/Orca")"
+case "$arch" in
+  arm64) rg_arch=arm64; foreign_rg_arch=x64 ;;
+  x86_64) rg_arch=x64; foreign_rg_arch=arm64 ;;
+  *) echo "Unexpected Orca executable architecture: $arch" >&2; exit 1 ;;
+esac
+rg_dir="$app/Contents/Resources/ripgrep"
+if [[ -e "$rg_dir/darwin-$foreign_rg_arch/rg" || -L "$rg_dir/darwin-$foreign_rg_arch/rg" ||
+      ! -x "$rg_dir/darwin-$rg_arch/rg" ||
+      "$(/usr/bin/lipo -archs "$rg_dir/darwin-$rg_arch/rg")" != "$arch" ]]; then
+  echo "Unexpected desktop ripgrep layout for $arch" >&2
+  exit 1
+fi
+echo "Verified desktop ripgrep architecture: $arch"
 if [[ -d "$app/Contents/Helpers/Orca Agents.app" ]]; then
   verify_bundle "$app/Contents/Helpers/Orca Agents.app" com.stablyai.orca
+  if [[ "$(/usr/bin/lipo -archs "$app/Contents/Helpers/Orca Agents.app/Contents/MacOS/Orca Agents")" != "$arch" ]]; then
+    echo "Orca Agents executable architecture differs from Orca ($arch)" >&2
+    exit 1
+  fi
 fi
 verify_bundle "$app" com.stablyai.orca
