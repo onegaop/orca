@@ -67,6 +67,7 @@ async function createRestartHarness(input: {
   answerWaitMs: number
   fastDispatchedTimeout?: true
   onPublishStatus?: (sessionId: string, phase: string | undefined) => void
+  beforeVerdictWait?: () => Promise<void>
 }) {
   const root = await mkdtemp(join(tmpdir(), 'orca-restart-deadline-'))
   roots.push(root)
@@ -305,7 +306,10 @@ async function createRestartHarness(input: {
           value: { clientMessageId, submission: submission! }
         }
       },
-      waitForSendSettlement: (sessionId, clientMessageId, options) => {
+      waitForSendSettlement: async (sessionId, clientMessageId, options) => {
+        if (input.beforeVerdictWait && options.until !== 'handed-over') {
+          await input.beforeVerdictWait()
+        }
         activeSettlementWaits += 1
         peakSettlementWaits = Math.max(peakSettlementWaits, activeSettlementWaits)
         return settlement
@@ -587,13 +591,22 @@ describe('restart resume bounded post-handover deadline invariants', () => {
   })
 
   it('clears SendSettlement waiters to zero at deadline, clears deadline timers on early completion, and skips empty capsule writes', async () => {
-    // Part 1: deadline aborts all stuck waiters and skips empty completeResume.
+    // Wait for both handovers before starting the real verdict timers.
+    const verdictsReady = Promise.withResolvers<void>()
+    let readyVerdicts = 0
     const stuckHarness = await createRestartHarness({
       sessions: [
         { sessionId: 'chat-stuck-a', behavior: 'hang' },
         { sessionId: 'chat-stuck-b', behavior: 'hang' }
       ],
-      answerWaitMs: 120
+      answerWaitMs: 120,
+      beforeVerdictWait: () => {
+        readyVerdicts += 1
+        if (readyVerdicts === 2) {
+          verdictsReady.resolve()
+        }
+        return verdictsReady.promise
+      }
     })
     const stuckSetTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
     const stuckClearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')

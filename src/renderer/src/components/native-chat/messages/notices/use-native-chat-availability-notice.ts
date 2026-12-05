@@ -17,6 +17,7 @@ import { agentSessionRefusalReasonWords } from '../../../../../../shared/agent-s
 import type { AgentSessionWriteRefusal } from '../../../../../../shared/agent-session/failures/agent-session-write-failure'
 import { isStructuredAgentSessionStartFailureRow } from '../../../../../../shared/agent-session/failures/structured-agent-session-start-failure-row-key'
 import { sayAgentSessionFailureTranslated } from './agent-session-failure-words-text'
+import { isCustomAcpAgentId } from '../../../../../../shared/agent-launch/custom-acp/custom-acp-agent'
 import { rowsBesideStreamedText } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import {
   cliMissingSentence,
@@ -142,6 +143,7 @@ export function useNativeChatAvailabilityNotice(input: {
         ? cliMissingSentence(
             {
               agentName,
+              ...(isCustomAcpAgentId(input.agent) ? { customAcp: true } : {}),
               ...(input.wslDistro ? { wslDistro: input.wslDistro } : {})
             },
             sayAgentSessionFailureTranslated

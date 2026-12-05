@@ -30,6 +30,11 @@ on:
         required: false
         default: false
         type: boolean
+      skip_ios:
+        description: '仅发布 macOS，不上传 iOS TestFlight'
+        required: false
+        default: false
+        type: boolean
       apple_silicon_runner:
         description: 'Apple Silicon 构建镜像（托管容量不足时可用 xcode-27）'
         required: false
@@ -539,7 +544,7 @@ jobs:
   ios-testflight:
     name: Upload iOS to TestFlight
     needs: [resolve, publish]
-    if: ${{ github.repository == 'onegaop/orca' && inputs.dry_run != true && needs.resolve.outputs.ios_version != '' }}
+    if: ${{ github.repository == 'onegaop/orca' && inputs.dry_run != true && inputs.skip_ios != true && needs.resolve.outputs.ios_version != '' }}
     permissions:
       contents: read
     uses: ./.github/workflows/mobile-ios-release.yml

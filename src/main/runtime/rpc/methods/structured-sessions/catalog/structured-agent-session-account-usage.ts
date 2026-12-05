@@ -3,6 +3,10 @@ import {
   type AgentSessionAccountUsage
 } from '../../../../../../shared/agent-session/lifecycle/accounts/agent-session-account-usage'
 import type { AgentSessionRecord } from '../../../../../../shared/agent-session/lifecycle/agent-session-record'
+import type { CustomAcpQuotaResult } from '../../../../../../shared/agent-usage/custom-acp-quota'
+import { isNativeLocalLocation } from '../../../../../../shared/execution-host/execution-host'
+import { isCustomAcpAgentId } from '../../../../../../shared/agent-launch/custom-acp/custom-acp-agent'
+import { readCustomAcpAccountQuota } from '../../../../../acp/custom/custom-acp-account-quota'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import { requireLegacyAgentSessionAccountHome } from '../../../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { RateLimitState } from '../../../../../../shared/agent-usage/rate-limits/rate-limit-types'
@@ -86,9 +90,32 @@ export const STRUCTURED_AGENT_SESSION_ACCOUNT_USAGE_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: OptionsParams,
-    handler: async ({ sessionId }, ctx): Promise<AgentSessionAccountUsage> => {
+    handler: async (
+      { sessionId },
+      ctx
+    ): Promise<AgentSessionAccountUsage | CustomAcpQuotaResult> => {
       const host = await requireInstalledStructuredHost(ctx, sessionId)
       const saved = host.deps.store.getRecord(sessionId)
+      if (saved && isCustomAcpAgentId(saved.provider)) {
+        if (
+          !isNativeLocalLocation(saved.location) ||
+          ctx.plugin ||
+          !(
+            ctx.caller?.kind === 'desktop' ||
+            (ctx.caller?.kind === 'local-cli' && ctx.callerScope?.kind === 'owner') ||
+            (ctx.caller?.kind === 'paired-device' && ctx.callerScope?.kind === 'runtime-paired')
+          )
+        ) {
+          throw Object.assign(new Error('Account quota is unavailable to this caller.'), {
+            code: 'forbidden'
+          })
+        }
+        return readCustomAcpAccountQuota(
+          saved.provider,
+          ctx.runtime.requireStore().getSettings(),
+          ctx.signal
+        )
+      }
       if (!saved || !supportsSessionAccountUsage(saved)) {
         return { status: 'failed' }
       }

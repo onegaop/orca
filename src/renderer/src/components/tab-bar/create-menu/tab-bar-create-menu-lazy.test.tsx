@@ -12,6 +12,13 @@ import * as tabBarItemModel from '../model/tab-bar-item-model'
 import * as workspaceEditorFiles from '@/store/slices/editor/tabs/workspace-editor-files'
 import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
 import { setLocalRuntimeCapabilitiesForTests } from '@/runtime/hosts/capabilities/local-runtime-capabilities'
+import {
+  loadHostStructuredAgents,
+  resetHostStructuredAgentsForTests
+} from '@/runtime/native-chat/agent-catalogs/host-structured-agents'
+import { STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/capabilities/structured-agent-session-surface-capabilities'
+import { STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/capabilities/agent-session-runtime-capabilities'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { useAppStore } from '@/store'
 import { TEST_REPO } from '@/store/repos/repo.test-fixture'
 import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
@@ -129,11 +136,38 @@ describe('TabBar lazy create-menu and hidden tab-bar isolation', () => {
       value: previousApi
     })
     setLocalRuntimeCapabilitiesForTests(null)
+    resetHostStructuredAgentsForTests()
     useAppStore.setState(useAppStore.getInitialState(), true)
   })
 
   it('does zero picker-row work while the + menu is closed across title batches and computes rows on open', async () => {
     const { worktree, groupId, terminalId, terminalTab } = seedWorkspace('Terminal 0')
+    const capabilities = [
+      STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY,
+      STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY
+    ]
+    setLocalRuntimeCapabilitiesForTests(capabilities)
+    Object.defineProperty(window, 'api', {
+      configurable: true,
+      writable: true,
+      value: {
+        ...window.api,
+        runtime: {
+          call: async ({ method }: { method: string }) => {
+            if (method !== 'agentSession.agents') {
+              throw new Error(`Unexpected runtime call ${method}`)
+            }
+            return {
+              ok: true,
+              result: {
+                agents: [{ agent: 'custom-acp-fixture', label: 'Fixture ACP', capabilities: {} }]
+              }
+            }
+          }
+        }
+      }
+    })
+    await loadHostStructuredAgents(LOCAL_EXECUTION_HOST_ID, capabilities, null)
     const fallbackTabs = [terminalTab]
     const factsSpy = vi.spyOn(agentMenuLaunchFacts, 'readAgentMenuLaunchFacts')
     const rowsSpy = vi.spyOn(agentLaunchPickerRows, 'buildNewTabAgentMenuRows')
@@ -187,6 +221,7 @@ describe('TabBar lazy create-menu and hidden tab-bar isolation', () => {
         expect(within(menu).getByRole('button', { name: 'New Terminal' })).toBeTruthy()
         expect(within(menu).getByText('Claude')).toBeTruthy()
         expect(within(menu).getByText('Codex')).toBeTruthy()
+        expect(within(menu).getByRole('menuitem', { name: 'Fixture ACP ACP' })).toBeTruthy()
       },
       { timeout: 5_000 }
     )
