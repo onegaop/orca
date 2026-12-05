@@ -27,6 +27,8 @@ export type AgentModelCatalogProbeFailure =
   | 'exit'
   | 'spawn'
   | 'stopped'
+  | 'unavailable'
+  | 'invalid-response'
 
 export class AgentModelCatalogProbeError extends Error {
   constructor(

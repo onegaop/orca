@@ -4,6 +4,8 @@ import {
   acpConcreteModelId,
   acpCurrentModelAndEffort,
   acpEffortAvailability,
+  acpInitializeModelCatalog,
+  acpModelPickChangesProjectDefault,
   acpVariantModelEfforts,
   buildAcpOptionsMenu,
   resolveAcpOptionWrite,
@@ -43,6 +45,14 @@ export class AcpStructuredOptions {
   /** As the agent last reported them; replace through `adoptConfigOptions`. */
   configOptions: SessionConfigOption[] = []
   private models: SessionModelState | null = null
+  private initializeChangesProjectDefault = false
+
+  get modelPickChangesProjectDefault(): boolean {
+    return (
+      this.initializeChangesProjectDefault ||
+      acpModelPickChangesProjectDefault(this.select('model'))
+    )
+  }
   private commands: AgentSessionSlashCommand[] | undefined
   private reportedCommands: readonly AvailableCommand[] | undefined
   private isBuiltin: ReturnType<NonNullable<AcpDialect['builtinCommands']>> = () => false
@@ -231,6 +241,10 @@ export class AcpStructuredOptions {
 
   /** Each process proves its own built-ins; session rows alone cannot. */
   adoptInitialize(initialized: InitializeResponse): void {
+    this.initializeChangesProjectDefault =
+      acpInitializeModelCatalog(initialized)?.some(
+        (model) => model.projectDefaultOnPick === true
+      ) ?? false
     this.forkSupport = acpInitializeForkSupport(initialized)
     this.isBuiltin = this.dialect.builtinCommands?.(initialized) ?? (() => false)
     if (this.reportedCommands) {

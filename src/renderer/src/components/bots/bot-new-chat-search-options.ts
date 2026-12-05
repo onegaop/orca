@@ -10,6 +10,16 @@ import {
   type TabAgentLaunchOption
 } from '../tab-bar/create-entry/tab-agent-launch-options'
 import { botAgentLabel } from './bot-presentation'
+import { isCustomAcpAgentId } from '../../../../shared/agent-launch/custom-acp/custom-acp-agent'
+
+export function botChatUnavailableLabel(
+  reason: NonNullable<BotNewChatAgent['unavailable']>,
+  t: Translate = translate
+): string {
+  return reason === 'standing-instructions'
+    ? t('bots.newChat.instructionsUnavailable', 'Bot instructions support required')
+    : chatUnavailableLabel(reason, t)
+}
 
 function searchAliases(label: string): string[] {
   const normalized = label.trim().toLowerCase()
@@ -32,18 +42,24 @@ export function buildBotNewChatSearchOptions(
     aliases: searchAliases(homeLabel),
     botChat: { bot, agent: bot.agent, home: true }
   }
-  const sideChats = agents.map(({ agent, unavailable }): TabAgentLaunchOption => {
-    const label = t('bots.newAgentChat', 'New {{agent}} Chat', { agent: botAgentLabel(agent) })
-    // The agent's own names and command, as in other workspaces, plus the row's label.
-    const agentAliases = buildTabAgentLaunchOptions([agent], commandOverrides)[0]?.aliases ?? []
-    return {
-      agent,
-      id: `${BOT_CHAT_OPTION_ID_PREFIX}${agent}`,
-      label,
-      aliases: [...new Set([...agentAliases, ...searchAliases(label)])],
-      ...(unavailable ? { disabled: true, reason: chatUnavailableLabel(unavailable, t) } : {}),
-      botChat: { bot, agent, home: false }
+  const sideChats = agents.map(
+    ({ agent, label: configuredLabel, unavailable }): TabAgentLaunchOption => {
+      const custom = isCustomAcpAgentId(agent)
+      const agentLabel = custom ? (configuredLabel ?? agent) : botAgentLabel(agent)
+      const label = t('bots.newAgentChat', 'New {{agent}} Chat', { agent: agentLabel })
+      // The agent's own names and command, as in other workspaces, plus the row's label.
+      const agentAliases = custom
+        ? [...searchAliases(agent), ...searchAliases(agentLabel), 'acp']
+        : (buildTabAgentLaunchOptions([agent], commandOverrides)[0]?.aliases ?? [])
+      return {
+        agent,
+        id: `${BOT_CHAT_OPTION_ID_PREFIX}${agent}`,
+        label,
+        aliases: [...new Set([...agentAliases, ...searchAliases(label)])],
+        ...(unavailable ? { disabled: true, reason: botChatUnavailableLabel(unavailable, t) } : {}),
+        botChat: { bot, agent, home: false }
+      }
     }
-  })
+  )
   return [home, ...sideChats]
 }

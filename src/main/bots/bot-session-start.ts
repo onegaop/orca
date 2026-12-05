@@ -2,9 +2,12 @@
 import type { BotConversationActsFor } from '../runtime/orchestration/db/bot-requests/bot-conversation-acts-for-store'
 import type { InProcessCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
 import type { BotRunFields } from './bot-run-message-body'
+import type { CustomAcpAgentId } from '../../shared/agent-launch/custom-acp/custom-acp-agent'
 
 export type BotSessionStart = {
   sessionId?: string
+  /** The registered provider for this side chat only. */
+  customAgent?: CustomAcpAgentId
   message?: { text: string; clientMessageId: string; run?: BotRunFields }
   /** Background work that cancels instead of installing the host once it is shutting down. */
   refuseDuringShutdown?: true

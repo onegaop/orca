@@ -7,6 +7,12 @@ import {
   type NewTabAgentMenuRow
 } from '../agent-launch/picker/agent-launch-picker-rows'
 import { BOT_AGENTS, BOT_NEW_AGENT_PRIORITY, type Bot, type BotAgent } from '../bot-types'
+import {
+  isCustomAcpAgentId,
+  type CustomAcpAgentId
+} from '../agent-launch/custom-acp/custom-acp-agent'
+
+export type BotChatAgent = BotAgent | CustomAcpAgentId
 
 /** What these choices read of a host's agent menu; `detectedIds` is null when the check failed. */
 export type BotAgentMenuModel =
@@ -18,16 +24,17 @@ export type BotAgentMenuModel =
     }
 
 export type BotNewChatAgent = {
-  agent: BotAgent
+  agent: BotChatAgent
+  label?: string
   /** Absent while it can start, or while the menu has not settled what this host offers. */
-  unavailable?: ChatUnavailableReason
+  unavailable?: ChatUnavailableReason | 'standing-instructions'
 }
 
 /** Whether `agent`'s chat can start here, as its agent row says. */
 function botAgentOnHost(
   agent: BotAgent,
   model: Extract<BotAgentMenuModel, { state: 'settled' }>
-): BotNewChatAgent {
+): { agent: BotAgent; unavailable?: ChatUnavailableReason } {
   const own = model.rows.filter((entry) => entry.agent === agent)
   if (own.length === 0) {
     // No row: the agent is not on this host, or the host could not be asked.
@@ -91,10 +98,12 @@ export type BotHomeOffers = {
 export function botHomeOffers(
   bot: Pick<Bot, 'agent'>,
   model: BotAgentMenuModel,
-  shared: { ownerAgents: readonly BotNewChatAgent[] | null } | null
+  shared: { ownerAgents: readonly BotNewChatAgent[] | null } | null,
+  ownerOffers?: readonly BotNewChatAgent[] | null
 ): BotHomeOffers {
   if (!shared) {
-    return { agents: botNewChatAgents(bot, model), workspaceTabs: 'all' }
+    const custom = (ownerOffers ?? []).filter(({ agent }) => isCustomAcpAgentId(agent))
+    return { agents: [...botNewChatAgents(bot, model), ...custom], workspaceTabs: 'all' }
   }
   const owner = ownAgentFirst(bot.agent, shared.ownerAgents ?? [])
   return {

@@ -20,6 +20,7 @@ import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { BotGroupNewThreadMenuItems } from '../../bots/BotGroupNewThreadMenuItems'
 import { advanceAgentSessionsTourPastNewTab } from '@/components/contextual-tours/agent-sessions-tour-new-tab'
 import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
+import { useBotHostNewChatAgents } from '../../bots/sharing/use-shared-bot-menu-reads'
 
 export type TabBarNewTabMenuContentProps = {
   props: TabBarProps
@@ -158,7 +159,8 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
     onOpenFileTab
   }
 
-  const botOffers = bot ? botHomeOffers(bot, agentMenu, sharedBot) : null
+  const ownerOffers = useBotHostNewChatAgents(sharedBot ? null : bot, newTabMenuOpen)
+  const botOffers = bot ? botHomeOffers(bot, agentMenu, sharedBot, ownerOffers) : null
   const workspaceTabs = botOffers?.workspaceTabs ?? 'all'
 
   return (

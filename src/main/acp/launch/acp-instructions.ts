@@ -1,4 +1,4 @@
-// ACP has no standard channel for standing instructions; each agent takes them its own way.
+// Existing ACP providers can use their own delivery when they predate standard system prompts.
 
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, readdir, rename, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
@@ -27,6 +27,8 @@ export type AcpInstructionsLaunch = {
   env?: Record<string, string>
   /** `_meta` on `session/new`. */
   sessionMeta?: Record<string, unknown>
+  /** ACP v1 standing instructions, added only after the agent declares support. */
+  systemPrompt?: { mode: 'append'; content: [{ type: 'text'; text: string }] }
   /** Resume-only `_meta` for shared servers (e.g. per-chat visuals scratch path). */
   resumeSessionMeta?: Record<string, unknown>
   /** Whether the agent's `initialize` says it takes `sessionMeta`; a session it doesn't never opens. */

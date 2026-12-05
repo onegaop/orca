@@ -41,6 +41,12 @@ export function useHostStructuredAgent(
   target: RuntimeClientTarget,
   agent: string
 ): AgentSessionRegisteredAgent | undefined {
+  return useHostStructuredAgentCatalog(target)?.find((row) => row.agent === agent)
+}
+
+export function useHostStructuredAgentCatalog(
+  target: RuntimeClientTarget
+): readonly AgentSessionRegisteredAgent[] | undefined {
   const environmentId = target.kind === 'environment' ? target.environmentId : null
   const runtimeId = useRuntimeHostStatusViewSelector(environmentId, (entry) =>
     environmentId === null ? null : lastVerifiedRuntimeStatus(entry)?.runtimeId
@@ -48,11 +54,8 @@ export function useHostStructuredAgent(
   const executionHostId =
     environmentId === null ? LOCAL_EXECUTION_HOST_ID : toRuntimeExecutionHostId(environmentId)
   const read = useCallback(
-    () =>
-      readHostStructuredAgentsForRuntime(executionHostId, runtimeId)?.find(
-        (row) => row.agent === agent
-      ),
-    [agent, executionHostId, runtimeId]
+    () => readHostStructuredAgentsForRuntime(executionHostId, runtimeId),
+    [executionHostId, runtimeId]
   )
   return useAppViewExternalStore(subscribeHostStructuredAgents, read, read)
 }

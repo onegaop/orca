@@ -137,7 +137,12 @@ function SessionOptionPopover(props: {
   }, [open, demandModelCatalog])
   const focusReturn = useNativeChatPickerFocusReturn(props.focusComposer)
   const modelTitle = t('components.native-chat.composer.model', 'Model')
-  const liveModelLabel = nativeChatModelPillLabel(model, say)
+  const selectedModelLabel = nativeChatModelPillLabel(model, say)
+  const liveModelLabel = model.projectDefaultPending
+    ? t('nativeChat.projectModel.pending', '{{model}} · Next message', {
+        model: selectedModelLabel
+      })
+    : selectedModelLabel
   const effort = options.find((option) => option.id === 'effort')
   const effortChoice =
     effort && effort.valueSource !== 'unknown' ? selectedNativeChatChoice(effort) : null

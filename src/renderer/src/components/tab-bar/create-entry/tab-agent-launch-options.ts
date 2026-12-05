@@ -20,10 +20,13 @@ import { normalizeMatchQuery, tokenizeMatchValue } from './query-token-match'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { Translate } from '@/i18n/use-translate'
 import type { ActiveOption } from './tab-create-entry-active-option'
-import type { Bot, BotAgent } from '../../../../../shared/bot-types'
+import type { Bot } from '../../../../../shared/bot-types'
+import type { CustomAcpAgentId } from '../../../../../shared/agent-launch/custom-acp/custom-acp-agent'
+import type { BotChatAgent } from '../../../../../shared/bots/bot-agent-choices'
+
+type BotChatLaunch = { bot: Bot; agent: BotChatAgent; home: boolean }
 
 export type TabAgentLaunchOption = {
-  agent: TuiAgent
   aliases: readonly string[]
   label: string
   disabled?: boolean
@@ -35,8 +38,10 @@ export type TabAgentLaunchOption = {
   pickerEntry?: AgentPickerEntry
   reason?: string
   /** In a bot's home: a chat with that bot, its Home Chat or a side chat on `agent`, not a bare agent. */
-  botChat?: { bot: Bot; agent: BotAgent; home: boolean }
-}
+} & (
+  | { agent: TuiAgent; botChat?: BotChatLaunch }
+  | { agent: CustomAcpAgentId; botChat: BotChatLaunch }
+)
 
 /** Ids of a bot home's chat results; a pinned one that drops out keeps Enter from moving on. */
 export const BOT_CHAT_OPTION_ID_PREFIX = 'bot-chat:'

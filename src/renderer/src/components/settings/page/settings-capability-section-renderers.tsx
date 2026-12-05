@@ -2,6 +2,7 @@ import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client
 import { AccountsPane } from '../accounts/AccountsPane'
 import { getProviderAccountsOwnerKey } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import { AgentsPane } from '../agents/AgentsPane'
+import { RegisteredAcpModelSettings } from '../agents/custom-acp/RegisteredAcpModelSettings'
 import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfaceSection'
 import { ComputerUsePane } from '../computer-use/ComputerUsePane'
 import { LinearAgentSkillPane } from '../skills/linear/LinearAgentSkillPane'
@@ -51,6 +52,9 @@ export function renderAgentsSettingsSection(
             wslDistros={terminal.localWindowsRuntimeCapabilities.wslDistros}
             wslCapabilitiesLoading={terminal.localWindowsRuntimeCapabilities.isLoading}
           />
+          {model.settingsHostScope.available ? (
+            <RegisteredAcpModelSettings target={model.settingsHostScope.target} />
+          ) : null}
         </div>
       ) : null}
     </SettingsSection>

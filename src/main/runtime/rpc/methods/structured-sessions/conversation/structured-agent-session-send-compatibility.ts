@@ -16,6 +16,7 @@ import { isAgentSessionProviderSwitchReleased } from '../../../../../../shared/a
 import { readsQueuedImageCards } from '../attachments/structured-agent-session-queued-image-capability'
 import { recordMobileChatSend } from '../../../../../telemetry/mobile-client-telemetry'
 import { typedByOf } from '../../../callers/rpc-caller-typed-by'
+import { refuse } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 
 /** Older clients wait past acceptance until handoff/rejection because they cannot show later failure.
  * Command-queued replies avoid request timeout; clients predating pending replies still wait for provider response. */
@@ -29,6 +30,20 @@ export async function sendStructuredAgentSessionForClient(
     throw new Error('Send through the group conversation to preserve its audience and provenance.')
   }
   const host = requireStructuredSessionHost(context, params.envelope.sessionId)
+  if (
+    params.selection?.projectModelChange &&
+    context.callerScope?.kind === 'bot-share' &&
+    context.callerScope.viewedBy !== 'owner'
+  ) {
+    return {
+      ok: false as const,
+      refusal: refuse(
+        'agent_session_operation_invalid',
+        { reason: 'optionRejected' },
+        'Only the host owner can change the project default model.'
+      )
+    }
+  }
   // A pick names the agent the chat will run next, so this client must be able to use it.
   if (params.targetSelection && isAgentSessionProviderSwitchReleased()) {
     requireStructuredAgentAudience(context, params.targetSelection.agent)

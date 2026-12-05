@@ -6,11 +6,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
-import { chatUnavailableLabel } from '../agent/launch-menu/agent-menu-row-presentation'
+import { botChatUnavailableLabel } from './bot-new-chat-search-options'
 import { BotAgentAvatar } from './BotAgentAvatar'
 import { botAgentLabel } from './bot-presentation'
 import { useBotNewChatLaunch } from './use-bot-new-chat-launch'
 import type { BotHomeOffers } from '../../../../shared/bots/bot-agent-choices'
+import { isCustomAcpAgentId } from '../../../../shared/agent-launch/custom-acp/custom-acp-agent'
 
 /** The + menu's bot items in a bot's home: a new Home Chat, then a side chat with the bot on each
  *  agent it can be, as far as `offers` has them. The menu's search field keeps focus on open, as in
@@ -44,27 +45,29 @@ export function BotNewChatMenuItems({
       <DropdownMenuLabel>
         {t('bots.sideChatsWith', 'Side chats with {{name}}', { name: bot.name })}
       </DropdownMenuLabel>
-      {entries.map(({ agent, unavailable }) => {
+      {entries.map(({ agent, label: configuredLabel, unavailable }) => {
+        const custom = isCustomAcpAgentId(agent)
+        const agentLabel = custom ? (configuredLabel ?? agent) : botAgentLabel(agent)
         const label = t('bots.newAgentChat', 'New {{agent}} Chat', {
-          agent: botAgentLabel(agent)
+          agent: agentLabel
         })
         // The avatar shows the bot; its name stays in what screen readers and the tooltip say.
         const fullLabel = t('bots.newChatWithAgent', 'New chat with {{name}} · {{agent}}', {
           name: bot.name,
-          agent: botAgentLabel(agent)
+          agent: agentLabel
         })
         return unavailable ? (
           <DropdownMenuItem
             key={agent}
             variant="create"
             disabled
-            aria-label={`${fullLabel} · ${chatUnavailableLabel(unavailable)}`}
+            aria-label={`${fullLabel} · ${botChatUnavailableLabel(unavailable, t)}`}
             title={fullLabel}
           >
             <BotAgentAvatar bot={bot} agent={agent} />
             <span className="min-w-0 flex-1 truncate">{label}</span>
             <span className="font-normal text-muted-foreground">
-              {chatUnavailableLabel(unavailable)}
+              {botChatUnavailableLabel(unavailable, t)}
             </span>
           </DropdownMenuItem>
         ) : (
@@ -78,6 +81,11 @@ export function BotNewChatMenuItems({
           >
             <BotAgentAvatar bot={bot} agent={agent} />
             <span className="min-w-0 flex-1 truncate">{label}</span>
+            {custom ? (
+              <span className="font-normal text-muted-foreground">
+                {t('agentMenu.customAcpAgent.badge', 'ACP')}
+              </span>
+            ) : null}
           </DropdownMenuItem>
         )
       })}

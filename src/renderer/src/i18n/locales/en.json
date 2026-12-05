@@ -1548,7 +1548,20 @@
         "saveFailed": "Orca couldn't save the agent. Try again.",
         "tooLong": "A highlighted value is too long to save.",
         "cancel": "Cancel",
-        "save": "Save"
+        "save": "Save",
+        "catalog": {
+          "title": "Custom ACP models",
+          "description": "See the models last reported on this host. Refresh to ask the provider for its list without opening a chat.",
+          "refresh": "Refresh models",
+          "reportedDefault": "Last reported default: {{model}}",
+          "projectDefaultNotReported": "Project default not reported.",
+          "loading": "Reading reported models…",
+          "timedOut": "Refreshing models timed out. Try again.",
+          "failed": "The host could not read the model list.",
+          "signedOut": "Sign in to this agent on the host, then refresh models.",
+          "empty": "This agent has not reported any models yet.",
+          "reportedEmpty": "The agent reported no available models."
+        }
       },
       "clearDefault": "Clear default agent"
     },
@@ -28176,6 +28189,12 @@
       },
       "removedOne": "1 hidden character removed ({{kinds}}). Hidden characters can carry instructions you can't see.",
       "removedMany": "{{count}} hidden characters removed ({{kinds}}). Hidden characters can carry instructions you can't see."
+    },
+    "projectModel": {
+      "title": "Change project model?",
+      "description": "Your next message will use {{model}} and make it the default for future chats in this project.",
+      "confirm": "Use on next message",
+      "pending": "{{model}} · Next message"
     }
   },
   "quitAndStopAllSessions": {
@@ -32736,6 +32755,9 @@
       "menu": "Move to chat…",
       "identityUnavailable": "The workspace host identity is unavailable.",
       "hostUnavailable": "This workspace cannot be assigned from the bot host."
+    },
+    "newChat": {
+      "instructionsUnavailable": "Bot instructions support required"
     }
   },
   "plugins": {

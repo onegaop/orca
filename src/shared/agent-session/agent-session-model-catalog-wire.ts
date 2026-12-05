@@ -21,12 +21,16 @@ export type AgentSessionModelCatalogResult = {
   /** Why no chat can start under the account, as the host's probe last found it. Absent is
    *  unknown, which shows nothing; an older host never sends it. */
   unavailable?: AgentSessionUnavailable
+  /** A failed explicit preview is distinct from a successful empty catalogue. */
+  previewError?: 'timeout' | 'unavailable' | 'invalid_response'
 } & (
   | { origin: 'unknown' }
   | {
       /** What produced the listing; any age is served, `fetchedAt` carries it. */
       origin: 'live-session' | 'probe'
       models: AgentSessionModelOption[]
+      /** A manual preview explicitly reported an empty catalogue. */
+      previewReportedEmpty?: true
       fastModeSupport?: AgentSessionFastModeSupport
       fetchedAt: number
       /** The listed default is the model a new chat here launches with: the agent's listing names

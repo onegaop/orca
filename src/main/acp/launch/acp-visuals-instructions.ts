@@ -7,6 +7,7 @@ import {
 } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import type { AcpLaunchSpec } from './acp-launch-contract'
 import { acpLaunchInstructions, type AcpInstructionsLaunch } from './acp-instructions'
+import { isCustomAcpAgentId } from '../../../shared/agent-launch/custom-acp/custom-acp-agent'
 
 /** Whether the visuals skill may reach this agent through its standing instructions. */
 export function visualsByInstructions(spec: AcpLaunchSpec): boolean {
@@ -16,6 +17,7 @@ export function visualsByInstructions(spec: AcpLaunchSpec): boolean {
 export type AcpInstructionsLaunchFields = Pick<
   AcpInstructionsLaunch,
   | 'sessionMeta'
+  | 'systemPrompt'
   | 'resumeSessionMeta'
   | 'takesSessionMeta'
   | 'sessionMetaOptional'
@@ -44,6 +46,7 @@ export function acpInstructionsLaunchFields(
     ...(instructions.aroundSessionOpen
       ? { aroundSessionOpen: instructions.aroundSessionOpen }
       : {}),
+    ...(instructions.systemPrompt ? { systemPrompt: instructions.systemPrompt } : {}),
     ...(instructions.release ? { release: instructions.release } : {})
   }
 }
@@ -55,6 +58,12 @@ export async function acpInstructionsWithVisuals(
   input: Parameters<typeof acpLaunchInstructions>[2],
   unloadedVisuals: NativeChatVisualsLaunch | null
 ): Promise<{ launch: AcpInstructionsLaunch | null; visuals: boolean }> {
+  if (input.text && isCustomAcpAgentId(spec.agent) && !spec.instructions) {
+    return {
+      launch: { systemPrompt: { mode: 'append', content: [{ type: 'text', text: input.text }] } },
+      visuals: false
+    }
+  }
   if (unloadedVisuals && visualsByInstructions(spec)) {
     const section = nativeChatVisualsSection(
       unloadedVisuals.skill,

@@ -1,5 +1,4 @@
 import { readAgentCliVersion } from '../../agent-launch/preflight/agent-cli-version-probe'
-import { observeAcpForkSupport } from '../capabilities/acp-fork-support'
 import {
   assertStructuredAgentResolutionCurrent,
   type StructuredAgentResolutionOperation
@@ -25,7 +24,7 @@ import {
   createAcpAgentConnection,
   type AcpAgentConnectionOptions
 } from '../process/acp-agent-connection'
-import { acpClientInfo } from '../launch/acp-client-info'
+import { acpInitializedModelReader, acpModelCatalogConnectionOptions } from './acp-model-preview'
 import { acpRunFolder } from '../launch/acp-private-temp'
 import { acpListingDependsOnRelease, acpModelListingForRelease } from './acp-model-discovery-policy'
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
@@ -126,6 +125,7 @@ export function createAcpModelCatalogProbe(
         }
         const gate = await enterAcpListingGate(spec.launchGate, signal, accountHome)
         let models: AgentSessionModelOption[], attemptedModels: string[] | undefined
+        let previewReportedEmpty = false
         const authSnapshot = spec.captureAuthSnapshot?.({ antigravityChatAuth, env, envToDelete })
         try {
           const current = () => assertStructuredAgentResolutionCurrent(operation)
@@ -140,7 +140,7 @@ export function createAcpModelCatalogProbe(
               : { env, envToDelete })
           }
           // Chats send this identity, and some servers list models only to clients they allowlist.
-          const connectionOptions = { clientInfo: acpClientInfo(spec) }
+          const connectionOptions = acpModelCatalogConnectionOptions(spec, listing)
           const run = { label: spec.agent, signal: gate.signal, timeoutMs: null }
           // OMP records every model switch as account usage; starting on the picked model records none.
           const launchedModel =
@@ -259,31 +259,28 @@ export function createAcpModelCatalogProbe(
             models = result.models
             attemptedModels = result.attemptedModels
           } else {
-            models = await runAgentModelCatalogSession(
+            const reported = await runAgentModelCatalogSession(
               () =>
                 gate.retain((deps.connect ?? createAcpAgentConnection)(launch, connectionOptions)),
-              async (connection) => {
-                const initialized = await connection.initialize()
-                assertStructuredAgentResolutionCurrent(operation)
-                observeAcpForkSupport(spec.agent, initialized)
-                gate.sessionStarted()
-                return listing.read(initialized, connection)
-              },
+              acpInitializedModelReader(listing, spec.agent, gate.sessionStarted, operation),
               run
             )
+            models = reported ?? []
+            previewReportedEmpty = listing.manualPreview === true && reported?.length === 0
           }
         } catch (error) {
           throw gate.stopped(error)
         } finally {
           gate.leave()
         }
-        if (models.length === 0) {
+        if (models.length === 0 && !(listing.kind === 'initialize' && listing.allowEmpty)) {
           throw new Error(`${spec.agent} listed no models`)
         }
         spec.onAuthObserved?.(true, { antigravityChatAuth, env, envToDelete, authSnapshot })
         return {
           models,
           origin: 'probe' as const,
+          ...(previewReportedEmpty ? { previewReportedEmpty: true as const } : {}),
           ...(models.some((m) => m.supportsFastMode === true) && {
             fastModeSupport: { supported: true as const }
           }),

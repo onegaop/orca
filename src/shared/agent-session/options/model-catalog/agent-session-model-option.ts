@@ -7,6 +7,8 @@ export type AgentSessionModelOption = {
   label: string
   description?: string
   isDefault: boolean
+  /** This selector also changes the provider's default for future chats in the same project. */
+  projectDefaultOnPick?: true
   defaultEffort?: string
   /** Transient display declaration; null is observed unknown, absence supplies no evidence. */
   declaredDefaultEffort?: string | null

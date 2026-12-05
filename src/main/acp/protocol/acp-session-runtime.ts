@@ -105,9 +105,13 @@ export class AcpSessionRuntime {
           terminal: false,
           ...this.options.clientCapabilities
         },
-        ...(this.options.clientInfo === undefined ? {} : { clientInfo: this.options.clientInfo })
+        ...(this.options.clientInfo === undefined ? {} : { clientInfo: this.options.clientInfo }),
+        ...(this.options.initializeMeta ? { _meta: this.options.initializeMeta } : {})
       } satisfies InitializeRequest,
-      InitializeResponseSchema
+      InitializeResponseSchema,
+      undefined,
+      this.options.initializeTimeoutMs ?? null,
+      { cancelOnTimeout: false }
     )
       .then((response) => {
         if (response.protocolVersion !== ACP_PROTOCOL_VERSION) {

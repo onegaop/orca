@@ -6,6 +6,7 @@ import { GENERIC_ACP_DIALECT } from '../acp-dialects/acp-dialect'
 import { directoryAccountBinding } from '../launch/acp-account-binding'
 import type { StructuredAgentSessionHistory } from '../../native-chat/conversation-adoption/structured-agent-cli-conversations'
 import type { CustomAcpAgent } from '../../../shared/agent-launch/custom-acp/custom-acp-agent'
+import { acpInitializeModelCatalog } from '../options/acp-model-menu'
 
 // Orca knows nothing about where a custom agent keeps its sign-in, so chats pin only the user's
 // home under a variable of Orca's own; the agent reads its usual store.
@@ -39,6 +40,7 @@ export function customAcpLaunchSpec(agent: CustomAcpAgent): AcpLaunchSpec {
     modelDiscovery: {
       kind: 'session',
       listingNamesConfiguredModel: false,
+      readInitializedModels: acpInitializeModelCatalog,
       inPrivateFolder: true,
       listsOnDemand: true,
       keepsListingSession: true

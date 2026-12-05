@@ -63,12 +63,12 @@ function BotChatPickerEntry({
   const { startSideChat, newHomeChat } = useBotNewChatLaunch(bot, props.worktreeId)
   // The offered agents are a new array on every parent render; keep them until what
   // they say changes, so only a real inventory or availability change rebuilds the options.
-  const agentsKey = agents
-    .map(({ agent, unavailable }) => (unavailable ? `${agent}:${unavailable}` : agent))
-    .join(',')
-  const [offered, setOffered] = useState({ key: agentsKey, agents })
-  if (offered.key !== agentsKey) {
-    setOffered({ key: agentsKey, agents })
+  const agentsStamp = JSON.stringify(
+    agents.map(({ agent, label, unavailable }) => [agent, label, unavailable])
+  )
+  const [offered, setOffered] = useState({ key: agentsStamp, agents })
+  if (offered.key !== agentsStamp) {
+    setOffered({ key: agentsStamp, agents })
   }
   const agentOptions = useMemo(
     () => buildBotNewChatSearchOptions(bot, offered.agents, overrides, t),

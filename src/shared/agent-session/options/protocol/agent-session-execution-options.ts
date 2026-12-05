@@ -5,6 +5,8 @@ import * as z from 'zod'
 export const AgentSessionExecutionOptionsSchema = lazyZodSchema(() =>
   z.object({
     model: z.string().min(1).max(256).optional(),
+    /** Explicit confirmation for this send, never a launch or Settings default. */
+    projectModelChange: z.string().min(1).max(256).optional(),
     effort: z.string().min(1).max(64).optional(),
     personality: z.string().min(1).max(64).optional(),
     fastMode: z.enum(['true', 'false']).optional(),

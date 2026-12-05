@@ -100,6 +100,7 @@ function parseModel(value: unknown): AgentSessionModelOption | null {
     ...(row.effortsKnown === false ? { effortsKnown: false as const } : {}),
     ...(description ? { description } : {}),
     isDefault: row.isDefault === true,
+    ...(row.projectDefaultOnPick === true ? { projectDefaultOnPick: true as const } : {}),
     ...(defaultEffort ? { defaultEffort } : {}),
     efforts: efforts.filter((effort): effort is AgentSessionOptionChoice => effort !== null),
     ...(typeof row.supportsFastMode === 'boolean'

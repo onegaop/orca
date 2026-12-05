@@ -515,6 +515,21 @@
       }
     },
     "agents": {
+      "customAcp": {
+        "catalog": {
+          "title": "自定义 ACP 模型",
+          "description": "显示此主机最近收到的模型列表。点击刷新可直接向提供方读取，无需打开聊天。",
+          "refresh": "刷新模型",
+          "reportedDefault": "最近报告的默认模型：{{model}}",
+          "projectDefaultNotReported": "项目默认未报告。",
+          "loading": "正在读取已报告的模型…",
+          "timedOut": "刷新模型超时，请重试。",
+          "failed": "主机无法读取模型列表。",
+          "signedOut": "请在运行此代理的主机登录，再刷新模型。",
+          "empty": "此代理尚未报告可用模型。",
+          "reportedEmpty": "此代理已报告没有可用模型。"
+        }
+      },
       "permissionsTitle": "权限",
       "permissionsChoiceExplanation": "每个智能体无需询问即可执行的操作。你可以在下方为单个智能体单独设置",
       "permissionEachOwn": "各智能体自己的设置",
@@ -26643,6 +26658,12 @@
     "pendingPrompt": "页面正在等待响应"
   },
   "nativeChat": {
+    "projectModel": {
+      "title": "更改此项目的模型？",
+      "description": "下一条消息将使用 {{model}}，它也会成为此项目后续新聊天的默认模型。",
+      "confirm": "下一条消息使用此模型",
+      "pending": "{{model}} · 下一条消息"
+    },
     "linkedMessageMissing": "找不到该消息",
     "math": {
       "scrollDisplayEquation": "滚动显示公式"
@@ -27925,6 +27946,9 @@
     "openDiff": "打开差异"
   },
   "bots": {
+    "newChat": {
+      "instructionsUnavailable": "需要支持 Bot 的长期指令"
+    },
     "connectorBrowser": {
       "openIn": "打开方式…",
       "regularBrowser": "此电脑的默认浏览器",

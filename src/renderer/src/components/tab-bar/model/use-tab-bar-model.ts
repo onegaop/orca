@@ -21,7 +21,7 @@ import {
 import { homeBotLookupFor } from '../../bots/bot-home-tab-order'
 import {
   useSharedBotHostShells,
-  useSharedBotOwnerAgents
+  useBotHostNewChatAgents
 } from '../../bots/sharing/use-shared-bot-menu-reads'
 import {
   sharedBotHostOf,
@@ -92,7 +92,7 @@ export function useTabBarModel(props: TabBarProps, runtime: TabBarRuntimeModel):
   // One catalog subscription: the page's bot (as useBotForWorkspace finds it) and each chat's Home lookup.
   const bot = findBotByWorkspace(bots, worktreeId)
   const sharedBot = bot !== null && sharedBotHostOf(bot.hostId) !== null
-  const ownerAgents = useSharedBotOwnerAgents(bot, sharedBot, createMenu.newTabMenuOpen)
+  const ownerAgents = useBotHostNewChatAgents(sharedBot ? bot : null, createMenu.newTabMenuOpen)
   const hostShells = useSharedBotHostShells(bot, sharedBot, createMenu.newTabMenuOpen, worktreeId)
   // Each chat asks for the bot on its own host, as its row does, so a mixed-host group never borrows another's Home.
   // Null on a strip no bot calls home (any Git worktree, bots off), which then skips the walk over its tabs.

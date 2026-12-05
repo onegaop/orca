@@ -2,6 +2,7 @@ import type { StructuredAgentDefinition } from '../../native-chat/agent-session-
 import type { AcpLaunchSpec } from '../launch/acp-launch-contract'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
 import { isTuiAgent } from '../../../shared/agent-launch/catalog/tui-agent-config'
+import { isCustomAcpAgentId } from '../../../shared/agent-launch/custom-acp/custom-acp-agent'
 import { customAcpAgentName } from '../custom/custom-acp-agent-registry'
 import {
   isManagedAgentCli,
@@ -26,7 +27,7 @@ export function acpStructuredAgentDefinition(spec: AcpLaunchSpec): StructuredAge
     agent,
     handleTransport: ACP_HANDLE_TRANSPORT,
     ...spec.account.pin,
-    instructionsEachStart: spec.instructions?.eachStart ?? false,
+    instructionsEachStart: spec.instructions?.eachStart ?? isCustomAcpAgentId(agent),
     ...(spec.dialect.reactiveWakeups || spec.dialect.wakesOnBackgroundExit
       ? { wakesOnBackgroundExit: 'fallback' as const }
       : {}),

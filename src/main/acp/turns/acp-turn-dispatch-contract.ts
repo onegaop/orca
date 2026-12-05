@@ -22,6 +22,7 @@ export type AcpTurnSend = {
   clientMessageId: string
   prompt: ContentBlock[]
   requestedAt: number
+  projectModelChange?: string
   adopted?: true
 }
 export type AcpSteerMode = 'mail' | 'steer' | 'cancel'

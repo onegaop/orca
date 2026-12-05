@@ -22,9 +22,11 @@ import type {
 import type { AgentModelCatalogReady } from '../../native-chat/agent-model-catalog/agent-model-catalog-probe-runner'
 import type { AgentModelCatalogProgress } from '../../native-chat/agent-model-catalog/agent-model-catalog-discovery'
 import { AcpAgentError } from '../transport/acp-errors'
+import { observeCustomAcpSystemPrompt } from '../custom/custom-acp-agent-registry'
 
 /** Session-free capability boundary: no session methods are exposed. */
 export type AcpModelCatalogConnection = {
+  readonly spawned?: Promise<void>
   initialize(): Promise<InitializeResponse>
   requestSessionFreeExtension(method: string, params: unknown): Promise<unknown>
   close(): Promise<unknown>
@@ -86,6 +88,11 @@ export async function readSessionModels(
   const initialized = await connection.initialize()
   assertStructuredAgentResolutionCurrent(operation)
   observeAcpForkSupport(spec.agent, initialized)
+  observeCustomAcpSystemPrompt(spec, initialized)
+  const advertised = listing.readInitializedModels?.(initialized) ?? []
+  if (advertised.length > 0) {
+    return { models: advertised, attemptedModels: [] }
+  }
   const deletes = Boolean(initialized.agentCapabilities?.sessionCapabilities?.delete)
   if (!deletes && !listing.argsInSessionFolder && !listing.discardSession) {
     throw new Error(`${spec.agent} cannot delete a session, so it lists its models only in chats`)

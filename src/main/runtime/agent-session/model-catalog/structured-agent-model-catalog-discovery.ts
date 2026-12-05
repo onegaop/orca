@@ -1,7 +1,12 @@
 // Use session launch resolvers, including missing-program env refresh, for probes so catalogs match the binary/account sessions actually use.
 
-import { createAcpModelCatalogProbe } from '../../../acp/discovery/acp-model-catalog-probe'
+import {
+  createAcpModelCatalogProbe,
+  type AcpModelCatalogProbeDeps
+} from '../../../acp/discovery/acp-model-catalog-probe'
+import { observeCustomAcpSystemPrompt } from '../../../acp/custom/custom-acp-agent-registry'
 import { acpListingNeedsChatFolder } from '../../../acp/discovery/acp-model-discovery-policy'
+import { readAcpModelPreview } from '../../../acp/discovery/acp-model-preview'
 import type { AcpLaunchSpec } from '../../../acp/launch/acp-launch-contract'
 import {
   createClaudeModelCatalogProbe,
@@ -87,6 +92,50 @@ export function acpModelCatalogDiscovery(
   if (listings.length === 0 && spec.modelDiscovery.kind === 'unavailable') {
     return { kind: 'unavailable', reason: spec.modelDiscovery.reason }
   }
+  const probeDeps: AcpModelCatalogProbeDeps = {
+    resolveEnvironment: environment.resolveBaseEnvironment,
+    resolveSavedEnvironment: () => environment.resolveBaseEnvironment(true),
+    refreshEnvironmentAfterMiss: environment.refreshAfterMissingProgram,
+    dataDirectory: deps.stateDirectory,
+    ...(deps.resolveAgentLaunchEnv ? { resolveLaunchEnv: deps.resolveAgentLaunchEnv } : {}),
+    ...(deps.resolveAgentCommandSettings
+      ? { resolveCommandSettings: deps.resolveAgentCommandSettings }
+      : {})
+  }
+  const probe = createAcpModelCatalogProbe(spec, probeDeps)
+  if (spec.modelDiscovery.kind === 'session' && spec.modelDiscovery.readInitializedModels) {
+    probe.readInitializeOnly = async (home, signal) => {
+      const snapshot = { ...spec }
+      if (
+        snapshot.modelDiscovery.kind !== 'session' ||
+        !snapshot.modelDiscovery.readInitializedModels
+      ) {
+        throw new Error('The launcher no longer offers a read-only catalogue.')
+      }
+      const current = () => !signal.aborted && spec.args === snapshot.args
+      const initialize = createAcpModelCatalogProbe(
+        {
+          ...snapshot,
+          modelDiscovery: {
+            kind: 'initialize',
+            allowEmpty: true,
+            manualPreview: true,
+            listingNamesConfiguredModel: false,
+            read: async (initialized) => {
+              observeCustomAcpSystemPrompt(snapshot, initialized)
+              return readAcpModelPreview(initialized)
+            }
+          }
+        },
+        probeDeps
+      )
+      const result = await initialize(home, { signal, operation: { signal, current } })
+      if (!current()) {
+        throw new Error('The launcher changed during model discovery.')
+      }
+      return result
+    }
+  }
   return {
     kind: 'probe',
     listingNamesConfiguredModel: listings.some((listing) => listing.listingNamesConfiguredModel),
@@ -94,15 +143,6 @@ export function acpModelCatalogDiscovery(
     ...(listings.some((listing) => listing.kind === 'session' && listing.listsOnDemand)
       ? { listsOnDemand: true as const }
       : {}),
-    probe: createAcpModelCatalogProbe(spec, {
-      resolveEnvironment: environment.resolveBaseEnvironment,
-      resolveSavedEnvironment: () => environment.resolveBaseEnvironment(true),
-      refreshEnvironmentAfterMiss: environment.refreshAfterMissingProgram,
-      dataDirectory: deps.stateDirectory,
-      ...(deps.resolveAgentLaunchEnv ? { resolveLaunchEnv: deps.resolveAgentLaunchEnv } : {}),
-      ...(deps.resolveAgentCommandSettings
-        ? { resolveCommandSettings: deps.resolveAgentCommandSettings }
-        : {})
-    })
+    probe
   }
 }

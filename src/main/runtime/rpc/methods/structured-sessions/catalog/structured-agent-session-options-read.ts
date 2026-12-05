@@ -6,8 +6,16 @@ import {
 // options reads at-rest records/catalogs or the live provider; modelCatalog reads stored/start-published facts without waiting on attach.
 // Older hosts return method_not_found (mobile may see forbidden); clients retain static seeds.
 
-import { defineMethod } from '../../../core'
+import { defineMethod, InvalidArgumentError } from '../../../core'
+import {
+  customAcpAgentDisabled,
+  customAcpLaunchSpecFor
+} from '../../../../../acp/custom/custom-acp-agent-registry'
 import { SHARE_BY_SESSION } from '../../../../../../shared/bots/bot-share-rpc-methods'
+import {
+  isAbortSignalReason,
+  waitForPromiseWithSignal
+} from '../../../../../../shared/concurrency/abort-signal-reason'
 import { withTimeout } from '../../../../../../shared/concurrency/promise-timeout-fallback'
 import { isFloatingWorkspaceSelector } from '../../../../../../shared/workspace/identity/floating-workspace-worktree'
 import { AGENT_MODEL_CATALOG_PICKER_WAIT_MS } from '../../../../../native-chat/agent-model-catalog/agent-model-catalog-listing-waiters'
@@ -32,6 +40,7 @@ import {
 import type { AgentSessionModelCatalogResult } from '../../../../../../shared/agent-session/agent-session-wire'
 import { structuredAgentSessionOptionModels } from '../../../../../native-chat/agent-session-wire/options/structured-agent-session-option-models'
 import { finishedListingIds } from '../../../../../../shared/agent-session/options/model-catalog/structured-agent-session-listing-verified-ids'
+import { ACP_MODEL_CATALOG_PREVIEW_HOST_TIMEOUT_MS } from '../../../../../../shared/agent-session/options/model-catalog/agent-model-catalog-request-timeout'
 import { isCodexProviderModelId } from '../../../../../../shared/agent-session/options/model-catalog/codex-provider-model'
 import type { RpcContext } from '../../../core'
 
@@ -108,6 +117,37 @@ export const STRUCTURED_AGENT_SESSION_OPTIONS_READ_METHODS = [
     // Session reads may build the host; session-less terminal reads must not open unused structured journals.
     handler: async ({ worktree, ...params }, ctx) => {
       requireStructuredAgentAudience(ctx, params.agent)
+      if (params.initializeOnly) {
+        const { agent } = params
+        if (
+          ctx.callerScope?.kind === 'bot-share' ||
+          !customAcpLaunchSpecFor(agent) ||
+          customAcpAgentDisabled(agent)
+        ) {
+          throw new InvalidArgumentError('Select a registered Custom ACP agent on this host.')
+        }
+        const deadline = AbortSignal.timeout(ACP_MODEL_CATALOG_PREVIEW_HOST_TIMEOUT_MS)
+        const signal = ctx.signal ? AbortSignal.any([ctx.signal, deadline]) : deadline
+        try {
+          const catalog = await waitForPromiseWithSignal(
+            ctx.runtime.structuredAgentModelCatalog(),
+            signal
+          )
+          const result = await catalog?.refreshInitializeOnly?.(agent, signal)
+          if (!result || !customAcpLaunchSpecFor(agent) || customAcpAgentDisabled(agent)) {
+            return { origin: 'unknown' as const }
+          }
+          if (catalog && result.origin !== 'unknown') {
+            await waitForPromiseWithSignal(catalog.prepareSaved({ agent }), signal)
+          }
+          return result
+        } catch (error) {
+          if (isAbortSignalReason(deadline, error)) {
+            return { origin: 'unknown' as const, previewError: 'timeout' as const }
+          }
+          throw new InvalidArgumentError('Could not refresh models from the registered agent.')
+        }
+      }
       const host =
         params.sessionId === undefined
           ? null

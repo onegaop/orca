@@ -37,6 +37,11 @@ export type AgentModelCatalogProbe = ((
     publish?: AgentModelCatalogProgress
   }
 ) => Promise<AgentModelCatalogSuccess>) & {
+  /** An ACP initialize handshake that never creates or modifies a provider session. */
+  readInitializeOnly?: (
+    home: AgentSessionAccountHome,
+    signal: AbortSignal
+  ) => Promise<AgentModelCatalogSuccess>
   resolveLegacy?: (
     home: AgentSessionAccountHome,
     operation?: StructuredAgentResolutionOperation,

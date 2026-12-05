@@ -22,6 +22,7 @@ import { structuredAgentSessionShownSnapshot } from '../../../../../../../shared
 import { useHostModelCatalogUpgrade } from '../catalog/use-host-model-catalog-upgrade'
 import { useNativeChatCliUpdate } from '../../../host-access/native-chat-cli-update'
 import { useStructuredAgentSessionOptionState } from './use-structured-agent-session-option-state'
+import { knownProjectModel, useProjectDefaultModelPick } from './use-project-default-model-pick'
 import { agentSessionWriteFailureText } from '../../../messages/notices/agent-session-write-notice-text'
 import {
   flushStructuredSessionSelectionOptions,
@@ -93,14 +94,22 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     lockSnapshotRef.current = lockSnapshot
   })
   const renderedView = optionView(optionState, launchSeedOptions, launch?.explicitOptions)
-  const optionSnapshot = structuredAgentSessionOptionAvailability({
-    controller,
-    view: renderedView,
-    snapshot: lockSnapshot(structuredAgentSessionShownSnapshot(renderedView)),
-    ready: acceptsPicks,
-    providerStarting,
-    isCurrentContext
-  })
+  const {
+    consume: consumeProjectModel,
+    pick: pickProjectModel,
+    show: showProjectModel
+  } = useProjectDefaultModelPick(JSON.stringify([target, agent, sessionId]))
+  const optionSnapshot = showProjectModel(
+    structuredAgentSessionOptionAvailability({
+      controller,
+      view: renderedView,
+      snapshot: lockSnapshot(structuredAgentSessionShownSnapshot(renderedView)),
+      ready: acceptsPicks,
+      providerStarting,
+      isCurrentContext
+    }),
+    knownProjectModel(renderedView, newLaunch)
+  )
   const modelOption = optionSnapshot.find((row) => row.id === 'model')
   const hostCatalog = useHostModelCatalogUpgrade({
     agent,
@@ -161,19 +170,51 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     []
   )
   useNativeChatPaneLifetimeEffect(useCallback(() => () => writer.detach(), [writer]))
-  const setStructuredOption = writer.setOption
+  const setStructuredOption = useCallback(
+    (id: string, value: string | boolean): Promise<boolean> => {
+      const offered = () =>
+        optionStateRef.current.catalog?.models.find((model) => model.id === value)
+      const model = id === 'model' && typeof value === 'string' ? offered() : undefined
+      if (model?.projectDefaultOnPick && typeof value === 'string') {
+        if (knownProjectModel(optionStateRef.current, newLaunch)?.value === value) {
+          consumeProjectModel()
+          return Promise.resolve(true)
+        }
+        return pickProjectModel(
+          value,
+          model.label,
+          () =>
+            takesSelection && writer.admits(id, value) && offered()?.projectDefaultOnPick === true
+        )
+      }
+      return writer.setOption(id, value)
+    },
+    [consumeProjectModel, newLaunch, optionStateRef, pickProjectModel, takesSelection, writer]
+  )
   const setOption = useCallback(
     async (id: string, value: string | boolean) => {
       await setStructuredOption(id, value)
       return {
-        snapshot: lockSnapshotRef.current(
-          structuredAgentSessionShownSnapshot(
-            optionView(optionStateRef.current, launchSeedOptions, launch?.explicitOptions)
-          )
+        snapshot: showProjectModel(
+          lockSnapshotRef.current(
+            structuredAgentSessionShownSnapshot(
+              optionView(optionStateRef.current, launchSeedOptions, launch?.explicitOptions)
+            )
+          ),
+          knownProjectModel(optionStateRef.current, newLaunch),
+          true
         )
       }
     },
-    [launch?.explicitOptions, launchSeedOptions, optionStateRef, optionView, setStructuredOption]
+    [
+      launch?.explicitOptions,
+      launchSeedOptions,
+      newLaunch,
+      optionStateRef,
+      optionView,
+      setStructuredOption,
+      showProjectModel
+    ]
   )
   const { demandModelCatalog } = hostCatalog
   // The updated CLI lists the models it was too old for.
@@ -248,7 +289,13 @@ export function useStructuredAgentSessionOptions(args: StructuredAgentSessionOpt
     optionSnapshot,
     optionSurface,
     setStructuredOption,
-    sendSource: { optionStateRef, optionView, takesSendOptions, takesSelection },
+    sendSource: {
+      optionStateRef,
+      optionView,
+      takesSendOptions,
+      takesSelection,
+      consumeProjectModel
+    },
     unavailable: hostCatalog.unavailable
   }
 }

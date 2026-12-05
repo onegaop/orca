@@ -10,6 +10,8 @@ export type AcpSessionRuntimeOptions = {
   concurrentPrompts?: boolean
   clientInfo?: InitializeRequest['clientInfo']
   clientCapabilities?: Pick<ClientCapabilities, 'elicitation' | '_meta'>
+  initializeMeta?: InitializeRequest['_meta']
+  initializeTimeoutMs?: number
   peer?: AcpPeerOptions
   onPermission?: AcpPermissionHandler
   /** After abort, handlers still reply or throw (-32800); close ends unanswered requests. */

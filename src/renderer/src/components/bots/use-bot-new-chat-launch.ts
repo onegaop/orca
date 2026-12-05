@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
-import type { Bot, BotAgent } from '../../../../shared/bot-types'
+import type { Bot } from '../../../../shared/bot-types'
+import type { BotChatAgent } from '../../../../shared/bots/bot-agent-choices'
 import { useConfirmNewHomeChat } from './bot-home-chat-confirm'
 import { botErrorMessage } from './bot-presentation'
 import { startAndOpenBotChat } from './bot-session-open'
@@ -13,7 +14,7 @@ import {
 
 export type BotNewChatLaunch = {
   /** A side chat with the agent on `agent`. */
-  startSideChat: (agent: BotAgent) => void
+  startSideChat: (agent: BotChatAgent) => void
   /** A fresh Home Chat, once confirmed. */
   newHomeChat: () => Promise<void>
 }

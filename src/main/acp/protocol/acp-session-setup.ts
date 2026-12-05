@@ -126,15 +126,29 @@ export async function setupAcpSession(
       authMethodId: _auth,
       authenticateBeforeSession: _before,
       authMethodUnavailableMessage: _unavailable,
-      ...params
+      mcpServers,
+      ...rest
     } = options
+    const capabilities = initialized.agentCapabilities
+    const params = {
+      ...rest,
+      mcpServers: mcpServers.filter((server) => {
+        if (server.type === 'http') {
+          return capabilities?.mcpCapabilities?.http === true
+        }
+        if (server.type === 'sse') {
+          return capabilities?.mcpCapabilities?.sse === true
+        }
+        // Stdio is ACP v1's baseline. Partial bridges can explicitly decline that baseline.
+        return !('command' in server) || capabilities?._meta?.['orca.dev/mcpStdio'] !== false
+      })
+    }
     if (sessionId === undefined) {
       const response = await request('session/new', params, newSessionSchema, (response) =>
         received?.({ kind: 'new', sessionId: response.sessionId, response })
       )
       return { kind: 'new', sessionId: response.sessionId, response }
     }
-    const capabilities = initialized.agentCapabilities
     const load = capabilities?.loadSession === true
     const resume = capabilities?.sessionCapabilities?.resume != null
     if (load && (resumePreference !== 'resume' || !resume)) {

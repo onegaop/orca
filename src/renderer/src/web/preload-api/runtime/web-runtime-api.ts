@@ -1,5 +1,6 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
 import type { RuntimeSyncWindowGraph } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { ACP_MODEL_CATALOG_PREVIEW_WEB_TIMEOUT_MS } from '../../../../../shared/agent-session/options/model-catalog/agent-model-catalog-request-timeout'
 import { callRuntimeEnvelope, getRemoteRuntimeStatus } from '../../runtime/client/web-runtime-calls'
 import {
   getClientForEnvironment,
@@ -13,7 +14,18 @@ export function createWebRuntimeApi(): NonNullable<Partial<PreloadApi>['runtime'
     syncAgentStatus: async () => ({ accepted: false, reason: 'superseded' }),
     syncWindowGraph: async (_graph: RuntimeSyncWindowGraph) => getRemoteRuntimeStatus(),
     getStatus: () => getRemoteRuntimeStatus(),
-    call: ({ method, params }) => callRuntimeEnvelope(method, params),
+    call: ({ method, params }) =>
+      callRuntimeEnvelope(
+        method,
+        params,
+        method === 'agentSession.modelCatalog' &&
+          typeof params === 'object' &&
+          params !== null &&
+          'initializeOnly' in params &&
+          params.initializeOnly === true
+          ? ACP_MODEL_CATALOG_PREVIEW_WEB_TIMEOUT_MS
+          : undefined
+      ),
     subscribe: async ({ method, params }, callback) => {
       const environment = requireActiveEnvironment()
       const subscription = await getClientForEnvironment(environment).subscribe(method, params, {

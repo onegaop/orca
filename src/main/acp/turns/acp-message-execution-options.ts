@@ -55,6 +55,21 @@ export async function applyAcpMessageOptions(
   // Thinking precedes effort, so a model's effort is set on the thinking mode it runs.
   for (const key of ['interactionMode', 'model', 'thinking', 'effort', 'fastMode'] as const) {
     const value = key === 'effort' ? offeredEffort(session, options.effort) : options[key]
+    if (key === 'model' && value !== undefined) {
+      const confirmed = options.projectModelChange === value
+      const projectDefault = session.options.modelPickChangesProjectDefault
+      if (projectDefault && !confirmed) {
+        continue
+      }
+      if (
+        confirmed &&
+        (!projectDefault || session.options.write(key, value)?.method !== 'config')
+      ) {
+        throw new AgentSessionOptionRejectedError(
+          'The agent no longer offers this project model change.'
+        )
+      }
+    }
     if (
       key === 'effort' &&
       value !== undefined &&
@@ -74,7 +89,8 @@ export async function applyAcpMessageOptions(
       value === undefined ||
       (key === 'interactionMode'
         ? !session.options.needsInteractionMode(value)
-        : session.options.appliedInput.get(key) === value ||
+        : (session.options.appliedInput.get(key) === value &&
+            !(key === 'model' && session.options.modelPickChangesProjectDefault)) ||
           (key === 'fastMode' || key === 'thinking'
             ? !session.options.write(key, value)
             : session.options.matchesNativeRestoredOption(key, value) ||

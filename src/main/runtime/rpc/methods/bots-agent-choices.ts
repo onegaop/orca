@@ -13,6 +13,7 @@ import {
   botAgentsNotRunnable,
   newBotAgent,
   readyBotDefaultAgent,
+  type BotChatAgent,
   type BotNewChatAgent
 } from '../../../../shared/bots/bot-agent-choices'
 import type { BotAgent } from '../../../../shared/bot-types'
@@ -26,8 +27,14 @@ import {
   detectAgentsOnHost,
   HOST_DEFAULT_AGENT_DETECTION
 } from '../../../preflight/workspace-agent-detection'
-import { defineMethod } from '../core'
+import { defineMethod, type RpcContext } from '../core'
 import { hostDetectionOptions } from './preflight/preflight'
+import {
+  customAcpAcceptsBotInstructions,
+  listCustomAcpAgents
+} from '../../../acp/custom/custom-acp-agent-registry'
+import { isCustomAcpAgentId } from '../../../../shared/agent-launch/custom-acp/custom-acp-agent'
+import { clientRendersStructuredAgent } from './structured-sessions/structured-agent-session-policy'
 
 // The first health snapshot probes every agent; past this the answer goes out without it.
 const AVAILABILITY_WAIT_MS = 10_000
@@ -66,7 +73,8 @@ export type HostBotAgentChoices = {
 }
 
 export async function hostBotAgentChoices(
-  runtime: OrcaRuntimeService
+  runtime: OrcaRuntimeService,
+  client?: Pick<RpcContext, 'clientKind' | 'clientCapabilities'>
 ): Promise<HostBotAgentChoices> {
   const settings = runtime.requireStore().getSettings()
   const [detected, roster] = await Promise.all([
@@ -109,12 +117,33 @@ export async function hostBotAgentChoices(
     offerAgentSetup: true,
     hostPlatform: process.platform
   })
+  const customAgents = listCustomAcpAgents().flatMap(
+    ({ id, name, disabled }): BotNewChatAgent[] => {
+      const availability = roster?.get(id)
+      if (
+        disabled ||
+        (roster && !availability) ||
+        availability?.state === 'refused' ||
+        (client?.clientKind !== undefined &&
+          !clientRendersStructuredAgent(client.clientCapabilities, id))
+      ) {
+        return []
+      }
+      const unavailable =
+        availability?.chatProgram === 'missing'
+          ? 'not-installed'
+          : customAcpAcceptsBotInstructions(id)
+            ? undefined
+            : 'standing-instructions'
+      return [{ agent: id, label: name, ...(unavailable ? { unavailable } : {}) }]
+    }
+  )
   const model = { state: 'settled' as const, rows, detection: { detectedIds } }
   const agents = botAgentChoices(model)
   return {
     agents,
     defaultAgent: newBotAgent(agents, readyBotDefaultAgent(model, settings.defaultTuiAgent)),
-    newChatAgents: hostNewChatAgents(model),
+    newChatAgents: [...hostNewChatAgents(model), ...customAgents],
     // Why each bot agent a card asks for can't run here as it is now, for that card; one New bot
     // only offers to install first counts as not installed. Older hosts omit it.
     unavailable: botAgentsNotRunnable(model)
@@ -125,9 +154,17 @@ export async function hostBotAgentChoices(
  *  pick is held to. */
 export async function hostOffersNewChatAgent(
   runtime: OrcaRuntimeService,
-  agent: BotAgent
+  agent: BotChatAgent,
+  client?: Pick<RpcContext, 'clientKind' | 'clientCapabilities'>
 ): Promise<boolean> {
-  const { newChatAgents } = await hostBotAgentChoices(runtime)
+  // A missing or disabled registration cannot become a launch via a guessed id.
+  if (
+    isCustomAcpAgentId(agent) &&
+    !listCustomAcpAgents().some(({ id, disabled }) => id === agent && !disabled)
+  ) {
+    return false
+  }
+  const { newChatAgents } = await hostBotAgentChoices(runtime, client)
   return newChatAgents.some((entry) => entry.agent === agent && !entry.unavailable)
 }
 
@@ -139,11 +176,11 @@ export const BOT_AGENT_CHOICES_METHOD = defineMethod({
   handler: async ({ proposedName }, context) => {
     const share = botShareScopedView(context)?.['bots.agentChoices']
     if (share) {
-      return share(await hostBotAgentChoices(context.runtime))
+      return share(await hostBotAgentChoices(context.runtime, context))
     }
     const { runtime } = context
     if (proposedName === undefined) {
-      return hostBotAgentChoices(runtime)
+      return hostBotAgentChoices(runtime, context)
     }
     const wanted = proposedName.toLowerCase()
     const offer = {
@@ -154,6 +191,6 @@ export const BOT_AGENT_CHOICES_METHOD = defineMethod({
     if (!offer.botsEnabled || offer.nameTaken || !offer.accountReady) {
       return { agents: [], offer }
     }
-    return { ...(await hostBotAgentChoices(runtime)), offer }
+    return { ...(await hostBotAgentChoices(runtime, context)), offer }
   }
 })
