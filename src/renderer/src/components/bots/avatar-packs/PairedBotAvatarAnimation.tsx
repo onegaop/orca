@@ -52,10 +52,12 @@ function readAnimation(
 export function PairedBotAvatarAnimation({
   bot,
   state,
+  defaultPack,
   fallback
 }: {
   bot: BotRef & { avatar: string | null }
   state: AvatarAnimationState
+  defaultPack: string | null
   fallback: React.ReactNode
 }): React.JSX.Element {
   const { hostId, id } = bot
@@ -65,7 +67,7 @@ export function PairedBotAvatarAnimation({
     botReadAuthorityKey(captureBotReadAuthority(botTarget(bot)))
   )
   const packsDir = useAppStore((s) => s.settings?.avatarPacksDir)
-  const key = JSON.stringify([authority, id, bot.avatar, state, generation, packsDir])
+  const key = JSON.stringify([authority, id, bot.avatar, state, generation, packsDir, defaultPack])
   const [loaded, setLoaded] = useState<{ key: string; data: AvatarPackAnimationResponse } | null>(
     null
   )

@@ -1,4 +1,5 @@
 // Each listed host's last bot list, held apart from bot-catalog so store code can read it without importing the store.
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotListWait, BotListWaits } from '../../../shared/bots/bot-list-waits'
 import type { BotSquad } from '../../../shared/bots/bot-squads'
@@ -70,6 +71,7 @@ export function publishBots(
     webhooks: boolean | undefined
     waits?: BotListWaits
     squads?: unknown
+    avatarDefaultPack?: unknown
     pairedServerAskBotIds?: readonly string[]
     needsYou?: Readonly<Record<string, number>>
     needsYouOthersLast?: Readonly<Record<string, number>>
@@ -92,7 +94,11 @@ export function publishBots(
     entry.threadReplies = answer.threadReplies
     entry.webhooks = answer.webhooks
     entry.waits = reuseEqualJson(entry.waits, answer.waits ?? {})
-    if (hostId !== LOCAL_EXECUTION_HOST_ID) {
+    entry.avatarDefaultPack =
+      typeof answer.avatarDefaultPack === 'string' ? answer.avatarDefaultPack : null
+    // Paired Web treats its active desktop as local for routing, but its sidebar preferences
+    // are browser-local. Project the desktop's squads separately; do not persist them there.
+    if (hostId !== LOCAL_EXECUTION_HOST_ID || isWebClientLocation()) {
       entry.squads = reuseEqualJson(entry.squads, projectBotHostSquads(hostId, answer.squads))
     }
     entry.pairedServerAskBotIds = reuseEqualJson(
@@ -304,6 +310,10 @@ export function subscribeToBotChanges(listener: () => void): () => void {
 /** Every listed host's bots, for code outside React; the sidebar keeps them loaded. */
 export function readBots(): readonly Bot[] {
   return flattened
+}
+
+export function readBotHostAvatarDefaultPack(hostId: ExecutionHostId): string | null {
+  return entryOf(hostId)?.avatarDefaultPack ?? null
 }
 
 export function readPairedBotSquads(): readonly BotSquad[] {

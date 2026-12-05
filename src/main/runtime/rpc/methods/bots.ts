@@ -23,6 +23,7 @@ import { connectedClientRosters } from '../../orchestration/federation/client-as
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { forgetDeletedBotTools } from './bots-tools'
 import { composioBotsOf } from './bots-composio'
+import { readRuntimeBotSquads } from './bots-squads'
 import { BOT_CREATE_METHOD } from './bots-create'
 import { updateBot } from './bots-update'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
@@ -98,6 +99,7 @@ export const BOT_METHODS = [
       }
       const webhooks = runtime.getWebhooks()
       const signInServer = orcaSignInServer(runtime)
+      const avatarSettings = runtime.requireStore().getSettings()
       return {
         ...listing,
         // An empty map, not an absent one, says this host keeps item marks: clients tell it from an older host.
@@ -107,6 +109,10 @@ export const BOT_METHODS = [
         })),
         // The host's Bot options, so a phone lists its bots as this sidebar does.
         botSidebarView: normalizeBotSidebarView(runtime.getUIState().botSidebarView),
+        botSquads: readRuntimeBotSquads(runtime),
+        avatarDefaultPack: avatarSettings.avatarPacksEnabled
+          ? (avatarSettings.avatarDefaultPack ?? '')
+          : null,
         ...(listing.bots.length > 0 ? await listedBotsFacts(runtime, legacy) : {}),
         ...(webhooks ? { webhooks: webhooks.advertised() } : {}),
         ...(runtime.getConnectorCloud()?.botListFacts() ?? {

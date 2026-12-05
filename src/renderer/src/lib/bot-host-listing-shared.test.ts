@@ -6,7 +6,13 @@ import {
   toRuntimeExecutionHostId
 } from '../../../shared/execution-host/execution-host'
 import { installSharedBotHostCatalog } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
-import { setBotHostListing } from './bot-catalog-snapshot'
+import {
+  publishBots,
+  readBotHostAvatarDefaultPack,
+  readPairedBotSquads,
+  setBotHostListing
+} from './bot-catalog-snapshot'
+import { isPairedBotSquad } from './bot-catalog-host-entry'
 import { isBotHostDown, readBotHostDown } from './bot-host-views'
 import { computeBotHostListing, installBotHostListing } from './bot-host-listing'
 
@@ -146,4 +152,36 @@ describe('a shared agent just accepted', () => {
       })
     }
   })
+})
+
+it('projects the owner’s desktop squads in Web without treating them as editable browser squads', () => {
+  const answer = {
+    threadReplies: false,
+    webhooks: false,
+    avatarDefaultPack: 'whale',
+    squads: [
+      {
+        id: 'squad-1',
+        name: 'Review',
+        memberKeys: ['local/bot-1', 'runtime:other/bot-1'],
+        createdAt: 1
+      }
+    ]
+  }
+  try {
+    publishBots([ivy], answer)
+    expect(readPairedBotSquads()).toEqual([])
+    vi.stubGlobal('window', { __ORCA_WEB_CLIENT__: true })
+    publishBots([ivy], answer)
+    expect(readPairedBotSquads().map(({ id, memberKeys }) => ({ id, memberKeys }))).toEqual([
+      { id: 'web-owner/squad-1', memberKeys: ['local/bot-1'] }
+    ])
+    expect(isPairedBotSquad('web-owner/squad-1')).toBe(true)
+    expect(readBotHostAvatarDefaultPack(LOCAL_EXECUTION_HOST_ID)).toBe('whale')
+    publishBots([ivy], { threadReplies: false, webhooks: false })
+    expect(readPairedBotSquads()).toEqual([])
+    expect(readBotHostAvatarDefaultPack(LOCAL_EXECUTION_HOST_ID)).toBeNull()
+  } finally {
+    publishBots([], { threadReplies: false, webhooks: false })
+  }
 })

@@ -134,6 +134,8 @@ export type RuntimeStore = {
   setMobileClientTabSelections?: Store['setMobileClientTabSelections']
   getSettings(): {
     avatarPacksDir?: GlobalSettings['avatarPacksDir']
+    avatarPacksEnabled?: GlobalSettings['avatarPacksEnabled']
+    avatarDefaultPack?: GlobalSettings['avatarDefaultPack']
     browserClientHostedRemoteEnabled?: GlobalSettings['browserClientHostedRemoteEnabled']
     autoRenameBranchFromWork?: GlobalSettings['autoRenameBranchFromWork']
     nativeChatAutoName?: GlobalSettings['nativeChatAutoName']

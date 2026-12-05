@@ -22,6 +22,7 @@ export type BotHostEntry = {
   state: BotHostState
   bots: readonly Bot[]
   squads: readonly BotSquad[]
+  avatarDefaultPack: string | null
   // Until the first full read, an empty list says nothing about whether the host has a bot. A list kept
   // from an earlier launch shows, but only this session's read says a bot missing from it is gone.
   listed: 'pending' | 'kept' | 'read' | 'failed'
@@ -53,6 +54,7 @@ export function emptyBotHostEntry(state: BotHostState): BotHostEntry {
     state,
     bots: [],
     squads: [],
+    avatarDefaultPack: null,
     listed: 'pending',
     threadReplies: false,
     webhooks: undefined,
@@ -83,14 +85,14 @@ export function projectBotHostSquads(hostId: ExecutionHostId, squads: unknown): 
       : []
   return normalizeBotSquads(squads).map(({ id, memberKeys, groupKey, ...squad }) => ({
     ...squad,
-    id: `${hostId}/${id}`,
+    id: hostId === LOCAL_EXECUTION_HOST_ID ? `web-owner/${id}` : `${hostId}/${id}`,
     memberKeys: memberKeys.flatMap(project),
     groupKey: groupKey ? (project(groupKey)[0] ?? null) : null
   }))
 }
 
 export function isPairedBotSquad(id: string): boolean {
-  return id.startsWith('runtime:') && id.includes('/')
+  return id.startsWith('web-owner/') || (id.startsWith('runtime:') && id.includes('/'))
 }
 
 /** A paired server first listed this session starts from its kept last read, if any. */
@@ -101,6 +103,7 @@ export function startingBotHostEntry(hostId: ExecutionHostId, state: BotHostStat
         state,
         bots: stampBotHostEntries(hostId, kept.bots),
         squads: kept.squads,
+        avatarDefaultPack: null,
         listed: 'kept',
         threadReplies: kept.threadReplies,
         webhooks: kept.webhooks,
@@ -140,6 +143,7 @@ export function botHostEntryFacts(entry: BotHostEntry): unknown[] {
   return [
     entry.bots,
     entry.squads,
+    entry.avatarDefaultPack,
     entry.listed,
     entry.threadReplies,
     entry.webhooks,

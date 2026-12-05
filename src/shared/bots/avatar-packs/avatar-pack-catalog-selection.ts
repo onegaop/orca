@@ -105,3 +105,33 @@ export function resolveAvatarPackAnimationFile(
   }
   return null
 }
+
+export function getAvatarPackIds(catalog: AvatarPackCatalogIndex): string[] {
+  return Object.keys(catalog).filter((key) => {
+    const chars = catalog[key]?.characters
+    return Boolean(chars && Object.keys(chars).length > 0)
+  })
+}
+
+export function resolveAvatarPackId(
+  catalog: AvatarPackCatalogIndex,
+  requestedPack: string | undefined
+): string | null {
+  if (
+    requestedPack &&
+    catalog[requestedPack] &&
+    getAvatarPackCharacters(catalog, requestedPack).length > 0
+  ) {
+    return requestedPack
+  }
+  return getAvatarPackIds(catalog)[0] ?? null
+}
+
+export function hashBotAvatarCharacter(str: string): number {
+  let hash = 0
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash << 5) - hash + str.charCodeAt(i)
+    hash |= 0
+  }
+  return Math.abs(hash)
+}

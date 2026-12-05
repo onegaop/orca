@@ -3,7 +3,6 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useAppStore } from '@/store'
 import { avatarPackAssetUrl } from '../../../../../shared/avatar-pack-scheme'
 import {
-  getAvatarPackCharacters,
   isAvatarPackCatalogIndex,
   resolveAvatarPackCharacterKey
 } from '../../../../../shared/bots/avatar-packs/avatar-pack-catalog-selection'
@@ -12,6 +11,8 @@ import type { AvatarKeyframedAnimation, AvatarPackCatalogIndex } from './avatar-
 
 export {
   getAvatarPackCharacters,
+  getAvatarPackIds,
+  resolveAvatarPackId,
   resolveAvatarPackAnimationFile
 } from '../../../../../shared/bots/avatar-packs/avatar-pack-catalog-selection'
 
@@ -129,13 +130,6 @@ export function useAvatarPackCatalog(enabled = true): {
   }
 }
 
-export function getAvatarPackIds(catalog: AvatarPackCatalogIndex): string[] {
-  return Object.keys(catalog).filter((key) => {
-    const chars = catalog[key]?.characters
-    return Boolean(chars && Object.keys(chars).length > 0)
-  })
-}
-
 export function formatAvatarPackId(packId: string): string {
   const spaced = packId
     .replace(/([a-z])(\d)/gi, '$1 $2')
@@ -154,20 +148,6 @@ export function formatAvatarPackLabel(
 ): string {
   const manifestName = catalog?.[packId]?.manifest?.name?.trim()
   return manifestName || formatAvatarPackId(packId)
-}
-
-export function resolveAvatarPackId(
-  catalog: AvatarPackCatalogIndex,
-  requestedPack: string | undefined
-): string | null {
-  if (
-    requestedPack &&
-    catalog[requestedPack] &&
-    getAvatarPackCharacters(catalog, requestedPack).length > 0
-  ) {
-    return requestedPack
-  }
-  return getAvatarPackIds(catalog)[0] ?? null
 }
 
 export function resolveAvatarPackCharacterIndex(

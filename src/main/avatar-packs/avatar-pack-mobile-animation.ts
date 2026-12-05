@@ -2,7 +2,8 @@ import { avatarPackAssetUrl } from '../../shared/avatar-pack-scheme'
 import type { ParsedBotAvatar } from '../../shared/bot-avatar'
 import {
   isAvatarPackCatalogIndex,
-  resolveAvatarPackAnimationFile
+  resolveAvatarPackAnimationFile,
+  resolveAvatarPackId
 } from '../../shared/bots/avatar-packs/avatar-pack-catalog-selection'
 import { sanitizeAvatarPackAnimation } from '../../shared/bots/avatar-packs/avatar-pack-svg'
 import type {
@@ -50,15 +51,22 @@ function parseJson(asset: Awaited<ReturnType<typeof readAsset>>): unknown {
 }
 
 export async function loadMobileAvatarPackAnimation(
-  { pack, charIndex }: Extract<ParsedBotAvatar, { kind: 'avatar-pack' }>,
+  selection:
+    | Extract<ParsedBotAvatar, { kind: 'avatar-pack' }>
+    | { defaultPack?: string; charIndex: number },
   state: AvatarAnimationState,
   options: AvatarPacksResolveOptions
 ): Promise<AvatarPackAnimationResponse | null> {
   const catalog = parseJson(await readAsset('catalog_index.json', options, MAX_ANIMATION_BYTES))
-  if (!isAvatarPackCatalogIndex(catalog) || !Object.hasOwn(catalog, pack)) {
+  if (!isAvatarPackCatalogIndex(catalog)) {
     return null
   }
-  const file = resolveAvatarPackAnimationFile(catalog, pack, charIndex, state)
+  const pack =
+    'pack' in selection ? selection.pack : resolveAvatarPackId(catalog, selection.defaultPack)
+  if (!pack || !Object.hasOwn(catalog, pack)) {
+    return null
+  }
+  const file = resolveAvatarPackAnimationFile(catalog, pack, selection.charIndex, state)
   if (!file) {
     return null
   }

@@ -1,4 +1,7 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { useSyncExternalStore } from 'react'
+import { readBotHostAvatarDefaultPack, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
+import { hashBotAvatarCharacter } from '../../../../../shared/bots/avatar-packs/avatar-pack-catalog-selection'
 import { useAppStore } from '@/store'
 import { parseBotAvatar } from '../../../../../shared/bot-avatar'
 import {
@@ -13,17 +16,8 @@ import {
 import type { AvatarAnimationState } from './avatar-pack-types'
 import { useBotAnimationState } from './use-bot-animation-state'
 
-function hashBotId(str: string): number {
-  let hash = 0
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i)
-    hash |= 0
-  }
-  return Math.abs(hash)
-}
-
 type ResolvedAvatarPack = { state: AvatarAnimationState } & (
-  | { source: 'paired' }
+  | { source: 'paired'; defaultPack: string | null }
   | { source: 'local'; pack: string; charIndex: number }
 )
 
@@ -42,16 +36,19 @@ export function useResolvedAvatarPack(
   const defaultPack = settings?.avatarDefaultPack
 
   const parsed = parseBotAvatar(bot.avatar ?? null)
-  const paired =
-    (bot.hostId ?? LOCAL_EXECUTION_HOST_ID) !== LOCAL_EXECUTION_HOST_ID || isWebClientLocation()
+  const hostId = bot.hostId ?? LOCAL_EXECUTION_HOST_ID
+  const paired = hostId !== LOCAL_EXECUTION_HOST_ID || isWebClientLocation()
+  const readDefault = () => (paired ? readBotHostAvatarDefaultPack(hostId) : null)
+  const pairedDefaultPack = useSyncExternalStore(subscribeToBotChanges, readDefault, readDefault)
   const wantsPack =
-    parsed?.kind === 'avatar-pack' || (!paired && packsEnabled && parsed?.kind !== 'upload')
+    parsed?.kind === 'avatar-pack' ||
+    (parsed?.kind !== 'upload' && (paired ? pairedDefaultPack !== null : packsEnabled))
   const { catalog } = useAvatarPackCatalog(wantsPack && !paired)
   const liveState = useBotAnimationState(bot, wantsPack && animationState === undefined)
   const state = animationState ?? liveState
 
   if (paired) {
-    return parsed?.kind === 'avatar-pack' ? { source: 'paired', state } : null
+    return wantsPack ? { source: 'paired', state, defaultPack: pairedDefaultPack } : null
   }
   if (parsed?.kind === 'avatar-pack') {
     if (!catalog || !catalog[parsed.pack]) {
@@ -73,7 +70,7 @@ export function useResolvedAvatarPack(
     return {
       source: 'local',
       pack,
-      charIndex: resolveAvatarPackCharacterIndex(catalog, pack, hashBotId(bot.id)),
+      charIndex: resolveAvatarPackCharacterIndex(catalog, pack, hashBotAvatarCharacter(bot.id)),
       state
     }
   }

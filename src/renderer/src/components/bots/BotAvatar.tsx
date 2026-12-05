@@ -54,7 +54,12 @@ export function BotAvatar({
         )}
       >
         {animatedPack.source === 'paired' ? (
-          <PairedBotAvatarAnimation bot={bot} state={animatedPack.state} fallback={fallback} />
+          <PairedBotAvatarAnimation
+            bot={bot}
+            state={animatedPack.state}
+            defaultPack={animatedPack.defaultPack}
+            fallback={fallback}
+          />
         ) : (
           <AnimatedBotAvatar
             pack={animatedPack.pack}

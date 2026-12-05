@@ -1,3 +1,4 @@
+import { hashBotAvatarCharacter } from '../../../../shared/bots/avatar-packs/avatar-pack-catalog-selection'
 import { parseBotAvatar } from '../../../../shared/bot-avatar'
 import { BotAvatarAnimation } from '../../../../shared/rpc-contract/bot-avatar-params'
 import { loadMobileAvatarPackAnimation } from '../../../avatar-packs/avatar-pack-mobile-animation'
@@ -10,11 +11,22 @@ export const BOT_AVATAR_ANIMATION_METHOD = defineMethod({
   params: BotAvatarAnimation,
   handler: async ({ botId, state }, { runtime }) => {
     const bot = runtime.bots.list().find((entry) => entry.id === botId)
-    const avatar = parseBotAvatar(bot?.avatar ?? null)
-    if (avatar?.kind !== 'avatar-pack') {
+    if (!bot) {
       return null
     }
+    const avatar = parseBotAvatar(bot.avatar)
     const settings = runtime.requireStore().getSettings()
-    return loadMobileAvatarPackAnimation(avatar, state, { getSettings: () => settings })
+    const selection =
+      avatar?.kind === 'avatar-pack'
+        ? avatar
+        : settings.avatarPacksEnabled && avatar?.kind !== 'upload'
+          ? {
+              defaultPack: settings.avatarDefaultPack,
+              charIndex: hashBotAvatarCharacter(bot.id)
+            }
+          : null
+    return selection
+      ? loadMobileAvatarPackAnimation(selection, state, { getSettings: () => settings })
+      : null
   }
 })
