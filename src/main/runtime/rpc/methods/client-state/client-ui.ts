@@ -55,6 +55,7 @@ export const CLIENT_UI_METHODS = [
   defineMethod({
     name: 'settings.mutateCustomAcpAgent',
     permission: 'settings-write',
+    share: 'not-shared',
     params: CustomAcpAgentMutation,
     handler: (params, { runtime, caller, callerScope, plugin }) => {
       if (caller?.kind !== 'local-cli' || callerScope?.kind !== 'owner' || plugin) {

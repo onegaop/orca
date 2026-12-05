@@ -199,7 +199,7 @@ async function createRestartHarness(input: {
   openSettlements.push(settlement)
 
   let activeSettlementWaits = 0
-  let peakSettlementWaits = 0
+  const settlementWaitSessions = new Set<string>()
 
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: candidate eligibility checks only provider support via supportsRecord/supports.
   const adapter = {
@@ -307,7 +307,7 @@ async function createRestartHarness(input: {
       },
       waitForSendSettlement: (sessionId, clientMessageId, options) => {
         activeSettlementWaits += 1
-        peakSettlementWaits = Math.max(peakSettlementWaits, activeSettlementWaits)
+        settlementWaitSessions.add(sessionId)
         return settlement
           .wait(
             sessionId,
@@ -360,7 +360,7 @@ async function createRestartHarness(input: {
     publishedPhases,
     handedOverSessions,
     activeSettlementWaits: () => activeSettlementWaits,
-    peakSettlementWaits: () => peakSettlementWaits
+    settlementWaitSessions
   }
 }
 
@@ -602,7 +602,7 @@ describe('restart resume bounded post-handover deadline invariants', () => {
 
     await stuckHarness.restartResume.continueAfterRestart(undefined, 'owner-stuck')
 
-    expect(stuckHarness.peakSettlementWaits()).toBeGreaterThanOrEqual(2)
+    expect(stuckHarness.settlementWaitSessions).toEqual(new Set(['chat-stuck-a', 'chat-stuck-b']))
     expect(stuckHarness.activeSettlementWaits()).toBe(0)
     const probeReads = vi.fn()
     const probeJournal: SendSettlementJournal = {
