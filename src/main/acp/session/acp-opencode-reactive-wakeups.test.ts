@@ -137,7 +137,7 @@ describe('OpenCode reactive wakeups', () => {
       expect(await rig.send(text).result).toMatchObject({ ok: true })
       const frames = () =>
         (agents[agentIndex]?.frames ?? []).filter((f) => f.method === 'session/prompt')
-      await vi.waitFor(() => expect(frames()).toHaveLength(1))
+      await eventually(() => expect(frames()).toHaveLength(1))
       return frames()[0]!
     }
     const items = async () => {

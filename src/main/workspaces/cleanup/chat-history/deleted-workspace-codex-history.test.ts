@@ -497,8 +497,8 @@ describe('Brennan shape: thousands of old rollouts + fresh, vanishing, stale-loc
         await releaseHeld()
       }
     },
-    // Creates and deletes 2,500 real temp files on disk to reproduce production-scale sweeps.
-    30_000
+    // Allow for creating, scanning, and deleting 2,500 real temp files on a shared runner.
+    60_000
   )
 })
 
