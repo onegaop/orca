@@ -158,8 +158,7 @@ const TerminalPaneOverlayLayer = memo(function TerminalPaneOverlayLayer({
           ) : null
         }
         const isFocusedSplit = Boolean(isVisible && assignment?.groupId === activeGroupId)
-        // Why split from isFocusedSplit: a grid view cell keeps its own split dimming while
-        // another cell holds focus, but only the focused cell's pane may take the keyboard.
+        // A grid cell keeps its own focused split, even when another cell owns the keyboard.
         const isActive = isFocusedSplit && isWorktreeFocused
         const activityTerminalPortal = findActivityTerminalPortal(activityTerminalPortals, {
           worktreeId,

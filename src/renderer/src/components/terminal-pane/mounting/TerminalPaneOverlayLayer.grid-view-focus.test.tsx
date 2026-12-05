@@ -3,7 +3,12 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-type SlotProps = { terminalTabId: string; isVisible: boolean; isActive: boolean; dimmed?: boolean }
+type SlotProps = {
+  terminalTabId: string
+  isVisible: boolean
+  isActive: boolean
+  unfocusedSplitGroup?: boolean
+}
 
 // The workspace has two splits; group-1 is its focused split.
 const { WORKTREE_ID, FOCUSED_SPLIT_TAB_ID, OTHER_SPLIT_TAB_ID, mocks } = vi.hoisted(() => ({
@@ -11,7 +16,10 @@ const { WORKTREE_ID, FOCUSED_SPLIT_TAB_ID, OTHER_SPLIT_TAB_ID, mocks } = vi.hois
   FOCUSED_SPLIT_TAB_ID: 'terminal-1',
   OTHER_SPLIT_TAB_ID: 'terminal-2',
   mocks: {
-    slots: new Map<string, { isVisible: boolean; isActive: boolean; dimmed: boolean }>(),
+    slots: new Map<
+      string,
+      { isVisible: boolean; isActive: boolean; unfocusedSplitGroup: boolean }
+    >(),
     chatShortcutEnabled: new Array<boolean>()
   }
 }))
@@ -61,7 +69,7 @@ vi.mock('./TerminalOverlaySlot', () => ({
     mocks.slots.set(props.terminalTabId, {
       isVisible: props.isVisible,
       isActive: props.isActive,
-      dimmed: props.dimmed === true
+      unfocusedSplitGroup: props.unfocusedSplitGroup === true
     })
     return null
   }
@@ -127,18 +135,17 @@ describe('TerminalPaneOverlayLayer on a workspace grid view', () => {
     expect(mocks.slots.get(FOCUSED_SPLIT_TAB_ID)).toMatchObject({ isVisible: true, isActive: true })
   })
 
-  it('keeps an unfocused cell dimmed by its own splits, not dimmed as a whole', async () => {
+  it('keeps the visual focus on the same split when another cell owns the keyboard', async () => {
     await renderLayer(false)
 
-    // Why: watching an unfocused cell is the point of the grid view, so its focused split stays bright.
-    expect(mocks.slots.get(FOCUSED_SPLIT_TAB_ID)).toMatchObject({ dimmed: false })
-    expect(mocks.slots.get(OTHER_SPLIT_TAB_ID)).toMatchObject({ dimmed: true })
+    expect(mocks.slots.get(FOCUSED_SPLIT_TAB_ID)).toMatchObject({ unfocusedSplitGroup: false })
+    expect(mocks.slots.get(OTHER_SPLIT_TAB_ID)).toMatchObject({ unfocusedSplitGroup: true })
   })
 
-  it('dims the same split whether or not the cell holds focus', async () => {
+  it('keeps the visual focus on the same split when this cell owns the keyboard', async () => {
     await renderLayer(true)
 
-    expect(mocks.slots.get(FOCUSED_SPLIT_TAB_ID)).toMatchObject({ dimmed: false })
-    expect(mocks.slots.get(OTHER_SPLIT_TAB_ID)).toMatchObject({ dimmed: true })
+    expect(mocks.slots.get(FOCUSED_SPLIT_TAB_ID)).toMatchObject({ unfocusedSplitGroup: false })
+    expect(mocks.slots.get(OTHER_SPLIT_TAB_ID)).toMatchObject({ unfocusedSplitGroup: true })
   })
 })
