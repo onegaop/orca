@@ -101,7 +101,7 @@ export function antigravityExecutorErrorWords(
   if (isAntigravityUnknownPlaceholderModelError(notice)) {
     return { failureDetail: ANTIGRAVITY_POISONED_MODEL_MESSAGE, failureFrame: notice }
   }
-  if (notice.length > MAX_PARSED_LENGTH || !notice.startsWith(EXECUTOR_ERROR_PREFIX)) {
+  if (notice.length > MAX_PARSED_LENGTH) {
     return undefined
   }
   const verificationFailure =
@@ -109,7 +109,7 @@ export function antigravityExecutorErrorWords(
       ? { failureDetail: ANTIGRAVITY_VERIFICATION_REQUIRED, failureFrame: notice }
       : undefined
   const line = notice.endsWith('\n') ? notice.slice(0, -1) : notice
-  if (line.includes('\n')) {
+  if (!line.startsWith(EXECUTOR_ERROR_PREFIX) || line.includes('\n')) {
     return verificationFailure
   }
   // Parse the opening and closing delimiters separately so repeated markers cannot backtrack together.

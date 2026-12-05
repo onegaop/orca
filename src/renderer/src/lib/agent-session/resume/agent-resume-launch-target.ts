@@ -1,7 +1,7 @@
 import {
   runtimeHostStatusEntry,
   type RuntimeStatuses
-} from '@/store/slices/runtime-status/views/runtime-status-owner'
+} from '@/store/slices/runtime-status/views/runtime-host-status-entry'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { REMOTE_RUNTIME_PTY_HONOURS_TAB_SHELL_OVERRIDE } from '@/components/terminal-pane/pty-transport/remote-runtime/remote-runtime-pty-shell'
 import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'

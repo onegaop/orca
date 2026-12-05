@@ -21,6 +21,7 @@ describe('native chat artifact destinations', () => {
       kind: 'file',
       pathText: '/Users/test/output/weekly report?final.md',
       line: null,
+      column: null,
       pathKind: 'literal'
     })
     expect(routeNativeChatHref(image.url)).toEqual({ kind: 'none' })

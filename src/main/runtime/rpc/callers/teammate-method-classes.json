@@ -634,11 +634,22 @@
     "terminal.unsubscribe"
   ],
   "refused": [
+    "agent.reply",
+    "agent.requests",
+    "agent.respond",
+    "agentSession.swarmMemberTranscript",
+    "agentSession.swarmRead",
+    "bots.avatar.animation",
     "bots.composio.removeKey",
     "bots.github.unlink",
     "bots.linear.unlink",
     "bots.slack.forgetGrant",
     "bots.composio.setKey",
+    "bots.squads.assign",
+    "bots.squads.create",
+    "bots.squads.delete",
+    "bots.squads.list",
+    "bots.squads.rename",
     "google.client.import",
     "bots.github.setDefaultBot",
     "bots.linear.setDefaultBot",
@@ -1264,7 +1275,8 @@
     "workspacePorts.probePage",
     "worktree.persistSortOrder",
     "worktree.releaseBotHome",
-    "worktree.resolveCallerParent"
+    "worktree.resolveCallerParent",
+    "worktree.setBotChat"
   ],
   "hostWindow": {
     "refused": ["terminal.reveal"],

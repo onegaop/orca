@@ -10,6 +10,7 @@ import type { SearchableSimulatorTab } from '@/lib/simulator/search/simulator-pa
 import { createWorkspaceTabPaletteIndex } from '@/lib/workspace/search/tabs/workspace-tab-palette-index'
 import type { SearchableWorkspaceTab } from '@/lib/workspace/search/tabs/workspace-tab-search-types'
 import { isPaletteCurrentWorktree } from '@/lib/workspace/search/palette-repo-resolution'
+import { ownWorkspaceEntries } from '@/lib/workspace/ownership/own-workspace-entries'
 import { orderEmptyQueryWorktrees } from '@/lib/workspace/search/palette/order-empty-query-worktrees'
 import { buildPaletteWorkspaces } from '@/lib/workspace/search/palette-workspaces'
 import {
@@ -53,7 +54,7 @@ function orderWorktreesByVisit(state: AppState, workspaces: readonly Worktree[])
 
 function collectLastFocusedAt(state: AppState): Map<string, number> {
   const lastFocusedAt = new Map<string, number>()
-  for (const [worktreeId, tabs] of Object.entries(state.unifiedTabsByWorktree)) {
+  for (const [worktreeId, tabs] of ownWorkspaceEntries(state.unifiedTabsByWorktree)) {
     for (const tab of tabs ?? []) {
       if (tab.lastFocusedAt === undefined) {
         continue

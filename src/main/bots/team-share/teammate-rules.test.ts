@@ -35,7 +35,7 @@ describe('the workspace tier’s method table', () => {
     ).toEqual([])
   })
 
-  it("gives teammates every chat method the owner has, except the host's own restart and tool plumbing", () => {
+  it("gives teammates every chat method except the host's restart, tool plumbing and provider files", () => {
     const hostOnly = new Set([
       'agentSession.restartContinue',
       'agentSession.restartLaunchSettled',
@@ -43,6 +43,8 @@ describe('the workspace tier’s method table', () => {
       'agentSession.restartResumableDismiss',
       'agentSession.restartResume',
       'agentSession.subscribeTurnCompletions',
+      'agentSession.swarmMemberTranscript',
+      'agentSession.swarmRead',
       'agentSession.toolCaller'
     ])
     const refusedChat = ALL_RPC_METHODS.filter(
