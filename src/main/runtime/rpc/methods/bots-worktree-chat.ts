@@ -8,8 +8,9 @@ export const BOT_WORKTREE_CHAT_METHODS = [
   defineMethod({
     name: 'bots.worktreeChat',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotWorktreeChat,
-    handler: async (params, { runtime }) => {
+    handler: async (params, { runtime, callerScope }) => {
       const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
       if (!bot) {
         throw new InvalidArgumentError('bot_not_found')
@@ -69,9 +70,13 @@ export const BOT_WORKTREE_CHAT_METHODS = [
       return params.worktreeEnvironmentId
         ? await remote('worktree.setBotChat', updates)
         : {
-            worktree: await runtime.updateManagedWorktreeMeta(updates.worktree, {
-              botChat: updates.botChat
-            })
+            worktree: await runtime.updateManagedWorktreeMeta(
+              updates.worktree,
+              {
+                botChat: updates.botChat
+              },
+              callerScope
+            )
           }
     }
   })

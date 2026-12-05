@@ -35,7 +35,7 @@ export function savedForm(record: DraftRecord): StoredNativeChatComposerDraft | 
       : image
   )
   const text = saved.text === unsavedText ? '' : saved.text
-  if (text === '' && images.length === 0) {
+  if (text === '' && images.length === 0 && !saved.targetSelection) {
     return null
   }
   return { ...saved, text, images }

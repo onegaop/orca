@@ -25,6 +25,7 @@ export const STRUCTURED_AGENT_SESSION_SWARM_METHODS = [
   defineMethod({
     name: 'agentSession.swarmRead',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentSessionSwarmReadParams,
     handler: async ({ sessionId, ifNoneMatch }, ctx): Promise<AgentSessionSwarmReadResult> => {
       const host = await requireInstalledStructuredHost(ctx, sessionId)
@@ -48,6 +49,7 @@ export const STRUCTURED_AGENT_SESSION_SWARM_METHODS = [
   defineMethod({
     name: 'agentSession.swarmMemberTranscript',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentSessionSwarmTranscriptParams,
     handler: async (
       { sessionId, conversationId, maxEntries },

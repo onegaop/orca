@@ -1,3 +1,4 @@
+import { botGroupRouteHref } from '../bots/bot-group-room-host'
 import { useCallback, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert } from 'react-native'
@@ -141,17 +142,20 @@ export function useMobileHomeController(options: {
   const openSettings = useCallback(() => router.push('/settings'), [router])
   const openBot = useCallback(
     (row: HomeBotRow) =>
-      row.offline
-        ? Alert.alert(
-            t('bots.list.cantReach', 'Can’t reach {{host}}. Its bots show when it’s back.', {
-              host: row.hostLabel
-            })
+      // A shared agent opens while its owner's computer is away: its page says so.
+      row.kind === 'shared'
+        ? router.push(
+            `/h/${encodeURIComponent(row.pairedHostId)}/shared/${encodeURIComponent(row.environmentId)}`
           )
-        : row.kind === 'bot'
-          ? openBotHome(row, row.bot)
-          : router.push(
-              `/h/${encodeURIComponent(row.pairedHostId)}/group/${encodeURIComponent(row.group.id)}`
-            ),
+        : row.offline
+          ? Alert.alert(
+              t('bots.list.cantReach', 'Can’t reach {{host}}. Its bots show when it’s back.', {
+                host: row.hostLabel
+              })
+            )
+          : row.kind === 'bot'
+            ? openBotHome(row, row.bot)
+            : router.push(botGroupRouteHref(row.pairedHostId, row.group.id, row.executionHost)),
     [openBotHome, router, t]
   )
   const { bots, allClients } = data

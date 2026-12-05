@@ -19,6 +19,7 @@ import {
   useClientHostedBrowserRows
 } from '@/runtime/browser/client-hosting/client-hosted-browser-row-state'
 import { ClientHostedBrowserHostRowPane } from './client-hosted/client-hosted-browser-host-row-pane'
+import { useViewedTeammateName } from '@/components/bots/people/use-viewed-teammate-name'
 import { useAnyBrowserPageMountAdmission } from '../host-guest/retention/browser-page-mount-admission'
 import { BrowserExtensionSidePanelDock } from '../extension-side-panel/BrowserExtensionSidePanelDock'
 
@@ -252,6 +253,7 @@ function ClientHostedBrowserRowOverlaySlot({
 }): React.JSX.Element | null {
   const rows = useClientHostedBrowserRows(worktreeId)
   const selection = useClientHostedBrowserRowSelection()
+  const teammateName = useViewedTeammateName(worktreeId)
   const liveSelection =
     selection?.worktreeId === worktreeId && isClientHostedBrowserRowSelectionLive(selection, groups)
       ? selection
@@ -284,7 +286,10 @@ function ClientHostedBrowserRowOverlaySlot({
       className="flex min-h-0 flex-col"
       data-client-hosted-browser-host-row-pane={selectedRow.browserPageId}
     >
-      <ClientHostedBrowserHostRowPane row={selectedRow} />
+      <ClientHostedBrowserHostRowPane
+        row={selectedRow}
+        {...(teammateName === null ? {} : { teammate: { name: teammateName } })}
+      />
     </div>
   )
 }

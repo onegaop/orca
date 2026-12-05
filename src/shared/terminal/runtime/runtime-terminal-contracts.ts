@@ -52,13 +52,11 @@ export type RuntimeTerminalAttention = {
   lastInputAt: number | null
 }
 
-export type RuntimeTerminalVisualTerminalNode = {
+export type RuntimeTerminalVisualTerminalNode = Pick<
+  RuntimeTerminalSummary,
+  'handle' | 'tabId' | 'leafId' | 'title' | 'paneTitle' | 'connected'
+> & {
   type: 'terminal'
-  handle: string
-  tabId: string
-  leafId: string
-  title: string | null
-  connected: boolean
   active: boolean
 }
 

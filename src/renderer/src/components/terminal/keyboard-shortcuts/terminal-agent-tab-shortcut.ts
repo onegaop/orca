@@ -6,7 +6,10 @@ import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-ag
 import { useAppStore } from '../../../store/index'
 import type { AppState } from '../../../store/types'
 import { readDetectedAgentsForWorktree } from '@/lib/agent-session/launch/inventory/agent-detection-target-inventory'
-import { readAgentLaunchPreferencesForWorktree } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
+import {
+  readAgentLaunchPreferencesForWorktree,
+  readAnsweredAgentLaunchPreferencesForWorkspace
+} from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import {
   listBoundAgentTabActions,
   resolveDefaultAgentForNewTab,
@@ -50,7 +53,11 @@ export function readNewAgentTabDefault(state: AppState, worktreeId: string): Tui
   if (customAcpDefaultAgentForWorktree(state, worktreeId)) {
     return null
   }
-  const preferences = readAgentLaunchPreferencesForWorktree(state, worktreeId)
+  const workspace = worktreeLaunchWorkspace(worktreeId)
+  const preferences = readAnsweredAgentLaunchPreferencesForWorkspace(state, workspace)
+  if (!preferences) {
+    return null
+  }
   const detectedAgentIds = readDetectedAgentsForWorktree(state, worktreeId)
   const agent = resolveDefaultAgentForNewTab({
     ...preferences,
@@ -58,12 +65,7 @@ export function readNewAgentTabDefault(state: AppState, worktreeId: string): Tui
     chatIn: { store: state, worktreeId }
   })
   return agent &&
-    !chosenAgentChatUnlearned(
-      state,
-      preferences.defaultTuiAgent,
-      detectedAgentIds,
-      worktreeLaunchWorkspace(worktreeId)
-    )
+    !chosenAgentChatUnlearned(state, preferences.defaultTuiAgent, detectedAgentIds, workspace)
     ? agent
     : null
 }

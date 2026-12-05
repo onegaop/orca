@@ -15,6 +15,7 @@ import { useClientHostedBrowserRows } from '@/runtime/browser/client-hosting/cli
 import { resolveClientHostedBrowserRowStripGroupId } from '../../tab-bar/browser-tabs/client-hosted-browser-row-strip-placement'
 import { holdTabStripPointerGestureUntilRelease } from '../../tab-bar/strip/tab-strip-pointer-gesture'
 import { TabStripPositionMenu } from '../../tab-bar/vertical/TabStripPositionMenu'
+import type { TabGroupHostChrome } from '../TabGroupPanel'
 
 const EMPTY_GROUPS: readonly TabGroup[] = []
 const EMPTY_CLIENT_HOSTED_ROWS: readonly ClientHostedBrowserRow[] = []
@@ -26,6 +27,8 @@ type TabGroupHeaderStripProps = {
   worktreeId: string
   isFocused: boolean
   hasSplitGroups: boolean
+  hostChrome: TabGroupHostChrome
+  touchesTopRight: boolean
   reserveClosedExplorerToggleSpace: boolean
   reserveCollapsedSidebarHeaderSpace: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
@@ -39,6 +42,8 @@ export function TabGroupHeaderStrip({
   worktreeId,
   isFocused,
   hasSplitGroups,
+  hostChrome,
+  touchesTopRight,
   reserveClosedExplorerToggleSpace,
   reserveCollapsedSidebarHeaderSpace,
   hoveredTabInsertion
@@ -131,6 +136,9 @@ export function TabGroupHeaderStrip({
       onNewSimulatorTab={commands.newSimulatorTab}
       onOpenEntry={commands.openEntry}
       onNewFileTab={commands.newFileTab}
+      onOpenFileTab={commands.openFileTab}
+      newTabMenuSurface={hostChrome.kind === 'floating-panel' ? 'floating-panel' : undefined}
+      tabStripChrome={hostChrome.kind === 'floating-panel' ? 'floating-panel' : undefined}
       onSetCustomTitle={commands.setTabCustomTitle}
       onSetTabColor={commands.setTabColor}
       onTogglePaneExpand={commands.toggleTerminalPaneExpand}
@@ -190,7 +198,7 @@ export function TabGroupHeaderStrip({
 
   return (
     <div
-      className="flex h-(--workspace-tab-row-height) shrink-0 items-stretch border-b border-border bg-tab-bar"
+      className={`flex h-(--workspace-tab-row-height) shrink-0 items-stretch border-b border-border bg-tab-bar${hostChrome.kind === 'floating-panel' ? ' cursor-grab select-none active:cursor-grabbing' : ''}`}
       data-tab-group-strip-id={groupId}
       data-worktree-id={worktreeId}
       onPointerDownCapture={holdTabStripPointerGesture}
@@ -202,7 +210,7 @@ export function TabGroupHeaderStrip({
       ) : null}
       <div
         className="flex min-w-0 flex-1 items-stretch pr-1"
-        data-terminal-focus-release-surface="true"
+        data-terminal-focus-release-surface={hostChrome.kind === 'main-window' ? 'true' : undefined}
       >
         {/* Why: the tab-strip container excludes reserved spacers, so width rules see only shared room. */}
         <div className="@container/tab-strip group/tab-strip-row flex min-w-0 flex-1 items-stretch">
@@ -223,6 +231,9 @@ export function TabGroupHeaderStrip({
             onCloseGroup={commands.closeGroup}
           />
         </div>
+        {hostChrome.kind === 'floating-panel' && touchesTopRight
+          ? hostChrome.topRightTrailing
+          : null}
         {/* Why: this no-drag spacer keeps right-sidebar controls clickable. */}
         {reserveRightTitlebarSpace ? (
           <div

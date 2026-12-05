@@ -233,13 +233,11 @@ export function useNativeChatStructuredComposerSend({
           restoreNativeChatReplyTarget(draftScopeKey, reply, replyTakenAt)
         }
       }
-      const stored = trackNativeChatStructuredStoredText(stagedInput, structuredTransport)
-      const prepareAttachments = stored.prepareAttachments
-      const rememberReply = () => {
-        if (reply) {
-          stored.rememberReply(draftScopeKey, text, attachments, reply.messageId)
-        }
-      }
+      const { prepareAttachments, rememberReply: rememberStoredReply } =
+        trackNativeChatStructuredStoredText(stagedInput, structuredTransport)
+      const rememberReply = () =>
+        reply && rememberStoredReply(draftScopeKey, text, attachments, reply.messageId)
+      const targetSelection = structuredTransport.harnessSwitch?.targetSelection
       return dispatchNativeChatStructuredComposerText(
         structuredTransport,
         text,
@@ -247,6 +245,7 @@ export function useNativeChatStructuredComposerSend({
         promptSkillRefs(submission.draft?.document),
         {
           ...intent,
+          ...(targetSelection ? { targetSelection } : {}),
           ...(prepareAttachments
             ? {
                 prepareAttachments,

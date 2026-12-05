@@ -217,7 +217,6 @@ export default function CombinedDiffViewer({
       isCommitMode: entrySet.isCommitMode,
       retryDeferredSectionReloadRef: registry.retryDeferredSectionReloadRef,
       sectionsRef: registry.sectionsRef,
-      setSectionHeights,
       setSections
     })
 

@@ -2,8 +2,10 @@ import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import { editorPlacementIndex } from '@/store/slices/editor/tabs/workspace-editor-files'
 import { getOpenFileExecutionHostId } from '@/lib/workspace/ownership/unified-tab-host-ownership'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
-import { structuredLaunchSlotIds } from '../../agent-session/launch/structured-agent-session-launch-persistence'
-import { launchSlotsForUnifiedBuild } from './workspace-session-launch-slots'
+import {
+  structuredLaunchSlotIds,
+  structuredLaunchSlotSignatures
+} from '../../agent-session/launch/structured-agent-session-launch-persistence'
 import type {
   Tab,
   TabGroup,
@@ -96,10 +98,9 @@ export type UnifiedTabSessionCache = {
    *  slots it read. A build of some workspaces alone is only valid while both still hold. */
   placementTargets: ReadonlySet<string> | null
   slots: ReadonlyMap<string, string> | null
-  /** Launch slots read during the save in progress (see launchSlotsForSave). */
-  saveSlots: ReadonlyMap<string, string> | null
-  /** The open files those placements were read from. */
   placementFiles: readonly OpenFile[] | undefined | null
+  browserPages: WorkspaceSessionSnapshot['browserPagesByWorkspace'] | undefined
+  browserHandles: WorkspaceSessionSnapshot['remoteBrowserPageHandlesByPageId'] | undefined
 }
 
 export function createUnifiedTabSessionCache(): UnifiedTabSessionCache {
@@ -107,8 +108,9 @@ export function createUnifiedTabSessionCache(): UnifiedTabSessionCache {
     sessions: new WeakMap(),
     placementTargets: null,
     slots: null,
-    saveSlots: null,
-    placementFiles: null
+    placementFiles: null,
+    browserPages: undefined,
+    browserHandles: undefined
   }
 }
 
@@ -155,48 +157,21 @@ export function buildPersistedUnifiedTabSessionData(
     snapshot.unifiedTabsByWorktree,
     snapshot.groupsByWorktree
   )
-  const data = buildUnifiedTabSessionData(snapshot, sourceTabs, sourceGroups, cache)
+  const slots = structuredLaunchSlotSignatures()
+  const data = buildUnifiedTabSessionData(
+    snapshot,
+    sourceTabs,
+    sourceGroups,
+    cache,
+    undefined,
+    slots
+  )
   if (cache) {
+    cache.slots = slots
     cache.placementTargets = new Set(movedTabs.map((tab) => tab.worktreeId))
     cache.placementFiles = snapshot.openFiles
   }
   return data
-}
-
-function worktreeTabSessionFor(
-  snapshot: UnifiedTabSnapshot,
-  worktreeId: string,
-  liveTabs: Tab[] | undefined,
-  groups: TabGroup[] | undefined,
-  slotsByWorktree: ReadonlyMap<string, string>,
-  cache: UnifiedTabSessionCache | undefined
-): WorktreeTabSession | null {
-  const layout = snapshot.layoutByWorktree?.[worktreeId]
-  const activeGroupId = snapshot.activeGroupIdByWorktree?.[worktreeId]
-  const slots = slotsByWorktree.get(worktreeId) ?? ''
-  const cached = liveTabs ? cache?.sessions.get(liveTabs) : undefined
-  if (
-    cached &&
-    cached.worktreeId === worktreeId &&
-    cached.groups === groups &&
-    cached.layout === layout &&
-    cached.activeGroupId === activeGroupId &&
-    cached.slots === slots
-  ) {
-    return cached.session
-  }
-  const session = buildWorktreeTabSession(
-    worktreeId,
-    liveTabs ?? [],
-    groups ?? [],
-    layout,
-    activeGroupId,
-    slots !== ''
-  )
-  if (liveTabs) {
-    cache?.sessions.set(liveTabs, { worktreeId, groups, layout, activeGroupId, slots, session })
-  }
-  return session
 }
 
 /** Live layout readback retains transient placement; only persistence transfers views to owners. */
@@ -205,32 +180,52 @@ export function buildUnifiedTabSessionData(
   sourceTabs = snapshot.unifiedTabsByWorktree,
   sourceGroups = snapshot.groupsByWorktree,
   cache?: UnifiedTabSessionCache,
-  /** Build only these workspaces (a keyed save); the whole build covers every workspace. */
-  onlyWorktreeIds?: ReadonlySet<string>
+  worktreeIds?: Iterable<string>,
+  slotsByWorktree = structuredLaunchSlotSignatures()
 ): PersistedUnifiedTabSessionData {
   const unifiedTabs: WorkspaceSessionState['unifiedTabs'] = {}
   const tabGroups: WorkspaceSessionState['tabGroups'] = {}
   const tabGroupLayouts: WorkspaceSessionState['tabGroupLayouts'] = {}
   const activeGroupIdByWorktree: WorkspaceSessionState['activeGroupIdByWorktree'] = {}
-  const worktreeIds =
-    onlyWorktreeIds ??
+  const sourceLayouts = snapshot.layoutByWorktree ?? {}
+  const sourceActiveGroups = snapshot.activeGroupIdByWorktree ?? {}
+  const candidates =
+    worktreeIds ??
     new Set([
       ...Object.keys(sourceTabs),
       ...Object.keys(sourceGroups),
-      ...Object.keys(snapshot.layoutByWorktree ?? {})
+      ...Object.keys(sourceLayouts)
     ])
-
-  const slotsByWorktree = launchSlotsForUnifiedBuild(cache)
-
-  for (const worktreeId of worktreeIds) {
-    const session = worktreeTabSessionFor(
-      snapshot,
-      worktreeId,
-      sourceTabs[worktreeId],
-      sourceGroups[worktreeId],
-      slotsByWorktree,
-      cache
-    )
+  for (const worktreeId of candidates) {
+    const liveTabs = sourceTabs[worktreeId]
+    const groups = sourceGroups[worktreeId]
+    const layout = sourceLayouts[worktreeId]
+    const activeGroupId = sourceActiveGroups[worktreeId]
+    const slots = slotsByWorktree.get(worktreeId) ?? ''
+    const cached = liveTabs ? cache?.sessions.get(liveTabs) : undefined
+    let session: WorktreeTabSession | null
+    if (
+      cached &&
+      cached.worktreeId === worktreeId &&
+      cached.groups === groups &&
+      cached.layout === layout &&
+      cached.activeGroupId === activeGroupId &&
+      cached.slots === slots
+    ) {
+      session = cached.session
+    } else {
+      session = buildWorktreeTabSession(
+        worktreeId,
+        liveTabs ?? [],
+        groups ?? [],
+        layout,
+        activeGroupId,
+        slots !== ''
+      )
+      if (liveTabs) {
+        cache?.sessions.set(liveTabs, { worktreeId, groups, layout, activeGroupId, slots, session })
+      }
+    }
     if (!session) {
       continue
     }

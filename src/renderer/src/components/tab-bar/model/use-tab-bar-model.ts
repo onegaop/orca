@@ -15,11 +15,19 @@ import { useEditorGroupFileDropOwner } from '../../editor/file-drop/use-editor-g
 import {
   findBotByWorkspace,
   useBotGroupForWorkspace,
-  useHostlessChatsAreLocal
+  useHostlessChatsAreLocal,
+  useWorkspaceAgents
 } from '../../bots/bot-workspace'
 import { homeBotLookupFor } from '../../bots/bot-home-tab-order'
-import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
-import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import {
+  useSharedBotHostShells,
+  useSharedBotOwnerAgents
+} from '../../bots/sharing/use-shared-bot-menu-reads'
+import {
+  sharedBotHostOf,
+  useSharedBotHosts
+} from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
+import type { TabBarNewTabMenuContentProps } from '../create-menu/TabBarNewTabMenuContent'
 import type { ClientHostedBrowserRow } from '../../../../../shared/browser/client-hosting/client-hosted-browser-rows'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
@@ -62,6 +70,7 @@ export type TabBarModel = {
   itemActions: TabBarItemActions
   surfaceRef: (node: HTMLDivElement | null) => void
   bot: Bot | null
+  sharedBot: TabBarNewTabMenuContentProps['sharedBot']
   botGroup: BotGroup | null
 }
 
@@ -69,6 +78,7 @@ export type TabBarModel = {
 export function useTabBarModel(props: TabBarProps, runtime: TabBarRuntimeModel): TabBarModel {
   const { worktreeId, groupId, onPinFile } = props
   const botGroup = useBotGroupForWorkspace(worktreeId)
+  useSharedBotHosts()
   const createMenu = useTabBarCreateMenuShell()
   const projectedItems = useTabBarItemProjection({
     props,
@@ -78,10 +88,12 @@ export function useTabBarModel(props: TabBarProps, runtime: TabBarRuntimeModel):
     generatedTabTitlesEnabled: runtime.generatedTabTitlesEnabled,
     statusByRelativePath: runtime.statusByRelativePath
   })
-  const botsEnabled = useBotsEnabled()
-  const bots = useBots(botsEnabled && parseWorkspaceKey(worktreeId)?.type === 'folder')
+  const bots = useWorkspaceAgents(worktreeId)
   // One catalog subscription: the page's bot (as useBotForWorkspace finds it) and each chat's Home lookup.
   const bot = findBotByWorkspace(bots, worktreeId)
+  const sharedBot = bot !== null && sharedBotHostOf(bot.hostId) !== null
+  const ownerAgents = useSharedBotOwnerAgents(bot, sharedBot, createMenu.newTabMenuOpen)
+  const hostShells = useSharedBotHostShells(bot, sharedBot, createMenu.newTabMenuOpen, worktreeId)
   // Each chat asks for the bot on its own host, as its row does, so a mixed-host group never borrows another's Home.
   // Null on a strip no bot calls home (any Git worktree, bots off), which then skips the walk over its tabs.
   const hostlessLocal = useHostlessChatsAreLocal(bots, worktreeId)
@@ -157,6 +169,7 @@ export function useTabBarModel(props: TabBarProps, runtime: TabBarRuntimeModel):
     itemActions,
     surfaceRef,
     bot,
+    sharedBot: sharedBot ? { ownerAgents, hostShells } : null,
     botGroup
   }
 }

@@ -90,6 +90,7 @@ export const glApi = {
       type: 'issue' | 'mr'
       includeReviewDetails?: boolean
       background?: boolean
+      projectRef?: unknown
     }
   ) => ipcRenderer.invoke('gitlab:workItemDetails', args),
 
@@ -151,6 +152,7 @@ export const glApi = {
       iid: number
       discussionId: string
       resolved: boolean
+      projectRef?: unknown
     }
   ) => ipcRenderer.invoke('gitlab:resolveMRDiscussion', args),
 

@@ -20,11 +20,33 @@ import type {
   WorkspaceSessionEntriesDiff
 } from './workspace-session-acknowledged-entries'
 import type { HostSessionSlices } from './workspace-session-host-split'
-import type { HostPersistenceState } from './workspace-session-host-persistence'
+import type { Repo } from '../../../../../shared/repository/repo-types'
+import type { WorkspaceTabOwnerCatalog } from '../../../../../shared/workspace-session/workspace-session-host-records'
+import type { WorkspaceRuntimeOwnerProjection } from '../ownership/workspace-runtime-host-ownership'
 import type { DesktopRelayApi } from './desktop-relay-writes'
 import type { WindowViewRecord } from '../../../../../shared/workspace-layout/persistence/window-view-record'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { entriesWithMainOwnedView, patchWithMainOwnedView } from './main-owned-session-saves'
+import type { TeammateViewFocusState } from './workspace-session-view-routing'
+
+export type HostPersistenceState = WorkspaceTabOwnerCatalog & {
+  repos: readonly Pick<Repo, 'id' | 'connectionId' | 'executionHostId'>[]
+  projectGroups?: readonly { id: string; executionHostId?: string | null }[]
+  folderWorkspaces?: readonly {
+    id: string
+    projectGroupId: string
+    executionHostId?: ExecutionHostId | null
+  }[]
+  worktreesByRepo: Record<string, readonly WorkspaceRuntimeOwnerProjection[]>
+  restoredRuntimeHostIdByWorkspaceSessionKey?: Record<string, ExecutionHostId>
+  hydratedRuntimeSessionHostIds?: readonly ExecutionHostId[]
+  /** Entries a co-claimant host lost to the primary of a contested workspace id; written straight
+   *  back to their own partition so the primary's write cannot erase them. */
+  contestedHostWorkspaceSessions?: HostSessionSlices
+  /** Partition each restored session key was read from. Routing honours it so a write returns rows
+   *  to their own partition instead of re-deriving an owner the read never agreed to. */
+  contestedPrimaryHostBySessionKey?: Record<string, ExecutionHostId>
+} & TeammateViewFocusState
 
 export type SessionApi = DesktopRelayApi & {
   get: (hostId?: ExecutionHostId) => Promise<WorkspaceSessionState>
@@ -103,20 +125,19 @@ export function patchHostSlice(
   acknowledged: AcknowledgedWorkspaceSessionEntries | undefined,
   relays?: DesktopRelayWrite['hosts'][number]
 ): Promise<CarriedRelayStatus | void> {
-  const target = hostId === LOCAL_EXECUTION_HOST_ID ? undefined : hostId
   if (!acknowledged || !api.patchEntries) {
+    const target = hostId === LOCAL_EXECUTION_HOST_ID ? undefined : hostId
     if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-      const { patch, view } = patchWithMainOwnedView(hostId, slice)
-      return api.patch(patch, target, view)
+      const whole = patchWithMainOwnedView(hostId, slice)
+      return api.patch(whole.patch, target, whole.view)
     }
     return api.patch(slice, target)
   }
   const diff = acknowledged.diff(hostId, slice)
-  if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-    const { patch, view } = entriesWithMainOwnedView(hostId, slice, diff.patch)
-    return sendHostEntries(api.patchEntries, { ...diff, patch }, hostId, acknowledged, relays, view)
-  }
-  return sendHostEntries(api.patchEntries, diff, hostId, acknowledged, relays)
+  const { patch, view } = ORCA_LAYOUT_OWNER_IS_MAIN
+    ? entriesWithMainOwnedView(hostId, slice, diff.patch)
+    : { patch: diff.patch, view: undefined }
+  return sendHostEntries(api.patchEntries, { ...diff, patch }, hostId, acknowledged, relays, view)
 }
 
 /** Send one partition's entries diff and record main's answer: acknowledged when it took them,
@@ -127,17 +148,20 @@ export function sendHostEntries(
   hostId: ExecutionHostId,
   acknowledged: AcknowledgedWorkspaceSessionEntries,
   relays?: DesktopRelayWrite['hosts'][number],
-  view?: WindowViewRecord
+  view?: WindowViewRecord,
+  onSkipped?: () => void
 ): Promise<CarriedRelayStatus | void> {
   const target = hostId === LOCAL_EXECUTION_HOST_ID ? undefined : hostId
   // Sent even when empty: main's unchanged-save handling still has to see this partition's save.
-  const write = ORCA_LAYOUT_OWNER_IS_MAIN
-    ? patchEntries(patch, target, relays, view)
-    : patchEntries(patch, target, relays)
-  return write.then(
+  return (
+    ORCA_LAYOUT_OWNER_IS_MAIN
+      ? patchEntries(patch, target, relays, view)
+      : patchEntries(patch, target, relays)
+  ).then(
     (result): CarriedRelayStatus | void => {
       if (result.status === 'skipped') {
         acknowledged.forget(hostId)
+        onSkipped?.()
       } else {
         acknowledge()
       }

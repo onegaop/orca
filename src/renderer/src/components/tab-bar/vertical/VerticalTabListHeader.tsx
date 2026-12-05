@@ -41,6 +41,7 @@ export function VerticalTabListHeader({
         createMenu={model.createMenu}
         excludedTabId={excludedTabId}
         bot={model.bot}
+        sharedBot={model.sharedBot}
         botGroup={model.botGroup}
         align="start"
         side="right"

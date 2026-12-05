@@ -43,6 +43,7 @@ import { createBridgeClientTerminalKeys } from './client-state/bridge-client-ter
 import { createBridgeClientPageHeader } from './client-state/bridge-client-page-header'
 import { createPageBackConsumers } from './page-lifecycle/page-back-consumers'
 import { BridgeClientRequests } from './client-state/bridge-client-requests'
+import { createBridgeReplyInParts } from './client-state/bridge-client-reply-in-parts'
 import {
   readBridgeRequestFrameOptions,
   readBridgeRpcEnvelope
@@ -288,8 +289,11 @@ export function createBridgeRpcClient(options: BridgeRpcClientOptions): BridgeRp
   const unsubscribeFromMessages = options.onMessage(receive)
   handshake.start()
 
+  const replyInParts = createBridgeReplyInParts(sendRequest, () => snapshot().state === 'connected')
+  cache.onStateChange(replyInParts.connectionChanged)
+
   return {
-    sendRequest,
+    sendRequest: replyInParts.sendRequest,
     subscribe,
     updateTerminalSubscriptionViewport: notifications.updateTerminalSubscriptionViewport,
     getState: (): ConnectionState => snapshot().state,

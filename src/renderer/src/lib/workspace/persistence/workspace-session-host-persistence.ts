@@ -1,4 +1,9 @@
-import type { Repo } from '../../../../../shared/repository/repo-types'
+import { memoizedHostSessionRouting, type HostRoutingState } from './host-session-routing-memo'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
+import type { SessionRelevantField } from './workspace-session'
 import type {
   WorkspaceSessionPatch,
   WorkspaceSessionState
@@ -6,22 +11,36 @@ import type {
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
+  parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
+import { workspaceSessionPartitionHostId } from '../../../../../shared/workspace-session/workspace-session-partition-owner'
+import {
+  parseWorkspaceKey,
+  normalizeWorkspaceSessionKeyToWorkspaceId as normalizeWorkspaceSessionKeyToWorktreeId
+} from '../../../../../shared/workspace/identity/workspace-scope'
+import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import {
   attachHostSessionShadow,
-  type HostSessionWriteMode
+  catalogReattributedAwayFrom,
+  indexWorktreeHostClaims,
+  type HostSessionWriteMode,
+  type WorktreeHostClaims
 } from './workspace-session-host-contention'
+import {
+  contestedPartitionHosts,
+  pickPrimaryHostForClaims
+} from '../../../../../shared/workspace-session/workspace-session-contested-primary-host'
 import {
   nonLocalHostSessionEntries,
   splitWorkspaceSessionByHost,
-  type HostSessionSlices
+  type HostSessionSlices,
+  type HostIdByWorktreeId
 } from './workspace-session-host-split'
-import type { WorkspaceRuntimeOwnerProjection } from '../ownership/workspace-runtime-host-ownership'
+import { indexWorkspaceRuntimeHostOwnership } from '../ownership/workspace-runtime-host-ownership'
 import {
   buildWorktreeIdByTabId,
-  extendWorktreeIdByTabId,
-  type WorkspaceTabOwnerCatalog
+  extendWorktreeIdByTabId
 } from '../../../../../shared/workspace-session/workspace-session-host-records'
 import {
   windowAcknowledgedSessionEntries,
@@ -30,12 +49,9 @@ import {
 import {
   patchHostSlice,
   routedSessionHostIds,
-  type SessionApi
+  type SessionApi,
+  type HostPersistenceState
 } from './workspace-session-host-entries-write'
-import { sessionRoutingFor } from './workspace-session-host-routing'
-export { buildHostIdByWorktreeId, buildHostSessionRouting } from './workspace-session-host-routing'
-export type { HostSessionRouting } from './workspace-session-host-routing'
-import type { SessionRelevantField } from './workspace-session'
 import {
   afterDesktopRelayProbe,
   probeDesktopRelays,
@@ -43,38 +59,23 @@ import {
   replaceDesktopRelays
 } from './desktop-relay-writes'
 import {
-  planDesktopRelayWrite,
-  slicedHostIds,
+  planAcknowledgedHostPatch,
   setSnapshotsWithRelays,
   settleSessionWrites,
   type SessionWriteOutcome,
   type SnapshotSetApi
 } from './desktop-relay-write-plan'
 import type { DesktopRelayWrite } from '../../../../../shared/workspace-session/desktop-relay-write'
+import {
+  routingTeammateViews,
+  withTeammateViewGlobalsRouted,
+  withoutTeammateViewSlices
+} from './workspace-session-view-routing'
 import type { WindowViewRecord } from '../../../../../shared/workspace-layout/persistence/window-view-record'
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
 import { settleWindowLayoutCopies, withMainOwnedView } from './main-owned-session-saves'
 
-export type HostPersistenceState = WorkspaceTabOwnerCatalog & {
-  repos: readonly Pick<Repo, 'id' | 'connectionId' | 'executionHostId'>[]
-  projectGroups?: readonly { id: string; executionHostId?: string | null }[]
-  folderWorkspaces?: readonly {
-    id: string
-    projectGroupId: string
-    executionHostId?: ExecutionHostId | null
-  }[]
-  worktreesByRepo: Record<string, readonly WorkspaceRuntimeOwnerProjection[]>
-  restoredRuntimeHostIdByWorkspaceSessionKey?: Record<string, ExecutionHostId>
-  hydratedRuntimeSessionHostIds?: readonly ExecutionHostId[]
-  /** Entries a co-claimant host lost to the primary of a contested workspace id; written straight
-   *  back to their own partition so the primary's write cannot erase them. */
-  contestedHostWorkspaceSessions?: HostSessionSlices
-  /** Partition each restored session key was read from. Routing honours it so a write returns rows
-   *  to their own partition instead of re-deriving an owner the read never agreed to. */
-  contestedPrimaryHostBySessionKey?: Record<string, ExecutionHostId>
-}
-
-export type { SessionApi }
+export type { SessionApi, HostPersistenceState }
 
 type DurableSessionApi = SessionApi & SnapshotSetApi & { flush: () => Promise<void> }
 
@@ -85,13 +86,141 @@ export type WorkspaceSessionHostSnapshot = {
   view?: WindowViewRecord
 }
 
+function getRestoredRuntimeHostId(
+  owners: Record<string, ExecutionHostId> | undefined,
+  key: string
+): ExecutionHostId | null {
+  const hostId = owners?.[key]
+  return hostId && parseExecutionHostId(hostId)?.kind === 'runtime' ? hostId : null
+}
+
+function getFolderWorkspacePartitionHostId(state: HostRoutingState, key: string): ExecutionHostId {
+  const scope = parseWorkspaceKey(key)
+  if (scope?.type !== 'folder') {
+    return LOCAL_EXECUTION_HOST_ID
+  }
+  const workspace = selectFolderWorkspaces(state)?.find(
+    (entry) => entry.id === scope.folderWorkspaceId
+  )
+  const group = workspace
+    ? state.projectGroups?.find((entry) => entry.id === workspace.projectGroupId)
+    : null
+  const parsed = parseExecutionHostId(workspace?.executionHostId ?? group?.executionHostId)
+  if (parsed) {
+    // Why: every non-local kind owns its own partition, matching main's getPreferredHostId (#12723).
+    return parsed.id
+  }
+  if (workspace && group) {
+    // Once folder/group catalogs hydrate, absent runtime ownership means authoritative local/SSH, not a startup gap.
+    return LOCAL_EXECUTION_HOST_ID
+  }
+  // Read source outranks runtime-only maps: SSH folder rows must not spill local before catalog hydration.
+  const restoredHostId =
+    state.contestedPrimaryHostBySessionKey?.[key] ??
+    getRestoredRuntimeHostId(state.restoredRuntimeHostIdByWorkspaceSessionKey, key)
+  return restoredHostId ?? LOCAL_EXECUTION_HOST_ID
+}
+
+export type HostSessionRouting = {
+  hostIdByWorktreeId: HostIdByWorktreeId
+  claims: WorktreeHostClaims
+}
+
+function buildRepoHostById(
+  repos: HostPersistenceState['repos']
+): Map<string, ExecutionHostId | null> {
+  const repoHostById = new Map<string, ExecutionHostId | null>()
+  for (const repo of repos) {
+    const hostId = getRepoExecutionHostId(repo)
+    const existing = repoHostById.get(repo.id)
+    // Repo IDs can collide across hosts; ambiguous repo-only owners must not let runtime placeholders take local sessions.
+    repoHostById.set(repo.id, existing === undefined ? hostId : existing === hostId ? hostId : null)
+  }
+  return repoHostById
+}
+
+export function buildHostSessionRouting(
+  state: HostPersistenceState,
+  debounced = false
+): HostSessionRouting {
+  return ORCA_LAYOUT_OWNER_IS_MAIN || debounced
+    ? memoizedHostSessionRouting(state, buildHostSessionRoutingFresh)
+    : buildHostSessionRoutingFresh(state)
+}
+
+/** Route all nonlocal hosts to their own partitions, matching main; local-only SSH writes created split ownership/read-as-absence (#12721/#12723). Contested IDs retain one primary plus parked co-claimants. */
+function buildHostSessionRoutingFresh(state: HostRoutingState): HostSessionRouting {
+  const worktreesByRepo = selectWorktreesByRepo(state)
+  const repoHostById = buildRepoHostById(state.repos)
+  const claims = indexWorktreeHostClaims(worktreesByRepo, repoHostById)
+  const restoredPrimaryByWorktreeId = new Map<string, ExecutionHostId>()
+  for (const [key, hostId] of Object.entries(state.contestedPrimaryHostBySessionKey ?? {})) {
+    restoredPrimaryByWorktreeId.set(normalizeWorkspaceSessionKeyToWorktreeId(key), hostId)
+  }
+  const { repoIdByWorktreeId, runtimeHostIdByWorktreeId } =
+    indexWorkspaceRuntimeHostOwnership(worktreesByRepo)
+
+  const resolveHostId = (worktreeId: string): ExecutionHostId => {
+    const workspaceScope = parseWorkspaceKey(worktreeId)
+    if (workspaceScope?.type === 'folder') {
+      return getFolderWorkspacePartitionHostId(state, worktreeId)
+    }
+    const rawWorktreeId =
+      workspaceScope?.type === 'worktree' ? workspaceScope.worktreeId : worktreeId
+    const restoredPrimary =
+      state.contestedPrimaryHostBySessionKey?.[worktreeId] ??
+      restoredPrimaryByWorktreeId.get(rawWorktreeId)
+    if (restoredPrimary && !catalogReattributedAwayFrom(claims, rawWorktreeId, restoredPrimary)) {
+      // Honor the read source first; recomputing can move rows between hosts’ partitions.
+      return restoredPrimary
+    }
+    const claimed = claims.get(rawWorktreeId)
+    if (claimed && claimed.size > 1) {
+      // Use separable storage partitions, not claimant count: collapsed claimants sharing local/SSH blob keep normal routing.
+      const partitions = contestedPartitionHosts(claimed)
+      if (partitions.length > 1) {
+        return pickPrimaryHostForClaims(partitions)
+      }
+    }
+    const worktreeHostId = runtimeHostIdByWorktreeId.get(rawWorktreeId)
+    if (runtimeHostIdByWorktreeId.has(rawWorktreeId) && !worktreeHostId) {
+      // Why: a bare worktree id whose claimants the catalog cannot name apart stays local.
+      return LOCAL_EXECUTION_HOST_ID
+    }
+    if (worktreeHostId) {
+      return worktreeHostId
+    }
+    const repoId = repoIdByWorktreeId.get(rawWorktreeId) ?? getRepoIdFromWorktreeId(rawWorktreeId)
+    const repoHostId = repoId ? repoHostById.get(repoId) : undefined
+    if (!repoHostId) {
+      return LOCAL_EXECUTION_HOST_ID
+    }
+    return workspaceSessionPartitionHostId(repoHostId)
+  }
+  // Routing reads only the captured state, and many tab and pane keys share a workspace: resolve each once.
+  const hostByWorktreeId = new Map<string, ExecutionHostId>()
+  const hostIdByWorktreeId = (worktreeId: string): ExecutionHostId => {
+    let hostId = hostByWorktreeId.get(worktreeId)
+    if (hostId === undefined) {
+      hostId = resolveHostId(worktreeId)
+      hostByWorktreeId.set(worktreeId, hostId)
+    }
+    return hostId
+  }
+  return { hostIdByWorktreeId, claims }
+}
+
+export function buildHostIdByWorktreeId(state: HostPersistenceState): HostIdByWorktreeId {
+  return buildHostSessionRouting(state).hostIdByWorktreeId
+}
+
 /** Partition a session for writing: route each entry to its owner host, then restore the parked
  *  rows of every host that lost a contested id so this write cannot erase them. */
 function splitWorkspaceSessionForWrite(
-  payload: WorkspaceSessionState,
+  windowPayload: WorkspaceSessionState,
   state: HostPersistenceState,
   mode: HostSessionWriteMode,
-  routing = sessionRoutingFor(state)
+  routing = buildHostSessionRouting(state)
 ): HostSessionSlices {
   const catalogRuntimeHostIds = new Set(state.repos.map((repo) => getRepoExecutionHostId(repo)))
   // A patch replaces fields fieldwise, so a host whose last entry went needs the emptied field. Only a
@@ -105,18 +234,17 @@ function splitWorkspaceSessionForWrite(
         )
       : []
   // Use live tab catalogs for layouts-only patches; payload-only routing loses remote park scrollback in local pruning (#21295).
-  const worktreeIdByTabId = extendWorktreeIdByTabId(buildWorktreeIdByTabId(payload), state)
-  const slices = splitWorkspaceSessionByHost(payload, routing.hostIdByWorktreeId, {
+  const worktreeIdByTabId = extendWorktreeIdByTabId(buildWorktreeIdByTabId(windowPayload), state)
+  const payload = withTeammateViewGlobalsRouted(windowPayload, state, worktreeIdByTabId)
+  const hostIdByWorktreeId = routingTeammateViews(routing.hostIdByWorktreeId)
+  const slices = splitWorkspaceSessionByHost(payload, hostIdByWorktreeId, {
     worktreeIdByTabId,
     emptyContainerHostIds
   })
   attachHostSessionShadow(slices, state.contestedHostWorkspaceSessions, routing.claims, mode)
-  return slices
+  return withoutTeammateViewSlices(slices)
 }
 
-/** Split patches by owner. localWrite orders SSH upload; written waits for all partitions and rejects failures so callers requeue fields.
- *  `inputs`: the changed store fields this patch was built from; once every host accepts it, a later
- *  keyed write of those fields may send only its keys. */
 export function patchWorkspaceSessionByHost(
   api: SessionApi,
   patch: WorkspaceSessionPatch,
@@ -124,34 +252,33 @@ export function patchWorkspaceSessionByHost(
   acknowledged?: AcknowledgedWorkspaceSessionEntries,
   inputs: readonly SessionRelevantField[] = []
 ): { localWrite: Promise<void>; written: Promise<SessionWriteOutcome | void> } {
-  const retry = () => patchWorkspaceSessionByHost(api, patch, state, acknowledged, inputs)
-  const afterProbe = afterDesktopRelayProbe(api, patch, retry)
+  const afterProbe = afterDesktopRelayProbe(api, patch, () =>
+    patchWorkspaceSessionByHost(api, patch, state, acknowledged, inputs)
+  )
   if (afterProbe) {
     return afterProbe
   }
-  const routing = sessionRoutingFor(state)
+  const routing = buildHostSessionRouting(state, Boolean(acknowledged && api.patchEntries))
   const slices = splitWorkspaceSessionForWrite(
     patch as WorkspaceSessionState,
     state,
     'patch',
     routing
   )
-  // Only entries writes use the host set: relay ids ride with them, and they settle inputs.
-  const hostIds = acknowledged && api.patchEntries ? slicedHostIds(slices) : null
-  const relays = desktopRelayWriteFor(api, patch, slices, state)
   const routed = routedSessionHostIds(state, slices)
   acknowledged?.retainHosts(routed)
   if (ORCA_LAYOUT_OWNER_IS_MAIN) {
     settleWindowLayoutCopies(patch, slices, routed)
   }
-  // After dropping unrouted hosts: that forget must not cancel this write's own settling.
-  const settleMark = acknowledged?.settleMark()
-  const outputs = Object.keys(patch)
-  if (hostIds) {
-    acknowledged?.supersede(outputs, hostIds)
-  }
-  // A host's relay ids ride with its entries patch, so main publishes them together once.
-  const relayPlan = relays && planDesktopRelayWrite(api, relays, hostIds ?? new Set())
+  const { relayPlan, settleAcknowledgement } = planAcknowledgedHostPatch(
+    api,
+    slices,
+    desktopRelayWriteFor(api, patch, slices, state),
+    acknowledged,
+    routing,
+    inputs,
+    patch
+  )
   const local = (slices[LOCAL_EXECUTION_HOST_ID] ?? patch) as WorkspaceSessionPatch
   const carriedLocal = relayPlan?.carried.get(LOCAL_EXECUTION_HOST_ID)
   const localSlice = patchHostSlice(api, local, LOCAL_EXECUTION_HOST_ID, acknowledged, carriedLocal)
@@ -167,18 +294,7 @@ export function patchWorkspaceSessionByHost(
   // After the partition patches, so main applies relay ids to the rows they just wrote.
   const separate = relayPlan?.sendRest()
   const written = settleSessionWrites([localSlice, ...hostWrites, separate], relayPlan)
-  if (acknowledged && hostIds && settleMark !== undefined) {
-    written.then(
-      (outcome) => {
-        if (outcome?.pendingFields?.length) {
-          acknowledged.unsettle()
-        } else {
-          acknowledged.settle(settleMark, routing, inputs, outputs, hostIds)
-        }
-      },
-      () => acknowledged.unsettle()
-    )
-  }
+  settleAcknowledgement?.(written)
   // Why: a host failure must not surface as an unhandled rejection on the upload chain's promise.
   localWrite.catch(() => {})
   return { localWrite, written }

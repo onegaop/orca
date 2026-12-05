@@ -7,6 +7,7 @@ import {
   parseWorkspaceKey,
   worktreeWorkspaceKey
 } from '../../../../../shared/workspace/identity/workspace-scope'
+import { physicalWorkspaceOf } from '../../../../../shared/workspace/identity/person-workspace-key'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
@@ -63,7 +64,9 @@ export function getAttachedWorktreesForFolderWorkspace({
   workspaceLineageByChildKey = {},
   worktreeLineageById = {}
 }: AttachedWorktreeResolverArgs): AttachedWorktreeResolution {
-  const activeScope = parseWorkspaceKey(activeWorkspaceKey ?? activeWorktreeId ?? '')
+  const activeScope = parseWorkspaceKey(
+    physicalWorkspaceOf(activeWorkspaceKey ?? activeWorktreeId ?? '')
+  )
   const folderWorkspace =
     activeScope?.type === 'folder'
       ? (folderWorkspaces.find(

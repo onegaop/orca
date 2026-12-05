@@ -134,6 +134,9 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   ProjectBadgeAppearanceSettings &
   ProjectTreeSettings &
   FloatingWorkspaceRolloutSettings & {
+    /** On by default: compact a long idle Claude chat before its prompt cache expires. */
+    nativeChatIdleCompaction?: boolean
     experimentalAccountSwitching?: boolean
+    experimentalRustTerminalHost?: boolean
     providerAccountOrder?: ProviderAccountOrder
   }

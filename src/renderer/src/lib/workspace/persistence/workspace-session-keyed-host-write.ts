@@ -1,5 +1,6 @@
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { normalizeWorkspaceSessionKeyToWorkspaceId as normalizeWorkspaceSessionKeyToWorktreeId } from '../../../../../shared/workspace/identity/workspace-scope'
+import { isTeammateViewHostId } from '../../../../../shared/workspace/identity/teammate-view-owner-name'
 import { contestedPartitionHosts } from '../../../../../shared/workspace-session/workspace-session-contested-primary-host'
 import { isWorkspaceSessionRecord } from '../../../../../shared/workspace-session/workspace-session-host-records'
 import type {
@@ -8,14 +9,17 @@ import type {
   WorkspaceSessionFieldEntries
 } from './workspace-session-acknowledged-entries'
 import { sendHostEntries } from './workspace-session-host-entries-write'
-import type { HostPersistenceState, SessionApi } from './workspace-session-host-persistence'
-import { sessionRoutingFor, type HostSessionRouting } from './workspace-session-host-routing'
-import type { WorkspaceSessionKeyedWrite } from './workspace-session-keyed-write'
+import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../shared/workspace-layout/layout-owner-switch'
+import {
+  buildHostSessionRouting,
+  type HostPersistenceState,
+  type HostSessionRouting,
+  type SessionApi
+} from './workspace-session-host-persistence'
+import type { SessionRelevantField } from './workspace-session'
 import { settleSessionWrites, type SessionWriteOutcome } from './desktop-relay-write-plan'
+import { routingTeammateViews } from './workspace-session-view-routing'
 
-/** Whether a workspace is claimed by more than one partition, or has rows parked on another host:
- *  only the whole path restores parked rows. (The restored-primary map names every restored key, so
- *  it says nothing about contention.) */
 function isContestedWorkspace(
   state: HostPersistenceState,
   routing: HostSessionRouting,
@@ -33,40 +37,36 @@ function isContestedWorkspace(
   })
 }
 
-/** Whether a keyed write of `fields` could be sent at all, checked before it is built: the client
- *  takes entries patches and main holds the whole path's output for those fields. */
-export function keyedSessionWriteReady(
-  api: SessionApi,
-  state: HostPersistenceState,
-  acknowledged: AcknowledgedWorkspaceSessionEntries,
-  fields: readonly string[]
-): boolean {
-  return Boolean(api.patchEntries) && acknowledged.isSettled(sessionRoutingFor(state), fields)
-}
-
-/** Send only the keys a keyed write rebuilt, to the hosts the whole path last wrote for its inputs.
- *  Null when that can't equal the whole path's write: routing changed or main may not hold the
- *  rest of the inputs' output, a key is contested, or a host hasn't acknowledged a field. */
 export function patchWorkspaceSessionEntriesByHost(
   api: SessionApi,
-  write: WorkspaceSessionKeyedWrite,
+  fields: readonly SessionRelevantField[],
+  build: () => WorkspaceSessionFieldEntries | null,
   state: HostPersistenceState,
   acknowledged: AcknowledgedWorkspaceSessionEntries
-): { written: Promise<SessionWriteOutcome | void> } | null {
+): Promise<SessionWriteOutcome | void> | null {
   const { patchEntries } = api
-  if (!patchEntries) {
+  if (ORCA_LAYOUT_OWNER_IS_MAIN || !patchEntries) {
     return null
   }
-  const routing = sessionRoutingFor(state)
-  const hostIds = acknowledged.settledHosts(routing, write.fields)
+  const routing = buildHostSessionRouting(state, true)
+  const hostIds = acknowledged.settledHosts(routing, fields)
   if (!hostIds) {
     return null
   }
+  const entries = build()
+  if (!entries) {
+    return null
+  }
+  const hostIdByWorktreeId = routingTeammateViews(routing.hostIdByWorktreeId)
   const entriesByHost = new Map<ExecutionHostId, WorkspaceSessionFieldEntries>()
-  for (const [field, values] of Object.entries(write.entries)) {
+  for (const [field, values] of Object.entries(entries)) {
     for (const [worktreeId, value] of Object.entries(values)) {
-      const hostId = routing.hostIdByWorktreeId(worktreeId)
-      if (!hostIds.has(hostId) || isContestedWorkspace(state, routing, field, worktreeId)) {
+      const hostId = hostIdByWorktreeId(worktreeId)
+      if (
+        isTeammateViewHostId(hostId) ||
+        !hostIds.has(hostId) ||
+        isContestedWorkspace(state, routing, field, worktreeId)
+      ) {
         return null
       }
       let entries = entriesByHost.get(hostId)
@@ -74,8 +74,7 @@ export function patchWorkspaceSessionEntriesByHost(
         entries = {}
         entriesByHost.set(hostId, entries)
       }
-      const target = (entries[field] ??= {})
-      target[worktreeId] = value
+      ;(entries[field] ??= {})[worktreeId] = value
     }
   }
   const diffs: [ExecutionHostId, WorkspaceSessionEntriesDiff][] = []
@@ -86,8 +85,13 @@ export function patchWorkspaceSessionEntriesByHost(
     }
     diffs.push([hostId, diff])
   }
+  let skipped = false
   const writes = diffs.map(([hostId, diff]) =>
-    sendHostEntries(patchEntries, diff, hostId, acknowledged)
+    sendHostEntries(patchEntries, diff, hostId, acknowledged, undefined, undefined, () => {
+      skipped ||= Object.keys(diff.patch.entries).length > 0
+    })
   )
-  return { written: settleSessionWrites(writes, null) }
+  return settleSessionWrites(writes, null).then(() =>
+    skipped ? { pendingFields: fields } : undefined
+  )
 }

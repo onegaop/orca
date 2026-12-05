@@ -39,6 +39,7 @@ export const AGENT_CONVERSATION_METHODS = [
   defineMethod({
     name: 'agent.list',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentListParams,
     handler: async (params, { runtime }): Promise<AgentListResult> =>
       projectAgentConversationList(
@@ -49,6 +50,7 @@ export const AGENT_CONVERSATION_METHODS = [
   defineMethod({
     name: 'agent.show',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentShowParams,
     handler: async (params, { runtime }): Promise<AgentShowResult> => {
       const resolved = await resolveAgentConversation(runtime, params.id)
@@ -62,6 +64,7 @@ export const AGENT_CONVERSATION_METHODS = [
   defineMethod({
     name: 'agent.read',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentReadParams,
     handler: async (params, ctx): Promise<AgentReadResult> =>
       readAgentConversation(ctx, await resolveAgentConversation(ctx.runtime, params.id), params)
@@ -69,18 +72,21 @@ export const AGENT_CONVERSATION_METHODS = [
   defineMethod({
     name: 'agent.send',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentSendParams,
     handler: async (params, ctx): Promise<AgentSendResult> => sendToAgentConversation(ctx, params)
   }),
   defineMethod({
     name: 'agent.wait',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentWaitParams,
     handler: async (params, ctx): Promise<AgentWaitResult> => waitForAgentSend(ctx, params)
   }),
   defineMethod({
     name: 'agent.requests',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentShowParams,
     handler: async (params, ctx): Promise<AgentRequestsResult> =>
       readAgentPendingRequests(ctx, await resolveAgentConversation(ctx.runtime, params.id))
@@ -88,6 +94,7 @@ export const AGENT_CONVERSATION_METHODS = [
   defineMethod({
     name: 'agent.reply',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentReplyParams,
     handler: async (params, ctx): Promise<AgentReplyResult> =>
       replyToAgentConversation(
@@ -99,6 +106,7 @@ export const AGENT_CONVERSATION_METHODS = [
   defineMethod({
     name: 'agent.respond',
     permission: 'workspace',
+    share: 'not-shared',
     params: AgentRespondParams,
     handler: async (params, ctx): Promise<AgentRespondResult> =>
       respondToAgentConversationPrompt(

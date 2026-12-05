@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { WorktreeSidebarDropIndicator } from '@/components/sidebar/worktree-list/drag/WorktreeSidebarDropIndicator'
 import { SidebarSectionHeader } from '@/components/sidebar/SidebarSectionHeader'
 import { selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
@@ -14,7 +14,7 @@ import {
 } from '../../../../shared/workspace/identity/workspace-scope'
 import { botGroupMemberBots } from '../../../../shared/bots/bot-sidebar-entries'
 import { isPairedBotSquad } from '@/lib/bot-catalog-host-entry'
-import { unfoldBotSidebarSquad, useBotSidebarSquads } from './bot-sidebar-squad-source'
+import { useBotSidebarSquads } from './bot-sidebar-squad-source'
 import { botSidebarEntryKey, getHostKeyedBotSidebarEntries } from './bot-sidebar-entry-keys'
 import { BotSidebarDragFrame, BotSidebarEntry, type BotSidebarEntryDrag } from './BotSidebarEntry'
 import { BotGroupRow } from './BotGroupRow'
@@ -22,6 +22,8 @@ import { BotSquadRow } from './BotSquadRow'
 import type { BotSquadDialogMode } from './BotSquadDialog'
 import { useBotSquadActions } from './use-bot-squad-actions'
 import { useBotSidebarDrag } from './use-bot-sidebar-drag'
+import { SharedBotRequestRows } from './sharing/SharedBotRequestRows'
+import { useSharedBotRequests } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { useBotGroupDelete } from './use-bot-group-delete'
 import { findBotGroupRoom, type BotGroup } from '../../../../shared/bots/bot-group'
 import { BotSidebarNewMenu } from './BotSidebarNewMenu'
@@ -47,11 +49,11 @@ import { useBotCollapseAll } from './use-bot-collapse-all'
 import { useBotSidebarSearch } from './use-bot-sidebar-search'
 import { BotsCollapseAllButton } from './BotsCollapseAllButton'
 import { useBotsSidebarReveal } from './bots-sidebar-reveal'
+import { useBotsSidebarPendingRename } from './use-bots-sidebar-pending-rename'
 import { BotsRevealProvider } from './bots-sidebar-reveal-context'
 import { SidebarBotsEmptyState } from './SidebarBotsEmptyState'
 import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
 import { useBotNumberShortcutTargets } from './use-bot-number-shortcut-targets'
-import { botSidebarVirtualScrollers } from './bot-sidebar-virtual-scroll'
 
 /** Lists bots from this computer and paired servers in the sidebar. */
 export function SidebarBotsSection({
@@ -62,6 +64,7 @@ export function SidebarBotsSection({
   reorderable?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const hasRequests = useSharedBotRequests().length > 0
   const bots = useBots()
   const savedCollapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
   const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
@@ -86,7 +89,6 @@ export function SidebarBotsSection({
   const [importOpen, setImportOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState<BotGroup | 'new' | null>(null)
   const [editingSquad, setEditingSquad] = useState<BotSquadDialogMode | null>(null)
-  const [pendingRenameKey, setPendingRenameKey] = useState<string | null>(null)
   const squads = useBotSidebarSquads()
   const toggleBotSquadFold = useAppStore((s) => s.toggleBotSquadFold)
   // Bots and groups share one list and one order; the folded header shows bots only.
@@ -95,20 +97,27 @@ export function SidebarBotsSection({
     [bots, groups, folderWorkspaces]
   )
   // Compute home & worker statuses once and share across sorting, folded preview, and Squad summaries.
-  const savedHomes = useMemo(() => savedEntries.map((entry) => entry.home), [savedEntries])
-  const savedHomeWorkers = useBotHomeWorkers(savedHomes)
+  const savedHomeBots = useMemo(
+    () =>
+      savedEntries.map((entry) => ({
+        home: entry.home,
+        bot: entry.kind === 'bot' ? entry.bot : null
+      })),
+    [savedEntries]
+  )
+  const savedHomeWorkers = useBotHomeWorkers(savedHomeBots)
   const homeWorkersByHostIdentity = useMemo(
     () =>
       new Map(
-        savedHomes.map((home, index) => [
+        savedHomeBots.map(({ home }, index) => [
           getFolderWorkspaceHostIdentity(home),
           savedHomeWorkers[index]!
         ])
       ),
-    [savedHomes, savedHomeWorkers]
+    [savedHomeBots, savedHomeWorkers]
   )
   const savedRows = useMemo(
-    () => savedEntries.flatMap((entry) => (entry.kind === 'bot' ? [entry] : [])),
+    () => savedEntries.filter((entry) => entry.kind === 'bot'),
     [savedEntries]
   )
   const savedFacts = useBotPreviewFacts(savedRows, homeWorkersByHostIdentity)
@@ -148,32 +157,12 @@ export function SidebarBotsSection({
   )
   const preview = summarizeBotPreview(facts)
   const { drag, dragIndexById } = useBotSidebarDrag(displayRows, listRef)
-  const { openOrCreateSquadChat, removeSquad } = useBotSquadActions({
-    onOpenBot
-  })
+  const { openOrCreateSquadChat, removeSquad } = useBotSquadActions({ onOpenBot })
   const listShown = !collapsed && displayRows.length > 0
   useBotNumberShortcutTargets({ entries: displayRows, listed: listShown && !searchOpen, onOpenBot })
   const reveal = useBotsSidebarReveal(listRef, listShown, savedEntries, search.endForReveal)
-  const handleRenameFromPreview = useCallback(
-    (entryKey: string) => {
-      setPendingRenameKey(entryKey)
-      const store = useAppStore.getState()
-      if (store.collapsedGroups.has(BOTS_GROUP_KEY)) {
-        toggleCollapsedGroup(BOTS_GROUP_KEY)
-      }
-      unfoldBotSidebarSquad(entryKey)
-    },
-    [toggleCollapsedGroup]
-  )
-  if (pendingRenameKey !== null && !entries.some((entry) => entry.id === pendingRenameKey)) {
-    setPendingRenameKey(null)
-  }
-  useLayoutEffect(() => {
-    if (!pendingRenameKey || collapsed || !listRef.current) {
-      return
-    }
-    botSidebarVirtualScrollers.get(listRef.current)?.(pendingRenameKey)
-  }, [pendingRenameKey, collapsed])
+  const { pendingRenameKey, handleRenameFromPreview, consumePendingRename } =
+    useBotsSidebarPendingRename(entries, listRef, collapsed)
   const toggleBots = (): void => {
     if (!search.endForFold()) {
       toggleCollapsedGroup(BOTS_GROUP_KEY)
@@ -264,10 +253,12 @@ export function SidebarBotsSection({
             data-bot-sidebar-list=""
             className={cn(
               'bot-sidebar-scrollbar relative flex min-h-0 flex-col overflow-y-auto overscroll-y-contain [overflow-anchor:none]',
-              displayRows.length > 0 && 'pb-1 px-1',
+              (displayRows.length > 0 || hasRequests) && 'pb-1 px-1',
               collapsed && 'hidden'
             )}
           >
+            {/* Shares offered to this account sit first, where each agent will join the list. */}
+            {collapsed ? null : <SharedBotRequestRows />}
             {/* A room kept after its last bot went still lists, so it can be opened or deleted. */}
             {savedEntries.length > 0 && displayRows.length === 0 ? (
               collapsed ? null : (
@@ -276,7 +267,7 @@ export function SidebarBotsSection({
                 </div>
               )
             ) : displayRows.length === 0 ? (
-              collapsed || cardHidden ? null : (
+              collapsed || hasRequests || cardHidden ? null : (
                 <SidebarBotsEmptyState onNewBot={openNewBot} />
               )
             ) : collapsed ? null : (
@@ -365,9 +356,7 @@ export function SidebarBotsSection({
                         drag={entryDrag}
                         indented={entry.depth === 1}
                         beginRename={pendingRenameKey === entry.id}
-                        onBeginRenameConsumed={() =>
-                          setPendingRenameKey((current) => (current === entry.id ? null : current))
-                        }
+                        onBeginRenameConsumed={() => consumePendingRename(entry.id)}
                         onCreateSquadWithBot={(botKey) =>
                           setEditingSquad({ kind: 'create', initialBotKey: botKey })
                         }

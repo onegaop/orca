@@ -117,7 +117,10 @@ export function createCodexModelCatalogProbe(
         prefixArgs,
         cwd: listIn ?? process.cwd(),
         env: launchDirectory ? envWithPathRelativeTo(env, launchDirectory) : env,
-        configFiles: [join(configHome, 'config.toml'), ...modelProfileFiles]
+        configFiles: [join(configHome, 'config.toml'), ...modelProfileFiles],
+        credentialFiles: [...new Set([configHome, accountHomePath])].map((home) =>
+          join(home, 'auth.json')
+        )
       }),
       identity: { command, args, cwd: listIn, overlay: Object.entries(overlay).sort() },
       run: async (
@@ -144,6 +147,7 @@ export function createCodexModelCatalogProbe(
                   effort: listing.configured?.effort ?? null
                 }),
             complete: listing.complete !== false,
+            ...(listing.canPersistVerification === false ? { canPersistVerification: false } : {}),
             ...(cwd && listing.configured ? { configured: listing.configured } : {}),
             origin: 'probe',
             ...(unavailable ? { unavailable } : {})

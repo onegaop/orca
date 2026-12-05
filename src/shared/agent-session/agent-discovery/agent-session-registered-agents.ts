@@ -38,6 +38,7 @@ const registeredAgentSchema = lazyZodSchema(() =>
     agent: z.string().refine(isStructuredAgentId),
     capabilities: z.object({
       rewind: capabilityFlag,
+      portableRewind: z.literal(true).optional().catch(undefined),
       compact: capabilityFlag,
       threadGoal: capabilityFlag,
       // Optional, like fork: absent stays absent, and anything but true offers no MCP panel.
@@ -46,7 +47,8 @@ const registeredAgentSchema = lazyZodSchema(() =>
       imagePrompts: capabilityFlag,
       // An unknown fork level reads as absent: the host never forks for this client.
       currentFork: z.literal(true).optional().catch(undefined),
-      fork: z.enum(['checkpoint', 'tip']).optional().catch(undefined),
+      fork: z.enum(['checkpoint', 'tip', 'portable']).optional().catch(undefined),
+      portableFork: z.literal(true).optional().catch(undefined),
       // Holding a follow-up until the turn ends never interrupts one the client cannot reason about.
       steering: openEnum(['inject', 'queue'] as const, 'queue')
         .optional()

@@ -4,7 +4,10 @@ import { LinkActionPopover } from '@/components/link-actions/LinkActionPopover'
 import { NATIVE_CHAT_APPEARANCE_ROOT_CLASS } from './appearance/native-chat-appearance-style'
 import { useNativeChatBackdrop } from './appearance/use-native-chat-backdrop'
 import { NativeChatFindBar } from './viewport/find/NativeChatFindBar'
-import { NativeChatFindQueryContext } from './viewport/find/native-chat-find-query'
+import {
+  NativeChatFindQueryContext,
+  nativeChatFindQuery
+} from './viewport/find/native-chat-find-query'
 import { NativeChatSessionHistoryScopeContext } from './native-chat-session-history-scope'
 import { NativeChatLinkProviders } from './links/actions/NativeChatLinkProviders'
 import type { NativeChatSurfaceState } from './use-native-chat-surface'
@@ -55,7 +58,7 @@ export function NativeChatSurface({
     >
       <NativeChatLinkProviders links={{ onLinkClick, openFile }}>
         <NativeChatSessionHistoryScopeContext.Provider value={sessionHistory}>
-          <NativeChatFindQueryContext value={find.isOpen ? find.query : ''}>
+          <NativeChatFindQueryContext value={find.isOpen ? nativeChatFindQuery(find.query) : ''}>
             {children}
           </NativeChatFindQueryContext>
         </NativeChatSessionHistoryScopeContext.Provider>
@@ -76,6 +79,6 @@ export function NativeChatSurfaceFindBar({
   isVisible: boolean
 }): React.JSX.Element | null {
   return surface.find.isOpen ? (
-    <NativeChatFindBar find={surface.find} isVisible={isVisible} />
+    <NativeChatFindBar key={surface.findKey} find={surface.find} isVisible={isVisible} />
   ) : null
 }

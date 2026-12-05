@@ -4,21 +4,26 @@ import { Terminal, type ITerminalOptions } from '@xterm/headless'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { activateOrcaTerminalUnicodeProvider } from '../../../shared/terminal/appearance/terminal-unicode-provider'
-import {
-  readSavedCursorRegister,
-  serializeWithAbsoluteCursor
-} from '../../../shared/terminal/replay/terminal-serialize-absolute-cursor'
 import { advancePreScannedPartialEscapeTail } from '../../../shared/terminal/protocol/escape/terminal-partial-escape-tail'
 import { CONPTY_DA1_RESPONSE } from '../../../shared/terminal/protocol/queries/conpty-device-attributes'
 import { resizeLikeOwnPty } from './conpty-reflow-viewport'
 import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT } from '../../../shared/terminal/replay/terminal-scrollback-policy'
 import type { TerminalViewAttributes } from '../../../shared/terminal/protocol/queries/terminal-view-attributes'
-import { collectHeadlessOscLinkRanges } from './headless-osc-link-ranges'
-import { readTerminalModes, trackModifyOtherKeys } from './headless-emulator-modes'
-import { buildRehydrateSequences } from './terminal-mode-rehydrate-sequences'
+import {
+  canSuspendHeadlessTerminal,
+  trackModifyOtherKeys,
+  trackProtectedContent
+} from './headless-emulator-modes'
+import {
+  readHeadlessExtraSuspendState,
+  restoreHeadlessExtraSuspendState,
+  type HeadlessEmulatorExtraSuspendState
+} from './headless-emulator-suspend-state'
+import {
+  buildHeadlessSnapshotMetadata,
+  buildHeadlessTerminalSnapshot
+} from './headless-emulator-snapshot'
 import { TerminalOscCwdTitleScanner } from './terminal-osc-cwd-title-scanner'
-import { buildFrameRestoreSnapshotFields } from './terminal-frame-restore-sequences'
-import { splitTerminalSnapshotAnsi } from './terminal-snapshot-ansi-buffers'
 import {
   installTerminalViewAttributeResponder,
   type TerminalViewAttributeResponder
@@ -30,6 +35,7 @@ import type { TerminalOscLinkRange } from '../../../shared/terminal/links/termin
 import { readTerminalCursorLineContext } from '../../../shared/terminal/input/terminal-cursor-line-context'
 import type { TerminalGridReadOptions } from '../../../shared/terminal/viewport/terminal-line-applied-columns'
 import {
+  isHeadlessCursorOnEmptyPromptLine,
   readHeadlessTerminalRows,
   readHeadlessTerminalBottomLines,
   readHeadlessTerminalLines,
@@ -68,6 +74,7 @@ export class HeadlessEmulator {
   private readonly remotePosixFileUriAuthority: boolean
   private restoredOscLinks: TerminalOscLinkRange[] = []
   private disposed = false
+  private pendingAsyncWrites = 0
   private onQueryReply: ((reply: string) => void) | null
   private conptyDa1OverrideInstalled = false
   private viewAttributeResponder: TerminalViewAttributeResponder | null = null
@@ -99,6 +106,7 @@ export class HeadlessEmulator {
     this.serializer = new SerializeAddon()
     this.terminal.loadAddon(this.serializer)
     trackModifyOtherKeys(this.terminal)
+    trackProtectedContent(this.terminal)
 
     // Match renderer cell widths to prevent shifted snapshot rows.
     this.terminal.loadAddon(new Unicode11Addon())
@@ -183,8 +191,10 @@ export class HeadlessEmulator {
         this.queryReplyForwardingDepth += 1
       })
     }
+    this.pendingAsyncWrites += 1
     return new Promise<void>((resolve) => {
       this.terminal.write(emulatorData, () => {
+        this.pendingAsyncWrites -= 1
         this.queryReplyForwardingDepth -= trackQueries ? 1 : 0
         this.partialEscapeTail = advancePreScannedPartialEscapeTail(
           this.partialEscapeTail,
@@ -194,6 +204,14 @@ export class HeadlessEmulator {
         resolve()
       })
     })
+  }
+
+  get canSuspendSynchronously(): boolean {
+    // Defer if partialEscapeTail is non-empty (even when xterm returned to ground state on a malformed sequence).
+    return (
+      this.partialEscapeTail.length === 0 &&
+      canSuspendHeadlessTerminal(this.terminal, this.disposed, this.pendingAsyncWrites)
+    )
   }
 
   /** Apply cold-restore bytes before snapshotting; return false if the private sync API is unavailable. */
@@ -246,40 +264,19 @@ export class HeadlessEmulator {
   }
 
   getSnapshot(opts: { scrollbackRows?: number } = {}): TerminalSnapshot {
-    const metadata = this.getSnapshotMetadata()
-    const { modes } = metadata
-    // Absolute cursor restore avoids wrap-pending drift; carry the saved register for DECRC.
-    const serializedAnsi = serializeWithAbsoluteCursor(
-      this.serializer,
+    return buildHeadlessTerminalSnapshot(
       this.terminal,
-      { scrollback: opts.scrollbackRows },
-      readSavedCursorRegister(this.terminal)
+      this.serializer,
+      this.oscText.cwd,
+      this.oscText.lastTitle,
+      this.restoredOscLinks,
+      this.partialEscapeTail,
+      opts
     )
-    return {
-      ...splitTerminalSnapshotAnsi(serializedAnsi, modes),
-      oscLinks: collectHeadlessOscLinkRanges(
-        this.terminal,
-        opts.scrollbackRows,
-        this.restoredOscLinks
-      ),
-      rehydrateSequences: buildRehydrateSequences(modes),
-      ...buildFrameRestoreSnapshotFields(this.serializer, this.terminal, modes),
-      ...metadata,
-      scrollbackLines: this.terminal.buffer.normal.length - this.terminal.rows,
-      // Restore this last so the next live chunk completes the incomplete escape.
-      ...(this.partialEscapeTail.length > 0
-        ? { pendingEscapeTailAnsi: this.partialEscapeTail }
-        : {})
-    }
   }
 
   getSnapshotMetadata() {
-    return {
-      ...this.getAppliedSize(),
-      modes: readTerminalModes(this.terminal),
-      cwd: this.oscText.cwd,
-      lastTitle: this.oscText.lastTitle ?? undefined
-    }
+    return buildHeadlessSnapshotMetadata(this.terminal, this.oscText.cwd, this.oscText.lastTitle)
   }
 
   get isAlternateScreen(): boolean {
@@ -291,16 +288,8 @@ export class HeadlessEmulator {
     return this.partialEscapeTail
   }
 
-  /** Ctrl+L is safe at an empty PSReadLine prompt; PowerShell’s continuation prompt (>>) is excluded. */
   isCursorOnEmptyPromptLine(): boolean {
-    const buffer = this.terminal.buffer.active
-    const line = buffer.getLine(buffer.baseY + buffer.cursorY)
-    if (!line) {
-      return false
-    }
-    const upToCursor = line.translateToString(true, 0, buffer.cursorX).trimEnd()
-    const fullLine = line.translateToString(true).trimEnd()
-    return fullLine === upToCursor && upToCursor.endsWith('>') && !upToCursor.endsWith('>>')
+    return isHeadlessCursorOnEmptyPromptLine(this.terminal)
   }
 
   getVisibleLines(): string[] {
@@ -333,6 +322,14 @@ export class HeadlessEmulator {
 
   getBufferTailLines(limit: number): string[] {
     return readHeadlessTerminalLines(this.terminal, limit)
+  }
+
+  captureExtraSuspendState(): HeadlessEmulatorExtraSuspendState {
+    return readHeadlessExtraSuspendState(this.terminal)
+  }
+
+  restoreExtraSuspendState(state: HeadlessEmulatorExtraSuspendState | undefined): void {
+    restoreHeadlessExtraSuspendState(this.terminal, state)
   }
 
   getCwd(): string | null {

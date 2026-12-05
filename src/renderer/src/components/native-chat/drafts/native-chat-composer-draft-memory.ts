@@ -131,6 +131,7 @@ export const scopeListeners = new Map<string, Set<() => void>>()
 
 export const load: LoadBookkeeping = {
   hydrated: false,
+  gaveUp: false,
   appendSequence: 0,
   editedBeforeLoad: new Set(),
   appendsBeforeLoad: new Map(),
@@ -197,6 +198,7 @@ export function clearDraftMemoryForTests(): void {
   restoredImageChecks.clear()
   lastSavedAt = 0
   load.hydrated = false
+  load.gaveUp = false
   load.appendSequence = 0
   load.editedBeforeLoad.clear()
   load.appendsBeforeLoad.clear()
@@ -299,15 +301,19 @@ export type DraftSubmission = {
 }
 export const submissions = new Map<string, Set<DraftSubmission>>()
 
-/** Each send retains its own full source until a recipient owns it; removal revokes its write authority. */
-export function captureNativeChatComposerSubmission(scopeKey: string) {
+/** Each send retains its own full source until a recipient owns it; removal revokes its write authority.
+ *  `owner` names the chat's host when the caller knows it better than the current route does. */
+export function captureNativeChatComposerSubmission(
+  scopeKey: string,
+  owner?: NativeChatComposerDraftOwner
+) {
   scopeKey = currentDraftScope(scopeKey)
   const current = records.get(scopeKey)
   const submission: DraftSubmission = {
     scopeKey,
     draft: {
       ...(current ?? { text: '', images: [] }),
-      owner: current?.owner ?? resolveNativeChatComposerDraftOwner(scopeKey)
+      owner: current?.owner ?? owner ?? resolveNativeChatComposerDraftOwner(scopeKey)
     },
     stopObserving: () => {}
   }
@@ -317,9 +323,8 @@ export function captureNativeChatComposerSubmission(scopeKey: string) {
   return submission
 }
 
-export function releaseNativeChatComposerSubmission(scopeKey: string, submission: DraftSubmission) {
-  scopeKey = submission.scopeKey
-  const draft = submission.draft
+export function releaseNativeChatComposerSubmission(submission: DraftSubmission) {
+  const { scopeKey, draft } = submission
   submission.draft = undefined
   submission.stopObserving()
   submission.stopObserving = () => {}
@@ -337,7 +342,7 @@ export function retireNativeChatComposerSubmissionsWhere(
   for (const [scopeKey, scoped] of submissions) {
     for (const submission of scoped) {
       if (matches(scopeKey, submission.draft ? { ...submission.draft, savedAt: 0 } : undefined)) {
-        releaseNativeChatComposerSubmission(scopeKey, submission)
+        releaseNativeChatComposerSubmission(submission)
       }
     }
   }

@@ -3,6 +3,8 @@ import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab
 import { TabGroupSplitNodeTree } from './TabGroupSplitNodeTree'
 import { WorkspaceTabDragLayer } from './WorkspaceTabDragLayer'
 import { BotHomeChat } from '../bots/BotHomeChat'
+import { TeammateViewingRow } from '../bots/people/TeammateViewingRow'
+import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 
 /** Compose main-window chrome around the shared drag scope/tree; other hosts supply their own chrome. */
 export default function TabGroupSplitLayout({
@@ -28,11 +30,18 @@ export default function TabGroupSplitLayout({
           ref={setDragRootNode}
           className="workspace-sidebar-seam flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden border-l border-worktree-sidebar-border"
         >
-          <div
-            className="workspace-tab-drag-strip h-[4px] shrink-0 bg-tab-bar"
-            data-glass-surface="tab-bar"
-            data-terminal-focus-release-surface="true"
-          />
+          {/* A teammate's workspace: one row across every strip says whose it is, and drags the window. */}
+          {isPersonWorkspaceKey(worktreeId) ? (
+            isWorktreeActive ? (
+              <TeammateViewingRow view={worktreeId} />
+            ) : null
+          ) : (
+            <div
+              className="workspace-tab-drag-strip h-[4px] shrink-0 bg-tab-bar"
+              data-glass-surface="tab-bar"
+              data-terminal-focus-release-surface="true"
+            />
+          )}
           <div className="flex flex-1 min-w-0 min-h-0 overflow-hidden">
             <TabGroupSplitNodeTree
               layout={layout}
@@ -45,8 +54,12 @@ export default function TabGroupSplitLayout({
               rootTouchesTopEdge={touchesWindowTop}
             />
           </div>
-          {isWorktreeActive ? <CurrentSideChatPanePlacement worktreeId={worktreeId} /> : null}
-          {isWorktreeActive ? <BotHomeChat workspaceId={worktreeId} /> : null}
+          {isWorktreeActive && !isPersonWorkspaceKey(worktreeId) ? (
+            <CurrentSideChatPanePlacement worktreeId={worktreeId} />
+          ) : null}
+          {isWorktreeActive && !isPersonWorkspaceKey(worktreeId) ? (
+            <BotHomeChat workspaceId={worktreeId} />
+          ) : null}
         </div>
       )}
     </WorkspaceTabDragLayer>

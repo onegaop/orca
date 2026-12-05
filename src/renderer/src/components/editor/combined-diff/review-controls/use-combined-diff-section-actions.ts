@@ -34,7 +34,6 @@ export function useCombinedDiffSectionActions({
   isCommitMode,
   retryDeferredSectionReloadRef,
   sectionsRef,
-  setSectionHeights,
   setSections
 }: {
   activeGroupId: string | undefined
@@ -49,7 +48,6 @@ export function useCombinedDiffSectionActions({
   isCommitMode: boolean
   retryDeferredSectionReloadRef?: React.RefObject<(index: number) => void>
   sectionsRef: React.RefObject<DiffSection[]>
-  setSectionHeights: React.Dispatch<React.SetStateAction<Record<number, number>>>
   setSections: React.Dispatch<React.SetStateAction<DiffSection[]>>
 }): CombinedDiffSectionActions {
   const openAllDiffs = useAppStore((s) => s.openAllDiffs)
@@ -61,7 +59,6 @@ export function useCombinedDiffSectionActions({
     file,
     retryDeferredSectionReloadRef,
     sectionsRef,
-    setSectionHeights,
     setSections
   })
 

@@ -7,8 +7,8 @@ import * as launchPersistence from '../../agent-session/launch/structured-agent-
 import * as fileHostOwnership from '@/lib/workspace/ownership/unified-tab-host-ownership'
 import { AcknowledgedWorkspaceSessionEntries } from './workspace-session-acknowledged-entries'
 import type { SessionApi } from './workspace-session-host-persistence'
+import { buildHostSessionRouting } from './workspace-session-host-persistence'
 import { subscribeWorkspaceSessionHostWrites } from './workspace-session-host-write-subscriber'
-import { sessionRoutingFor } from './workspace-session-host-routing'
 import { makeOpenFile } from '@/store/slices/editor/types/open-file.test-fixture'
 import { applyWorkspaceSessionEntriesPatch } from '../../../../../shared/workspace-session/workspace-session-entries-patch'
 import type { WorkspaceSessionState } from '../../../../../shared/workspace-session/workspace-session-state-types'
@@ -30,24 +30,31 @@ afterEach(() => {
 // Main's local partition, rebuilt from each entries patch the way main applies it.
 function receivingMain() {
   let stored: WorkspaceSessionState = getDefaultWorkspaceSession()
-  let rejectNext = false
+  let nextFault: 'reject' | 'fence' | 'loseReply' | undefined
   const api: SessionApi = {
     get: async () => stored,
     patch: async () => {},
     patchEntries: async (patch) => {
-      if (rejectNext) {
-        rejectNext = false
+      const fault = nextFault
+      nextFault = undefined
+      if (fault === 'reject') {
         throw new Error('main rejected the save')
       }
+      if (fault === 'fence') {
+        return { status: 'skipped' }
+      }
       stored = { ...stored, ...applyWorkspaceSessionEntriesPatch(stored, patch) }
+      if (fault === 'loseReply') {
+        throw new Error('reply lost after main applied the save')
+      }
       return { status: 'applied' }
     }
   }
   return {
     api,
     stored: () => stored,
-    rejectNextSave: () => {
-      rejectNext = true
+    faultNextSave: (fault: NonNullable<typeof nextFault>) => {
+      nextFault = fault
     }
   }
 }
@@ -121,15 +128,28 @@ async function workForTitleChanges(size: number) {
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
 
     const deepCompares = vi.spyOn(structuralEquality, 'structuralValuesEqual')
-    const routedKeys = vi.spyOn(sessionRoutingFor(store.getState()), 'hostIdByWorktreeId')
+    const routedKeys = vi.spyOn(
+      buildHostSessionRouting(store.getState(), true),
+      'hostIdByWorktreeId'
+    )
     const slotSignatureBuilds = vi.spyOn(launchPersistence, 'structuredLaunchSlotSignatures')
     const hostUnions = vi.spyOn(acknowledged, 'settledHosts')
-    store.getState().setTabCustomTitle('tab-3-b', 'Renamed by user')
+    store.getState().updateTabTitle('tab-3-b', 'Claude Code — Renamed by agent')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     // Read now: the whole retry after the rejection below would rewrite it either way.
-    const measuredTitle = main
-      .stored()
-      .tabsByWorktree[worktrees[3]!.id]?.find((tab) => tab.id === 'tab-3-b')?.customTitle
+    const measuredStored = main.stored()
+    const measuredTitle = measuredStored.tabsByWorktree[worktrees[3]!.id]?.find(
+      (tab) => tab.id === 'tab-3-b'
+    )?.title
+    const measuredScrollback = {
+      liveStripped: measuredStored.terminalLayoutsByTabId['tab-0-a']?.buffersByLeafId === undefined,
+      dormantLayoutCapped:
+        (measuredStored.terminalLayoutsByTabId['tab-0-b']?.buffersByLeafId?.['leaf-1']?.length ??
+          Infinity) < overCap.length,
+      dormantLocalCapped:
+        (measuredStored.localOnlyScrollbackByTabId?.['tab-0-b']?.['leaf-2']?.length ?? Infinity) <
+        overCap.length
+    }
     const counts = {
       deepCompares: deepCompares.mock.calls.length,
       routedKeys: routedKeys.mock.calls.length,
@@ -143,7 +163,7 @@ async function workForTitleChanges(size: number) {
 
     // The open files were proven placement-equal by that save: the next title skips the proof.
     const placementChecks = vi.spyOn(fileHostOwnership, 'getOpenFileExecutionHostId')
-    store.getState().setTabCustomTitle('tab-7-b', 'Second title')
+    store.getState().updateTabTitle('tab-7-b', 'Claude Code — Second title')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     const repeatedPlacementChecks = placementChecks.mock.calls.length
     placementChecks.mockRestore()
@@ -156,37 +176,51 @@ async function workForTitleChanges(size: number) {
       openFiles: state.openFiles.map((file) => ({ ...file, externalSshTargetId: 'target-1' }))
     }))
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
-    store.getState().setTabCustomTitle('tab-6-a', 'Third workspace')
+    store.getState().updateTabTitle('tab-6-a', 'Claude Code — Third workspace')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     const movedEditorHost = main
       .stored()
       .unifiedTabs?.[worktrees[1]!.id]?.find((tab) => tab.id === 'editor-in-wt-2')?.executionHostId
     // A title in the workspace that receives the moved editor must keep that editor saved.
-    store.getState().setTabCustomTitle('tab-1-a', 'Owner renamed')
+    store.getState().updateTabTitle('tab-1-a', 'Claude Code — Owner renamed')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     const ownerUnifiedTabs = main.stored().unifiedTabs?.[worktrees[1]!.id]
     const ownerTabs = ownerUnifiedTabs?.map((tab) => tab.entityId)
-    const ownerLabel = ownerUnifiedTabs?.find((tab) => tab.entityId === 'tab-1-a')?.customLabel
+    const ownerLabel = ownerUnifiedTabs?.find((tab) => tab.entityId === 'tab-1-a')?.label
     // A rejected title save is still owed, and is sent with the next one.
-    main.rejectNextSave()
-    store.getState().setTabCustomTitle('tab-4-a', 'Rejected once')
+    main.faultNextSave('reject')
+    store.getState().updateTabTitle('tab-4-a', 'Claude Code — Rejected once')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
-    store.getState().setTabCustomTitle('tab-5-a', 'After the rejection')
+    store.getState().updateTabTitle('tab-5-a', 'Claude Code — After the rejection')
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
 
     const fallbackSlotReads = fallbackSlotBuilds.mock.calls.length
     fallbackSlotBuilds.mockRestore()
+    main.faultNextSave('fence')
+    store.getState().updateTabTitle('tab-8-a', 'Claude Code — Fenced write')
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 4)
+    const fencedTitle = main.stored().tabsByWorktree[worktrees[8]!.id]?.[0]?.title
+    store.getState().updateTabTitle('tab-9-a', 'Claude Code — Unfenced write')
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    main.faultNextSave('loseReply')
+    store.getState().updateTabTitle('tab-10-a', '⠙ Claude Code — Lost reply')
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
+    store.getState().updateTabTitle('tab-10-a', '✳ Claude Code — Latest reply')
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
     const stored = main.stored()
     const titleOf = (index: number, tabId: string) =>
-      stored.tabsByWorktree[worktrees[index]!.id]?.find((tab) => tab.id === tabId)?.customTitle
+      stored.tabsByWorktree[worktrees[index]!.id]?.find((tab) => tab.id === tabId)?.title
     return {
       ...counts,
       repeatedPlacementChecks,
+      measuredScrollback,
       titles: [measuredTitle, titleOf(1, 'tab-1-a'), titleOf(4, 'tab-4-a'), titleOf(5, 'tab-5-a')],
       ownerTabs,
       ownerLabel,
       movedEditorHost,
-      fallbackSlotReads
+      fallbackSlotReads,
+      fenceStayedPending: fencedTitle !== 'Claude Code — Fenced write',
+      recoveredTitles: [titleOf(8, 'tab-8-a'), titleOf(9, 'tab-9-a'), titleOf(10, 'tab-10-a')]
     }
   } finally {
     stop()
@@ -200,11 +234,27 @@ it('a title change compares and routes only its workspace’s entries at N and 1
     slotSignatureBuilds: 1,
     hostUnions: 1,
     repeatedPlacementChecks: 0,
-    titles: ['Renamed by user', 'Owner renamed', 'Rejected once', 'After the rejection'],
+    measuredScrollback: {
+      liveStripped: true,
+      dormantLayoutCapped: true,
+      dormantLocalCapped: true
+    },
+    titles: [
+      'Claude Code — Renamed by agent',
+      'Claude Code — Owner renamed',
+      'Claude Code — Rejected once',
+      'Claude Code — After the rejection'
+    ],
     ownerTabs: ['tab-1-a', 'tab-1-b', 'file-of-wt-1'],
-    ownerLabel: 'Owner renamed',
+    ownerLabel: 'Claude Code — Owner renamed',
     movedEditorHost: 'ssh:target-1',
-    fallbackSlotReads: 4
+    fallbackSlotReads: 4,
+    fenceStayedPending: true,
+    recoveredTitles: [
+      'Claude Code — Fenced write',
+      'Claude Code — Unfenced write',
+      '✳ Claude Code — Latest reply'
+    ]
   }
   expect(await workForTitleChanges(20)).toEqual(expected)
   expect(await workForTitleChanges(200)).toEqual(expected)

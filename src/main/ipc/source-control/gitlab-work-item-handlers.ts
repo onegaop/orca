@@ -62,6 +62,7 @@ export function registerGitLabWorkItemHandlers(
         includeReviewDetails?: boolean
         /** A checks-panel poll: refused rather than booting a stopped WSL distro (E9). */
         background?: boolean
+        projectRef?: ProjectRef | null
       }
     ) => {
       const repo = assertRegisteredRepo(args, store)

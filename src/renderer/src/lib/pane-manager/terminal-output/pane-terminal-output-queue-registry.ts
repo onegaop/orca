@@ -230,7 +230,10 @@ export function registerTerminalBacklogRecovery(
   }
 }
 
-export function discardTerminalOutput(terminal: ForegroundTerminalOutputTarget): void {
+/** Drops queued writes and returns the ones xterm never received. */
+export function discardTerminalOutput(
+  terminal: ForegroundTerminalOutputTarget
+): readonly { data: string }[] {
   exposeTerminalOutputSchedulerDebugApi()
   const entry = queuedByTerminal.get(terminal)
   if (entry) {
@@ -243,4 +246,5 @@ export function discardTerminalOutput(terminal: ForegroundTerminalOutputTarget):
   // Why: cancel the watch without masquerading as parse progress; replay guards use real completions to tell slow from wedged.
   cancelTerminalWriteStallWatch(terminal)
   recordTerminalOutputQueueDebugPressure()
+  return entry ? entry.chunks.slice(entry.chunkIndex) : []
 }

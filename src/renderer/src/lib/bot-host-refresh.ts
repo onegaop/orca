@@ -82,6 +82,8 @@ type BotsListAnswer = {
   threadReplies?: boolean
   webhooks?: boolean
   waits?: BotListWaits
+  // Read loosely: a paired host of another version may send anything.
+  pairedServerAskBotIds?: unknown
   needsYou?: Record<string, number>
   needsYouAt?: number
   needsYouStaleInMs?: number
@@ -121,6 +123,9 @@ async function readBotHost(hostId: ExecutionHostId, state: HostRefresh): Promise
         webhooks: result.webhooks,
         waits: result.waits,
         squads: result.botSquads,
+        pairedServerAskBotIds: Array.isArray(result.pairedServerAskBotIds)
+          ? result.pairedServerAskBotIds.filter((id): id is string => typeof id === 'string')
+          : undefined,
         needsYou: result.needsYou,
         needsYouAt: result.needsYouAt,
         needsYouStaleInMs: result.needsYouStaleInMs,
@@ -168,7 +173,7 @@ function readWhenNeedsYouGoesStale(hostId: ExecutionHostId, state: HostRefresh):
 const BOT_LIST_KINDS: readonly BotChangeKind[] = ['bot', 'automations', 'settings']
 
 /** Re-reads a host's list on its notices. An items notice carries the host's Needs you counts, so it
- *  reads nothing; an older host's reads the list. */
+ *  reads nothing; an older host's, or a shared agent's (whose counts are the owner's), reads the list. */
 export function followBotHostNotices(): () => void {
   return onBotsChanged(
     (hostId, scope) => {

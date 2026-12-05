@@ -11,6 +11,7 @@ import type {
 import type { PtyRendererDeliveryDebugSnapshot } from './delivery/debug'
 import { PtyProducerFlowController } from './delivery/pty-producer-flow-control'
 import { PtyPendingDataDrainQueue } from './delivery/pty-pending-data-drain-queue'
+import type { RetainedHiddenPtyTail } from './delivery/pty-hidden-delivery-tail'
 import type { PendingPtyData } from './delivery/pty-pending-data-drain-contract'
 import { isPrioritizedRendererPty } from './delivery/visibility-state'
 import {
@@ -164,6 +165,8 @@ export type PtyIpcSession = {
     droppable: boolean
     droppedWhileHidden: boolean
     hiddenDropEpisode?: number
+    restoreMarkerWithheld?: true
+    hiddenTail?: RetainedHiddenPtyTail
     policyChanged: boolean
   }
   transitionSpawnHiddenRendererPtyDeliveryState: (id: string, hidden: boolean) => void

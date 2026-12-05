@@ -11,9 +11,8 @@ import { getSmoothSpinnersEntries } from './appearance-smooth-spinners-search'
 import { SettingsGroupDisclosure } from '../section-layout/SettingsGroupDisclosure'
 import { SettingsSearchableSelect } from '../form-controls/SettingsSearchableSelect'
 import { useAppStore } from '../../../store/index'
-import { FontAutocomplete } from './fonts/FontAutocomplete'
+import { AppFontFamilyControl } from './fonts/AppFontFamilyControl'
 import { SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
-import { DEFAULT_APP_FONT_FAMILY } from '../../../../../shared/app-lifecycle/appearance/app-font-family'
 import {
   APPEARANCE_EDITOR_THEME_SETTING_ID,
   getCodeEditorThemeEntries,
@@ -273,14 +272,11 @@ export function AppearanceInterfaceSection({
         <SettingsRow
           label={t('auto.components.settings.AppearancePane.657a7230a2', 'IDE font')}
           control={
-            <FontAutocomplete
+            <AppFontFamilyControl
               value={settings.appFontFamily}
               suggestions={fontSuggestions}
-              placeholder={DEFAULT_APP_FONT_FAMILY}
+              updateSettings={updateSettings}
               onRequestSuggestions={onRequestFontSuggestions}
-              onChange={(value) =>
-                updateSettings({ appFontFamily: value.trim() || DEFAULT_APP_FONT_FAMILY })
-              }
             />
           }
         />

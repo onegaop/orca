@@ -6,6 +6,7 @@ import { botChatTakingMail } from '../bots-chats'
 export const WORKTREE_SET_BOT_CHAT_METHOD = defineMethod({
   name: 'worktree.setBotChat',
   permission: 'workspace',
+  share: 'not-shared',
   params: WorktreeSetBotChat,
   handler: async (params, { runtime, callerScope }) => {
     if (!params.worktree.startsWith('identity:')) {
@@ -48,9 +49,13 @@ export const WORKTREE_SET_BOT_CHAT_METHOD = defineMethod({
       }
     }
     return {
-      worktree: await runtime.updateManagedWorktreeMeta(params.worktree, {
-        botChat: params.botChat
-      })
+      worktree: await runtime.updateManagedWorktreeMeta(
+        params.worktree,
+        {
+          botChat: params.botChat
+        },
+        callerScope
+      )
     }
   }
 })

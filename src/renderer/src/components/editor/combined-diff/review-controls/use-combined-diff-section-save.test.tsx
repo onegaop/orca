@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useState } from 'react'
 import { useCombinedDiffSectionsState } from '../use-combined-diff-sections-state'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { DiffSection } from '@/components/editor/diff/sections/diff-section-types'
@@ -76,15 +75,13 @@ const reloadRef = { current: (index: number) => reloadSpy(index) }
 function setup(initial = [section()]) {
   return renderHook(() => {
     const { sections, setSections, sectionsRef } = useCombinedDiffSectionsState(initial)
-    const [heights, setSectionHeights] = useState<Record<number, number>>({ 0: 100, 1: 200 })
     const save = useCombinedDiffSectionSave({
       file,
       retryDeferredSectionReloadRef: reloadRef,
       sectionsRef,
-      setSections,
-      setSectionHeights
+      setSections
     })
-    return { sections, setSections, sectionsRef, heights, save: save.handleSectionSaveRef }
+    return { sections, setSections, sectionsRef, save: save.handleSectionSaveRef }
   })
 }
 function deferred() {
@@ -198,7 +195,6 @@ describe('combined diff section saves', () => {
     })
     expect(view.result.current.sections[0]).toBe(other)
     expect(view.result.current.sections[1].dirty).toBe(false)
-    expect(view.result.current.heights).toEqual({ 0: 100 })
   })
 
   it('leaves a replacement generation alone and cancels its stale queued write', async () => {

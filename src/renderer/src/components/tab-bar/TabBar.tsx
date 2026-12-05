@@ -76,6 +76,7 @@ function HorizontalTabBar({
       itemActions: model.itemActions,
       surfaceRef: model.surfaceRef,
       bot: model.bot,
+      sharedBot: model.sharedBot,
       botGroup: model.botGroup
     },
     t
