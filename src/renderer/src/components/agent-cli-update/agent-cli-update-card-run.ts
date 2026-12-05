@@ -37,11 +37,10 @@ export function rowFor(
   return rowsByKey.get(agentCliUpdateRowKey(target)) ?? null
 }
 
-// A finished update drops its row from the store, so a missing run means it landed.
 export function targetPhase(
   target: RunTarget,
-  rowsByKey: ReadonlyMap<string, AgentCliUpdateRow>
-): TargetPhase {
-  const phase = rowFor(target, rowsByKey)?.run?.phase
-  return phase === 'queued' || phase === 'running' || phase === 'failed' ? phase : 'done'
+  rowsByKey: ReadonlyMap<string, AgentCliUpdateRow>,
+  updated: boolean
+): TargetPhase | null {
+  return rowFor(target, rowsByKey)?.run?.phase ?? (updated ? 'done' : null)
 }

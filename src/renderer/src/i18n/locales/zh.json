@@ -31504,6 +31504,8 @@
     "commandNotCopied": "无法复制命令",
     "copyCommand": "复制",
     "manualHint": "在终端中运行：",
+    "orcaManaged": "Orca 会自动更新托管的 CLI。",
+    "openCode2StandaloneMissing": "Orca 在此设备上找不到独立安装的 OpenCode 2 CLI。",
     "noOutput": "该命令没有任何输出",
     "updateAll": "全部更新",
     "thisComputer": "此电脑",

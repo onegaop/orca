@@ -33049,6 +33049,8 @@
     "commandNotCopied": "Could not copy the command",
     "copyCommand": "Copy",
     "manualHint": "Run in a terminal:",
+    "orcaManaged": "Orca updates its managed CLI automatically.",
+    "openCode2StandaloneMissing": "Orca could not find a standalone OpenCode 2 CLI on this host.",
     "noOutput": "The command printed nothing.",
     "updateAll": "Update all",
     "thisComputer": "This computer",

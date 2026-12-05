@@ -158,7 +158,9 @@ function checkEntry(
         }
       }
       write(hostId, entry, (host) => {
-        const runs = { ...agentCliUpdateRunsAfterCheck(host.runs, answer.current, sentClock) }
+        const runs = {
+          ...agentCliUpdateRunsAfterCheck(host.runs, answer.current, sentClock, answer.unavailable)
+        }
         // A run whose answer was lost is unknown, not failed: once the computer no longer offers that
         // update the row goes (its CLI may have updated, or no longer reads), never claiming success.
         // Only that run's own row goes; a retry's failure since then is the host's real answer.

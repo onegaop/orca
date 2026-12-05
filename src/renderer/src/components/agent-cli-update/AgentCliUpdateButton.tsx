@@ -32,14 +32,34 @@ export function AgentCliUpdateButton({
     () => (hostKey === null ? null : agentCliUpdateHostTarget(hostKey)),
     [hostKey]
   )
-  const { update, run, start, openFailure } = useAgentCliUpdate(target, agent)
-  const checkAgentCliUpdates = useAppStore((s) => s.checkAgentCliUpdates)
+  const { update, unavailable, run, start, openFailure } = useAgentCliUpdate(target, agent)
+  const checkAgentCliUpdatesOnOpen = useAppStore((s) => s.checkAgentCliUpdatesOnOpen)
   // Opening Settings on a host counts as using it; the host answers from its cache.
   useEffect(() => {
     if (target) {
-      void checkAgentCliUpdates(target)
+      void checkAgentCliUpdatesOnOpen(target)
     }
-  }, [checkAgentCliUpdates, target])
+  }, [checkAgentCliUpdatesOnOpen, target])
+  if (unavailable) {
+    return (
+      <span className="text-settings-detail text-muted-foreground">
+        {unavailable.managedVersion
+          ? t('agentCliUpdate.orcaManaged', 'Orca updates its managed CLI automatically.')
+          : t(
+              'agentCliUpdate.openCode2StandaloneMissing',
+              'Orca could not find a standalone OpenCode 2 CLI on this host.'
+            )}
+      </span>
+    )
+  }
+  if (agent === 'opencode2' && update && !update.runnable) {
+    return (
+      <span className="text-settings-detail text-muted-foreground">
+        {t('agentCliUpdate.manualHint', 'Run in a terminal:')}{' '}
+        <code className="font-mono">{update.command}</code>
+      </span>
+    )
+  }
   if (!update?.runnable) {
     return null
   }

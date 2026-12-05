@@ -7,7 +7,8 @@ import {
 } from '@/store/slices/runtime-host-updates/agent-cli-updates'
 import {
   isAgentCliUpdateAgent,
-  type AgentCliUpdate
+  type AgentCliUpdate,
+  type AgentCliUpdateUnavailable
 } from '../../../../shared/agent-launch/installation/agent-cli-update'
 import { openAgentCliUpdateFailure } from './agent-cli-update-failure-modal'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -15,6 +16,7 @@ import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host
 export type AgentCliUpdateView = {
   /** Set while the user's own CLI on this host is behind its latest release. */
   update: AgentCliUpdate | null
+  unavailable?: AgentCliUpdateUnavailable
   run: AgentCliUpdateRun | null
   /** True after an update for this CLI succeeded on this host during this app session. */
   updated?: boolean
@@ -49,6 +51,7 @@ export function useAgentCliUpdate(
   )
   return {
     update: (supported && host?.updates.find((entry) => entry.agent === supported)) || null,
+    unavailable: host?.unavailable?.find((entry) => entry.agent === supported),
     run: (supported && host?.runs[supported]) || null,
     updated: Boolean(supported && host?.updated?.[supported]),
     start,

@@ -7,7 +7,8 @@ import {
   type AgentCliUpdate,
   type AgentCliUpdateAgent,
   type AgentCliUpdateCheckResult,
-  type AgentCliUpdateRunResult
+  type AgentCliUpdateRunResult,
+  type AgentCliUpdateUnavailable
 } from '../../shared/agent-launch/installation/agent-cli-update'
 import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
 import { isTuiAgentEnabled } from '../../shared/agent-launch/catalog/tui-agent-selection'
@@ -29,13 +30,13 @@ import {
 import { checkThroughGate, updateThroughGate } from './agent-cli-update-gate'
 import { runAgentCliUpdater, type UpdaterRun } from './agent-cli-updater-process'
 import { PrioritySemaphore } from '../../shared/concurrency/priority-semaphore'
-import { plainUpdaterOutput } from './agent-cli-updater-output'
+import { agentCliUpdateVersionNote, plainUpdaterOutput } from './agent-cli-updater-output'
 import { agentCliUpdaterEnvironment } from './agent-cli-updater-environment'
 import { AGENT_CLI_UPDATES_AT_ONCE } from '../../shared/agent-launch/installation/agent-cli-update-runs'
-import { AGENT_CLI_PRODUCT_NAMES } from '../../shared/agent-launch/installation/agent-cli-product-names'
 import { notifyAgentCliUpdateFinished } from './agent-cli-update-events'
 import { englishTranslate } from '../../shared/i18n/english-translate'
 import { getRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
+import { installedManagedAgentVersion } from '../managed-agent-cli/managed-agent-cli-registry'
 
 export {
   announceAgentCliUpdatesFinished,
@@ -51,8 +52,7 @@ const versionReads = new PrioritySemaphore(3)
 const installers = new PrioritySemaphore(AGENT_CLI_UPDATES_AT_ONCE)
 
 const versions = new Map<string, { stamp: string; version: string | null; at: number }>()
-// 'current': the CLI read at its latest release; null: no CLI of the user's own, or its versions unread.
-type AgentCliCheck = AgentCliUpdate | 'current' | null
+type AgentCliCheck = AgentCliUpdate | AgentCliUpdateUnavailable | 'current' | null
 
 const checks = new Map<AgentCliUpdateAgent, Promise<AgentCliCheck>>()
 const runs = new Map<AgentCliUpdateAgent, Promise<AgentCliUpdateRunResult>>()
@@ -135,7 +135,11 @@ async function readAgentCliUpdate(
 ): Promise<AgentCliCheck> {
   const cli = await findOwnAgentCli(agent, settings)
   if (!cli) {
-    return null
+    if (agent !== 'opencode2') {
+      return null
+    }
+    const managedVersion = installedManagedAgentVersion(agent)
+    return { agent, ...(managedVersion ? { managedVersion } : {}) }
   }
   let release = await readReleaseState(agent, cli, false)
   // A launcher that runs a copy updated elsewhere only looks behind until its version is read again.
@@ -162,7 +166,7 @@ async function readAgentCliUpdate(
 export async function checkAgentCliUpdates(
   settings: AgentCliUpdateSettings,
   requested: readonly string[] = LEGACY_AGENT_CLI_UPDATE_AGENTS
-): Promise<Required<AgentCliUpdateCheckResult>> {
+): Promise<AgentCliUpdateCheckResult> {
   if (settings.checkAgentCliUpdates === false) {
     return { updates: [], current: [] }
   }
@@ -183,9 +187,13 @@ export async function checkAgentCliUpdates(
         reads[agents.indexOf(agent)] = fresh[index]
       })
     }
+    const checked = reads.filter((read) => read !== null && read !== 'current')
+    const updates = checked.filter((read): read is AgentCliUpdate => 'runnable' in read)
+    const unavailable = checked.filter((read) => !('runnable' in read))
     return {
-      updates: reads.filter((read): read is AgentCliUpdate => read !== null && read !== 'current'),
-      current: agents.filter((_agent, index) => reads[index] === 'current')
+      updates,
+      current: agents.filter((_agent, index) => reads[index] === 'current'),
+      ...(unavailable.length > 0 ? { unavailable } : {})
     }
   } finally {
     answering.delete(call)
@@ -234,6 +242,19 @@ async function updateAgentCli(
 ): Promise<AgentCliUpdateRunResult> {
   const cli = await findOwnAgentCli(agent, settings)
   if (!cli) {
+    if (agent === 'opencode2') {
+      const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
+      const managedVersion = installedManagedAgentVersion(agent)
+      return {
+        ok: false,
+        output: managedVersion
+          ? translate('agentCliUpdate.orcaManaged', 'Orca updates its managed CLI automatically.')
+          : translate(
+              'agentCliUpdate.openCode2StandaloneMissing',
+              'Orca could not find a standalone OpenCode 2 CLI on this host.'
+            )
+      }
+    }
     return { ok: false, output: `No ${agent} command of your own was found on this computer.` }
   }
   const version = await installedVersion(agent, cli)
@@ -288,38 +309,8 @@ async function updateAgentCli(
     updated.realPath === updated.program
       ? updated.program
       : `${updated.program} (${updated.realPath})`
-  const reads = versionReadNote(agent, location, after, latest)
+  const reads = agentCliUpdateVersionNote(agent, location, after, latest)
   return { ok: false, output: [output, reads].filter(Boolean).join('\n\n'), command }
-}
-
-// In this host's UI language, as its notifications are; a headless host sends the English.
-function versionReadNote(
-  agent: AgentCliUpdateAgent,
-  location: string,
-  version: string | null,
-  latest: string | null
-): string {
-  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
-  const product = AGENT_CLI_PRODUCT_NAMES[agent]
-  if (!version) {
-    return translate(
-      'agentCliUpdate.unreadAfterUpdate',
-      'Orca could not read the version of {{location}} after the update.',
-      { location }
-    )
-  }
-  if (!latest) {
-    return translate(
-      'agentCliUpdate.readsVersion',
-      'Orca reads {{agent}} {{version}} from {{location}}.',
-      { agent: product, version, location }
-    )
-  }
-  return translate(
-    'agentCliUpdate.readsBehindLatest',
-    'Orca reads {{agent}} {{version}} from {{location}}; the latest release is {{latest}}.',
-    { agent: product, version, location, latest }
-  )
 }
 
 /** Joins an update of `agent` already running on this host. */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
+import { useAppStore } from '@/store'
 import { agentCliUpdateStartable } from '../../../../shared/agent-launch/installation/agent-cli-update-runs'
 import {
   runAgentCliUpdateRow,
@@ -34,6 +35,7 @@ type RunSession = { targets: readonly RunTarget[]; shownKeys: readonly string[] 
 /** Bottom-right toast offering the user's own agent CLI updates, then following the run it starts. */
 export function AgentCliUpdateCard(): React.JSX.Element | null {
   const groups = useAgentCliUpdateGroups()
+  const hosts = useAppStore((state) => state.agentCliUpdates)
   const prefersReducedMotion = usePrefersReducedMotion()
   const rows = useMemo(() => groups.flatMap((group) => group.rows), [groups])
   const offerKeys = useMemo(() => rows.flatMap((row) => agentCliUpdateOfferKey(row) ?? []), [rows])
@@ -49,8 +51,12 @@ export function AgentCliUpdateCard(): React.JSX.Element | null {
     () => agentCliUpdateCardWait(offerKeys, memory, clock),
     [offerKeys, memory, clock]
   )
-  const targets = session?.targets ?? []
-  const phases = targets.map((target) => targetPhase(target, rowsByKey))
+  const targets = (session?.targets ?? []).flatMap((target) => {
+    const updated = hosts.get(target.hostKey)?.updated?.[target.agent] === true
+    const phase = targetPhase(target, rowsByKey, updated)
+    return phase ? [{ target, phase }] : []
+  })
+  const phases = targets.map(({ phase }) => phase)
   const view =
     session === null
       ? 'offer'
@@ -60,7 +66,7 @@ export function AgentCliUpdateCard(): React.JSX.Element | null {
           ? 'failed'
           : 'done'
   const offerRows = rows.filter((row) => row.update !== null)
-  const visible = view !== 'offer' || (offerRows.length > 0 && wait === 0)
+  const visible = view === 'offer' ? offerRows.length > 0 && wait === 0 : targets.length > 0
 
   // Wakes the card once its daily wait is over; reads the real clock in case `clock` went stale.
   useEffect(() => {
@@ -147,8 +153,8 @@ export function AgentCliUpdateCard(): React.JSX.Element | null {
     }
   }
   const retryFailed = (): void =>
-    targets.forEach((target, index) => {
-      if (phases[index] === 'failed') {
+    targets.forEach(({ target, phase }) => {
+      if (phase === 'failed') {
         retry(target)
       }
     })
@@ -174,13 +180,13 @@ export function AgentCliUpdateCard(): React.JSX.Element | null {
               ]
             : []
         )
-      : targets.map((target, index) => ({
+      : targets.map(({ target, phase }) => ({
           key: agentCliUpdateRowKey(target),
           hostLabel: target.hostLabel,
           agent: target.agent,
           from: target.from,
           to: target.to,
-          status: phases[index] ?? 'done',
+          status: phase,
           manualCommand: null,
           onOpenFailure: failure(target.hostKey, target.agent, () => retry(target))
         }))

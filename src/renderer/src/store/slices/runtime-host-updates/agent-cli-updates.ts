@@ -107,6 +107,7 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
       const runs = { ...host.runs }
       delete runs[agent]
       return {
+        ...host,
         updates: host.updates.filter((update) => update.agent !== agent),
         runs,
         updated: { ...host.updated, [agent]: true }
@@ -187,15 +188,27 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
         { agents: AGENT_CLI_UPDATE_AGENTS },
         { timeoutMs: AGENT_CLI_UPDATE_CHECK_TIMEOUT_MS }
       )
-        .then(({ updates, current: atLatest }) => {
+        .then(({ updates, current: atLatest, unavailable }) => {
           const host = get().agentCliUpdates.get(key) ?? EMPTY_HOST
-          const runs = agentCliUpdateRunsAfterCheck(host.runs, atLatest, sentAt)
+          const runs = agentCliUpdateRunsAfterCheck(host.runs, atLatest, sentAt, unavailable)
+          const previousUnavailable = host.unavailable ?? []
+          const nextUnavailable = unavailable ?? []
+          const unavailableChanged =
+            previousUnavailable.length !== nextUnavailable.length ||
+            nextUnavailable.some(
+              ({ agent, managedVersion }, index) =>
+                previousUnavailable[index].agent !== agent ||
+                previousUnavailable[index].managedVersion !== managedVersion
+            )
           const staleUpdated =
             host.updated !== undefined && updates.some((u) => host.updated?.[u.agent])
           // An unchanged answer leaves the store alone, so the status bar doesn't re-render.
           if (
             current() &&
-            (runs !== host.runs || staleUpdated || !sameAgentCliUpdates(host.updates, updates))
+            (runs !== host.runs ||
+              unavailableChanged ||
+              staleUpdated ||
+              !sameAgentCliUpdates(host.updates, updates))
           ) {
             writeHost(key, (fresh) => {
               const nextUpdated = fresh.updated ? { ...fresh.updated } : undefined
@@ -207,6 +220,7 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
               return {
                 updates,
                 runs,
+                ...(unavailable ? { unavailable } : {}),
                 ...(nextUpdated && Object.keys(nextUpdated).length > 0
                   ? { updated: nextUpdated }
                   : {})
@@ -290,6 +304,9 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
         )
       ).finally(release)
       const settled = settleRun(key, agent, result)
+      if (agent === 'opencode2' && settled) {
+        get().recheckAgentCliUpdates(target)
+      }
       if (late && settled) {
         // A late answer from the host still decides the row, unless a newer run has replaced it; a
         // drop after the ceiling says nothing new, and the host's finish event re-checks the CLI.

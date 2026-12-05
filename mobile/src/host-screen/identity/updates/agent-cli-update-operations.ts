@@ -26,10 +26,12 @@ const UpdateSchema = z.looseObject({
 const UpdatesSchema = z
   .looseObject({
     updates: z.array(z.unknown()),
-    current: z.array(z.unknown()).optional().catch(undefined)
+    current: z.array(z.unknown()).optional().catch(undefined),
+    unavailable: z.array(z.unknown()).optional().catch(undefined)
   })
-  .transform(({ updates, current }): AgentCliUpdateCheckResult => ({
+  .transform(({ updates, current, unavailable }): AgentCliUpdateCheckResult => ({
     updates: updates.flatMap(readUpdate),
+    ...(unavailable ? { unavailable: unavailable.flatMap(readUnavailable) } : {}),
     ...(current
       ? {
           current: current.filter(
@@ -39,6 +41,20 @@ const UpdatesSchema = z
         }
       : {})
   }))
+
+const UnavailableSchema = z.looseObject({
+  agent: z.string(),
+  managedVersion: z.string().optional()
+})
+
+function readUnavailable(raw: unknown): NonNullable<AgentCliUpdateCheckResult['unavailable']> {
+  const parsed = UnavailableSchema.safeParse(raw)
+  if (!parsed.success || !isAgentCliUpdateAgent(parsed.data.agent)) {
+    return []
+  }
+  const { agent, managedVersion } = parsed.data
+  return [{ agent, ...(managedVersion ? { managedVersion } : {}) }]
+}
 
 function readUpdate(raw: unknown): AgentCliUpdate[] {
   const parsed = UpdateSchema.safeParse(raw)

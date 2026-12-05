@@ -3,7 +3,8 @@ import {
   AGENT_CLI_UPDATE_AGENTS,
   type AgentCliUpdate,
   type AgentCliUpdateAgent,
-  type AgentCliUpdateRunResult
+  type AgentCliUpdateRunResult,
+  type AgentCliUpdateUnavailable
 } from './agent-cli-update'
 
 // Above the host's ten-minute updater limit plus its waits before and after; a later answer still settles the row.
@@ -30,6 +31,7 @@ export type AgentCliUpdateRun =
 /** One host's answer about the user's own agent CLIs, and the updates run there from this client. */
 export type AgentCliUpdateHost = {
   updates: readonly AgentCliUpdate[]
+  unavailable?: readonly AgentCliUpdateUnavailable[]
   runs: Partial<Record<AgentCliUpdateAgent, AgentCliUpdateRun>>
   /** Agents updated during this app session; cleared if a later check sees them behind again. */
   updated?: Partial<Record<AgentCliUpdateAgent, true>>
@@ -107,19 +109,21 @@ export async function callAgentCliUpdateRun(
 }
 
 /**
- * The runs left once a check sent at `sentAt` read `current` agents at their latest release: their
- * failures from before it are settled (e.g. the CLI was fixed or updated elsewhere). Unchanged runs
- * come back as the same object; an older host's answer has no `current` and drops nothing.
+ * Settle earlier failures when a check finds the CLI is current or no longer eligible for an update.
+ * Unchanged runs come back as the same object.
  */
 export function agentCliUpdateRunsAfterCheck(
   runs: AgentCliUpdateHost['runs'],
   current: readonly AgentCliUpdateAgent[] | undefined,
-  sentAt: number
+  sentAt: number,
+  unavailable?: readonly AgentCliUpdateUnavailable[]
 ): AgentCliUpdateHost['runs'] {
-  const settled = (current ?? []).filter((agent) => {
-    const run = runs[agent]
-    return run?.phase === 'failed' && run.finishedAt <= sentAt
-  })
+  const settled = [...(current ?? []), ...(unavailable ?? []).map(({ agent }) => agent)].filter(
+    (agent) => {
+      const run = runs[agent]
+      return run?.phase === 'failed' && run.finishedAt <= sentAt
+    }
+  )
   if (settled.length === 0) {
     return runs
   }

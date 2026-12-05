@@ -30810,6 +30810,8 @@
     "commandNotCopied": "無法複製指令",
     "copyCommand": "複製",
     "manualHint": "在終端機中執行：",
+    "orcaManaged": "Orca 會自動更新受管理的 CLI。",
+    "openCode2StandaloneMissing": "Orca 在此裝置上找不到獨立安裝的 OpenCode 2 CLI。",
     "noOutput": "此指令沒有任何輸出。",
     "updateAll": "全部更新",
     "thisComputer": "這台電腦",

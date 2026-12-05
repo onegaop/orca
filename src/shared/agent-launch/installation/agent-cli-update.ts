@@ -59,8 +59,12 @@ export type AgentCliUpdateRunResult =
   /** `command` is set once Orca ran one; absent when nothing ran or the host predates it. */
   | { ok: false; output: string; command?: string }
 
+/** No standalone command is eligible. The managed version is present when Orca can supply one. */
+export type AgentCliUpdateUnavailable = { agent: AgentCliUpdateAgent; managedVersion?: string }
+
 /** `agentCliUpdate.check`'s answer; `current` (absent from older hosts) names agents read at their latest release. */
 export type AgentCliUpdateCheckResult = {
   updates: AgentCliUpdate[]
   current?: AgentCliUpdateAgent[]
+  unavailable?: AgentCliUpdateUnavailable[]
 }

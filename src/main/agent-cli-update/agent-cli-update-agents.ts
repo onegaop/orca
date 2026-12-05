@@ -94,7 +94,14 @@ const AGENT_CLI_UPDATE_DEFINITIONS: Record<AgentCliUpdateAgent, AgentCliUpdateDe
       npm(compareAppVersions(installed, '2.0.0') >= 0 ? '@opencode/cli' : 'opencode-ai'),
     plan: selfUpdate('upgrade')
   },
-  opencode2: { latest: () => npm('@opencode/cli'), plan: selfUpdate('upgrade') },
+  opencode2: {
+    latest: () => npm('@opencode/cli'),
+    plan: (_installed, realPath) =>
+      packageManagerPlan(homebrewUpgradeCommand('opencode-v2', realPath)) ?? {
+        runnable: true,
+        args: ['upgrade']
+      }
+  },
   omp: { latest: () => npm('@oh-my-pi/pi-coding-agent'), plan: selfUpdate('update') },
   // An npm install's loader runs the newest copy in Copilot's package cache.
   copilot: {
