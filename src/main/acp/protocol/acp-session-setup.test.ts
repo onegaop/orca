@@ -33,11 +33,6 @@ it('sends only negotiated MCP transports on new, load and resume', async () => {
     { method: 'session/new', capabilities: {}, expected: ['stdio'] },
     { method: 'session/new', capabilities: { mcpCapabilities: {} }, expected: ['stdio'] },
     {
-      method: 'session/new',
-      capabilities: { _meta: { 'orca.dev/mcpStdio': false }, mcpCapabilities: { http: false } },
-      expected: []
-    },
-    {
       method: 'session/load',
       capabilities: { loadSession: true, mcpCapabilities: { http: true, sse: false } },
       expected: ['stdio', 'http']

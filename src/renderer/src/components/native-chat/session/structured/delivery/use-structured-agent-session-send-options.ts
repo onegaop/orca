@@ -23,11 +23,10 @@ export function useStructuredAgentSessionSendOptions(
   source: Pick<
     ReturnType<typeof useStructuredAgentSessionOptionState>,
     'optionStateRef' | 'optionView' | 'takesSendOptions' | 'takesSelection'
-  > & { consumeProjectModel?: () => string | undefined }
+  >
 ): () => Pick<StructuredAgentSessionSendControl, 'options' | 'selection' | 'optionsAgent'> {
   const { sessionId, agent, target, launch } = args
-  const { optionStateRef, optionView, takesSendOptions, takesSelection, consumeProjectModel } =
-    source
+  const { optionStateRef, optionView, takesSendOptions, takesSelection } = source
   const remoteSwitchSupported =
     useStructuredAgentSessionHostCapabilityState(
       target.kind === 'local' ? null : target,
@@ -53,16 +52,9 @@ export function useStructuredAgentSessionSendOptions(
       selection?.explicit ?? matchingLaunch?.explicitOptions
     )
     const optionsAgent = takesOptionsAgent && isStructuredAgentId(agent) ? agent : undefined
-    const pendingProjectModel = takesSelection ? consumeProjectModel?.() : undefined
-    const projectModel = view.catalog?.models.find(
-      (model) => model.id === pendingProjectModel && model.projectDefaultOnPick
-    )?.id
     return takesSelection
       ? {
-          selection: {
-            ...structuredAgentSessionMessageSelection(view),
-            ...(projectModel ? { model: projectModel, projectModelChange: projectModel } : {})
-          },
+          selection: structuredAgentSessionMessageSelection(view),
           ...(optionsAgent ? { optionsAgent } : {})
         }
       : {
@@ -71,7 +63,6 @@ export function useStructuredAgentSessionSendOptions(
         }
   }, [
     agent,
-    consumeProjectModel,
     launch,
     optionStateRef,
     optionView,

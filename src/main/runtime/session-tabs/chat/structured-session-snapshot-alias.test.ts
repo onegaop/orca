@@ -85,9 +85,8 @@ function createRuntime(connectionId?: string): OrcaRuntimeService {
     addedAt: 0,
     ...(connectionId ? { connectionId } : {})
   }
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this supplies startup settings and the repo lookup used by snapshot routing.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only repo lookup methods are read by session-tab snapshot alias routing.
   const runtime = new OrcaRuntimeService({
-    getSettings: () => ({ customAcpAgents: [] }),
     getRepo: (id: string) => (id === repo.id ? repo : undefined),
     getRepos: () => [repo]
   } as never)

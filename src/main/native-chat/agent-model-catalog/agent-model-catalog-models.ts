@@ -1,31 +1,10 @@
 import type { AgentSessionModelOption } from '../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import { structuredModelEfforts } from '../../../shared/agent-session/options/model-catalog/structured-agent-session-discovered-model'
-import { isCustomAcpAgentId } from '../../../shared/agent-launch/custom-acp/custom-acp-agent'
 import type {
-  AgentModelCatalogEntry,
   AgentModelCatalogListing,
   AgentModelCatalogConfiguredDefault,
   AgentModelCatalogConfiguredChoice
 } from './agent-model-catalog-entry'
-
-export function projectAgentModelCatalogDefaults(
-  entry: AgentModelCatalogEntry,
-  models: readonly AgentSessionModelOption[],
-  namesDefault: boolean
-): AgentSessionModelOption[] {
-  const custom = isCustomAcpAgentId(entry.agent)
-  const projectDefault = custom
-    ? entry.discovered?.models.find((row) => row.projectDefaultOnPick && row.isDefault)?.id
-    : undefined
-  return models.map((model) => ({
-    ...model,
-    // A scoped preview can report no default even when an earlier chat had a configured model.
-    isDefault:
-      custom && model.projectDefaultOnPick
-        ? model.id === projectDefault
-        : namesDefault && model.isDefault
-  }))
-}
 
 /** Newer listings own membership/menus; configured facts then discovery/live determine defaults. */
 export function mergedAgentModelCatalogModels(

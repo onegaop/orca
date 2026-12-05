@@ -15,44 +15,12 @@ import type { AgentSessionOptionChoice } from '../../../shared/agent-session/age
 import type { AgentSessionModelOption } from '../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { AgentSessionOptionsResult } from '../../../shared/agent-session/options/protocol/agent-session-options-result'
 import type {
-  InitializeResponse,
   ModelInfo,
   SessionConfigOption,
   SessionModelState
 } from '../generated/acp-protocol.generated'
-import { SessionConfigOptionSchema } from '../generated/acp-protocol.generated'
 
 type SelectOption = Extract<SessionConfigOption, { type: 'select' }>
-
-export function acpModelPickChangesProjectDefault(option: SelectOption | null): boolean {
-  return option?._meta?.['orca.dev/modelWriteScope'] === 'project-default'
-}
-
-/** Reads a Custom ACP provider's optional model catalogue without opening a session. */
-export function acpInitializeModelCatalog(
-  initialized: InitializeResponse
-): AgentSessionModelOption[] | undefined {
-  const preview = initialized._meta?.['orca.dev/modelCatalog']
-  if (!preview || typeof preview !== 'object' || Array.isArray(preview)) {
-    return undefined
-  }
-  const reportsDefault = Object.hasOwn(preview, 'currentValue')
-  // Only the initialize preview can omit a current value. The empty value is used for validation only.
-  const selector = SessionConfigOptionSchema.safeParse(
-    reportsDefault ? preview : { ...preview, currentValue: '' }
-  )
-  if (!selector.success || selector.data.type !== 'select' || selector.data.category !== 'model') {
-    return undefined
-  }
-  const option = selector.data
-  const models = acpListedModels(option, null).map((model) => ({
-    ...model,
-    isDefault: reportsDefault && model.id === option.currentValue,
-    efforts: [],
-    ...(acpModelPickChangesProjectDefault(option) ? { projectDefaultOnPick: true as const } : {})
-  }))
-  return models.length > 0 || option.options.length === 0 ? models : undefined
-}
 
 /** Native choices never establish an unobserved model's capability or configured default. */
 export function acpModelMenuModels(input: {
@@ -122,9 +90,6 @@ export function acpModelMenuModels(input: {
     return {
       ...model,
       isDefault: false,
-      ...(acpModelPickChangesProjectDefault(modelOption)
-        ? { projectDefaultOnPick: true as const }
-        : {}),
       ...selected,
       ...(advertised?.declaredDefaultEffort !== undefined
         ? { declaredDefaultEffort: advertised.declaredDefaultEffort }

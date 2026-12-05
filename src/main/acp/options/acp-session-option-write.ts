@@ -66,7 +66,7 @@ export async function applyAcpSessionOption(
     options: AcpStructuredOptions
     syncResumeCursor?: () => void
   },
-  input: { key: string; value: string; confirmProjectModelChange?: true },
+  input: { key: string; value: string },
   bound: AcpOptionWriteBound
 ): Promise<Readonly<Record<string, string>>> {
   const write = session.options.write(input.key, input.value)
@@ -80,8 +80,7 @@ export async function applyAcpSessionOption(
     await writeAcpSessionOption(session.connection, session.options, write, {
       ...bound,
       key: input.key,
-      value: input.value,
-      confirmProjectModelChange: input.confirmProjectModelChange
+      value: input.value
     })
   }
   if (input.key === 'model' || input.key === 'effort') {
@@ -95,23 +94,9 @@ export async function writeAcpSessionOption(
   connection: Pick<AcpStructuredConnection, 'setConfigOption' | 'setModel'>,
   options: AcpStructuredOptions,
   write: AcpOptionWrite,
-  {
-    onUncertain: _retire,
-    confirmProjectModelChange,
-    ...bound
-  }: AcpOptionWriteBound & {
-    key: string
-    value: string
-    confirmProjectModelChange?: true
-  }
+  { onUncertain: _retire, ...bound }: AcpOptionWriteBound & { key: string; value: string }
 ): Promise<void> {
   const { timeoutMs } = bound
-  const changesProject = bound.key === 'model' && options.modelPickChangesProjectDefault
-  if (changesProject && (!confirmProjectModelChange || write.method !== 'config')) {
-    throw new AgentSessionOptionRejectedError(
-      'This model change needs confirmation for the project.'
-    )
-  }
   rejectInvalidOption(
     options.dialect,
     bound.key,
@@ -120,29 +105,10 @@ export async function writeAcpSessionOption(
   return boundAcpOptionWrite(options, bound, () =>
     write.method === 'config'
       ? connection
-          .setConfigOption(
-            write.configId,
-            write.value,
-            changesProject ? { 'orca.dev/confirmProjectModelChange': true } : undefined,
-            undefined,
-            timeoutMs
-          )
+          .setConfigOption(write.configId, write.value, undefined, undefined, timeoutMs)
           .then((result) => () => {
             assertValidWrittenConfig(options, bound.key, write.configId, result.configOptions)
             options.adoptConfigOptions(result.configOptions)
-            if (
-              changesProject &&
-              !result.configOptions.some(
-                (option) =>
-                  option.id === write.configId &&
-                  (option.currentValue === write.value ||
-                    option._meta?.['orca.dev/pendingModel'] === write.value)
-              )
-            ) {
-              throw new AgentSessionOptionRejectedError(
-                'The agent did not confirm the selected model.'
-              )
-            }
           })
       : connection
           .setModel(write.modelId, undefined, timeoutMs)

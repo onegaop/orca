@@ -144,7 +144,6 @@ import {
 } from './agent-conversation-params'
 import { AgentLaunch, AgentLaunchReplay } from './agent-launch/agent-launch-params'
 import { AgentLaunchSettingsMutation } from './agent-launch/agent-launch-settings-params'
-import { CustomAcpAgentMutation } from './agent-launch/custom-acp-agent-params'
 import {
   AiVaultDeleteSessionParams,
   AiVaultListSessionsParams,
@@ -2330,7 +2329,6 @@ export const RPC_PARAMS_BY_METHOD = {
   'settings.getAgentLaunch': null,
   'settings.getTerminalQuickCommands': null,
   'settings.mutateAgentLaunch': AgentLaunchSettingsMutation,
-  'settings.mutateCustomAcpAgent': CustomAcpAgentMutation,
   'settings.mutateNativeChatSessionOptions': NativeChatSessionOptionsMutation,
   'settings.update': SettingsUpdate,
   'settings.updatePRBotAuthorOverride': PRBotAuthorOverrideUpdate,

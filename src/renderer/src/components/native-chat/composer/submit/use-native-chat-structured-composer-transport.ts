@@ -116,7 +116,6 @@ export function useNativeChatStructuredComposerTransport(args: {
   const { transportEnabled } = args
   const sendBlockedReason = args.sendBlockedReason ?? null
   const hostAgent = useHostStructuredAgent(props.target, props.agent)
-  const accountQuota = hostAgent?.accountQuota
   const acceptsImages = structuredAgentAcceptsImages(
     hostAgent,
     props.agent,
@@ -153,14 +152,12 @@ export function useNativeChatStructuredComposerTransport(args: {
       : null
     return {
       accountUsage:
-        controller.accountUsage === true || accountQuota
+        controller.accountUsage === true
           ? {
-              accountQuota,
               open: () =>
                 openNativeChatAccountUsageModal({
                   sessionId: props.sessionId,
-                  target: props.target,
-                  accountQuota
+                  target: props.target
                 })
             }
           : undefined,
@@ -257,7 +254,6 @@ export function useNativeChatStructuredComposerTransport(args: {
         : {})
     }
   }, [
-    accountQuota,
     acceptsImages,
     controller,
     managesMcp,

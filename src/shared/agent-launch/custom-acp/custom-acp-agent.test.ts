@@ -62,7 +62,7 @@ describe('savedCustomAcpDefaultAgent', () => {
 })
 
 describe('customAcpNewChatPermission', () => {
-  it('requires an explicit full-access setting before a custom agent gains it', () => {
+  it('requires explicit saved consent for full access', () => {
     const row = (newChatPermission?: unknown) => ({
       customAcpAgents: [
         { id: 'custom-acp-x', name: 'X', command: 'x', args: [], env: {}, newChatPermission }

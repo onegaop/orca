@@ -23,8 +23,6 @@ export type CustomAcpAgent = {
   env: Record<string, string>
   /** Off keeps it out of new-chat menus; its existing chats still run. Absent means on. */
   disabled?: true
-  /** The owner authorizes this executable's independent `quota --json` read. */
-  accountQuota?: true
   /** The model new chats start on, as the agent names it; absent leaves the agent's own default. */
   defaultModel?: string
   /** How new chats answer the agent's permission requests; absent is Ask. Each chat's
@@ -99,7 +97,6 @@ const customAcpAgentSchema = lazyZodSchema(() =>
       .default({}),
     // Anything but true reads as on, so a malformed flag never hides an agent.
     disabled: z.literal(true).optional().catch(undefined),
-    accountQuota: z.literal(true).optional().catch(undefined),
     defaultModel: z
       .string()
       .trim()
@@ -124,12 +121,11 @@ export function normalizeCustomAcpAgents(value: unknown): CustomAcpAgent[] {
     const id = parsed?.id
     if (parsed && isCustomAcpAgentId(id) && !seen.has(id)) {
       seen.add(id)
-      const { disabled, accountQuota, defaultModel, newChatPermission, ...rest } = parsed
+      const { disabled, defaultModel, newChatPermission, ...rest } = parsed
       agents.push({
         ...rest,
         id,
         ...(disabled ? { disabled } : {}),
-        ...(accountQuota ? { accountQuota } : {}),
         ...(defaultModel ? { defaultModel } : {}),
         ...(newChatPermission ? { newChatPermission } : {})
       })

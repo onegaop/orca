@@ -12,8 +12,6 @@ import { readAcpSessionEvent, type AcpSessionEvent } from './acp-session-events'
 import type { AcpSessionRuntimeOptions } from './acp-session-runtime-options'
 
 export type AcpSessionCallOptions = {
-  /** A one-shot initialize closes its connection on timeout. */
-  cancelOnTimeout?: false
   onId?: (id: number) => void
   rejected?: (error: unknown) => void
 }
@@ -68,9 +66,7 @@ export function callAcpSession<T>(
     timeoutMs,
     ...(options?.onId ? { onId: options.onId } : {}),
     // A bounded session control fails only itself; the agent is asked to drop it.
-    ...(timeoutMs === null || options?.cancelOnTimeout === false
-      ? {}
-      : { onTimeout: 'cancel' as const }),
+    ...(timeoutMs === null ? {} : { onTimeout: 'cancel' as const }),
     settle: settleAcpSessionCall(method, schema, answered, received, options?.rejected)
   })
 }

@@ -61,7 +61,6 @@ export function canSetAcpOptionWhileIdle(
     !session.closeRequested &&
     !session.turns.running &&
     input.key === 'model' &&
-    !session.options.modelPickChangesProjectDefault &&
     session.options.write('model', input.value)?.method === 'config'
   )
 }

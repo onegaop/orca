@@ -5,7 +5,6 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import { lastVerifiedRuntimeStatus } from '../../../../../shared/remote-runtime/host-status/runtime-host-status'
 import { useAppStore } from '@/store/index'
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import {
   subscribeStoreWithStatuses,
   runtimeStatusSubscriptionsFor,
@@ -29,7 +28,7 @@ import {
 
 // Older hosts install structured storage just to answer; ask only with chats in use so unused profiles avoid that cost.
 function launchesMayOpenChats(state: Pick<AppState, 'settings'>): boolean {
-  return isWebClientLocation() || newAgentLaunchesMayOpenChats(state.settings)
+  return newAgentLaunchesMayOpenChats(state.settings)
 }
 
 async function syncLocalHost(settings: AppState['settings']): Promise<void> {
@@ -56,20 +55,15 @@ export async function reloadLocalHostStructuredAgents(): Promise<void> {
   )
 }
 
-function loadPairedHost(environmentId: string, statuses: RuntimeStatuses, reread = false): void {
+function loadPairedHost(environmentId: string, statuses: RuntimeStatuses): void {
   const status = lastVerifiedRuntimeStatus(statuses.get(environmentId))
   if (status) {
     void loadHostStructuredAgents(
       toRuntimeExecutionHostId(environmentId),
       status.capabilities,
-      status.runtimeId,
-      reread
+      status.runtimeId
     )
   }
-}
-
-export function reloadPairedHostStructuredAgents(environmentId: string): void {
-  loadPairedHost(environmentId, runtimeStatusSubscriptionsFor(useAppStore).readStatuses(), true)
 }
 
 function syncPairedHosts(statuses: RuntimeStatuses): void {
@@ -97,9 +91,6 @@ export function installHostStructuredAgentsSync(): () => void {
   const stopStore = subscribeStoreWithStatuses(useAppStore, (state, previousState, statuses) => {
     if (state.settings === previousState.settings) {
       return
-    }
-    if (state.settings?.customAcpAgents !== previousState.settings?.customAcpAgents) {
-      void reloadLocalHostStructuredAgents()
     }
     if (launchesMayOpenChats(state) && !launchesMayOpenChats(previousState)) {
       void syncLocalHost(state.settings)
