@@ -33,6 +33,8 @@ import { UiSetWorkspaceNotificationMuted } from '../../../../../shared/rpc-contr
 
 import { TerminalQuickCommandsUpdate } from '../../../../../shared/rpc-contract/terminal/terminal-quick-command-params'
 import { AgentLaunchSettingsMutation } from '../../../../../shared/rpc-contract/agent-launch/agent-launch-settings-params'
+import { CustomAcpAgentMutation } from '../../../../../shared/rpc-contract/agent-launch/custom-acp-agent-params'
+import { applyCustomAcpAgentMutation } from '../../../../acp/custom/custom-acp-agent-settings'
 import {
   assertTerminalQuickCommandMutationReadableForClient,
   projectTerminalQuickCommandsForClient
@@ -50,6 +52,22 @@ function uiForCaller(
 }
 
 export const CLIENT_UI_METHODS = [
+  defineMethod({
+    name: 'settings.mutateCustomAcpAgent',
+    permission: 'settings-write',
+    params: CustomAcpAgentMutation,
+    handler: (params, { runtime, caller, callerScope, plugin }) => {
+      if (caller?.kind !== 'local-cli' || callerScope?.kind !== 'owner' || plugin) {
+        throw Object.assign(
+          new Error(
+            'Custom ACP agents must be managed by the local Orca CLI on the execution host.'
+          ),
+          { code: 'forbidden' }
+        )
+      }
+      return applyCustomAcpAgentMutation(runtime.requireStore(), params)
+    }
+  }),
   defineMethod({
     name: 'ui.getJiraQuickFilters',
     permission: 'workspace',

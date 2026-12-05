@@ -19,6 +19,7 @@ import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { BotGroupNewThreadMenuItems } from '../../bots/BotGroupNewThreadMenuItems'
 import { advanceAgentSessionsTourPastNewTab } from '@/components/contextual-tours/agent-sessions-tour-new-tab'
+import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
 
 export type TabBarNewTabMenuContentProps = {
   props: TabBarProps
@@ -229,6 +230,19 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
               onSelectPickerAgent={selectPickerAgent}
               hidePickerSearch={!terminalOnly && Boolean(onOpenEntry)}
               runLaunch={launchAgentRow}
+              customLaunchTarget={
+                terminalOnly
+                  ? undefined
+                  : {
+                      worktreeId,
+                      groupId: resolvedGroupId,
+                      onFocusChat: (tabId) =>
+                        queueFocusAfterNewTabMenuClose(
+                          () => requestNativeChatComposerFocus(tabId),
+                          true
+                        )
+                    }
+              }
             />
           )}
         </>

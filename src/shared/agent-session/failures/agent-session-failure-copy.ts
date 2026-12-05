@@ -73,6 +73,8 @@ export const AGENT_SESSION_FAILURE_COPY = {
   agentNotSignedIn: 'Sign in to {{agent}}.',
   cliMissing:
     "{{agent}} wasn't found on the computer running this chat. Install it, or check its Command in Settings → Agents.",
+  customAcpCliMissing:
+    "The custom ACP executable wasn't found on the computer running this chat. Install it there or check its registration with the local Orca CLI.",
   cliMissingInWslDistro:
     "{{agent}} isn't installed in the WSL distro {{distro}}. Install it inside {{distro}}, or check its Command in Settings → Agents.",
   signInFirst: 'Sign in first.',

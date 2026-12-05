@@ -7,7 +7,7 @@ import type { CustomAcpAgent } from '../../../shared/agent-launch/custom-acp/cus
 const agent = (args: string[], value: string): CustomAcpAgent => ({
   id: 'custom-acp-abc123',
   name: 'Mine',
-  command: '/opt/mine/bin/mine',
+  command: process.execPath,
   args,
   env: { MINE_PROFILE: value }
 })
@@ -23,11 +23,10 @@ function launcher(midLaunch?: () => void) {
   const launch = createAcpStructuredLaunchResolver(spec, {
     store: { getRecord: () => record, pinLaunchDirectory: async () => record },
     savedSession: { hasProviderTurn: async () => false },
-    resolveEnvironment: async () => ({ PATH: '/usr/bin' }),
-    // Runs after the launch read its environment and before it reads its arguments.
-    resolveCommand: () => {
+    // Runs after the launch captured its spec and before it resolves the program on disk.
+    resolveEnvironment: async () => {
       midLaunch?.()
-      return '/opt/mine/bin/mine'
+      return {}
     }
   })
   const identity = {

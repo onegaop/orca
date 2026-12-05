@@ -37,6 +37,7 @@ import {
   withoutWindowsDriveMountDirs
 } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import { managedAgentCommandFor } from '../../managed-agent-cli/managed-agent-cli-registry'
+import { customAcpHostPath } from '../../acp/custom/custom-acp-command-path'
 
 export type StructuredAgentResolutionOperation = {
   deadline?: number
@@ -173,6 +174,11 @@ function finalizeStockCommand(
   command: string,
   resolved: string | null
 ): StructuredAgentCommand {
+  if (isCustomAcpAgentId(agent) && (!resolved || !isAbsolute(resolved))) {
+    throw new AgentSessionPreSpawnError('The custom ACP executable was not found on this host', {
+      reason: 'cliMissing'
+    })
+  }
   // The user's own install wins; Orca's copy serves hosts that have none.
   const managed = resolved === null || !isAbsolute(resolved) ? managedAgentCommandFor(agent) : null
   if (managed) {
@@ -197,7 +203,14 @@ export function resolveStructuredAgentCommand(
   if (isCustomAcpAgentId(agent) || !hasExplicitTuiLaunchCommand(settings, agent)) {
     // WSL PATH may contain drive-mounted Windows shims after native entries.
     const command = stock.command ?? agent
-    const resolved = resolveGuestNativeProgram(command, options, stock.resolve)
+    const custom = isCustomAcpAgentId(agent)
+    const resolved = resolveGuestNativeProgram(
+      command,
+      custom
+        ? { ...options, pathEnv: customAcpHostPath(options.pathEnv, options.platform) }
+        : options,
+      stock.resolve
+    )
     return finalizeStockCommand(agent, command, resolved)
   }
   return finalizeOverride(agent, settings, options, resolveOverride(agent, settings, options))
@@ -212,7 +225,17 @@ export async function resolveStructuredAgentCommandAsync(
 ): Promise<StructuredAgentCommand> {
   if (isCustomAcpAgentId(agent) || !hasExplicitTuiLaunchCommand(settings, agent)) {
     const command = stock.command ?? agent
-    const resolved = await resolveGuestNativeProgramAsync(command, options)
+    const custom = isCustomAcpAgentId(agent)
+    const candidate = await resolveGuestNativeProgramAsync(
+      command,
+      custom
+        ? { ...options, pathEnv: customAcpHostPath(options.pathEnv, options.platform) }
+        : options
+    )
+    const resolved =
+      custom && candidate && isAbsolute(candidate)
+        ? await resolveExecutableCommandAsync(candidate, options)
+        : candidate
     return finalizeStockCommand(agent, command, resolved)
   }
   return finalizeOverride(
