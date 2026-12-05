@@ -34,7 +34,6 @@ import {
   type NativeChatAnswerCardEdges
 } from '../../conversation/slots/native-chat-answer-card'
 import { NativeChatBotUpdateFold } from './NativeChatBotUpdateFold'
-import { NativeChatBotNeedsYouCards } from '../../bot-items/NativeChatBotNeedsYouCard'
 
 /** Memoize shared context so unchanged rows keep their props during transcript updates. */
 export type NativeChatTranscriptRowContext = {
@@ -179,8 +178,7 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
     openedPullRequests,
     workRun,
     itemNotes,
-    updates,
-    needsYou
+    updates
   } = slot
   // Rows drawn from the slot's own list: a note cluster's or a fold's members.
   const members = itemNotes ?? updates ?? [message]
@@ -259,8 +257,6 @@ export const NativeChatTranscriptRow = memo(function NativeChatTranscriptRow({
           revealedMember={revealedMember}
           renderUpdate={renderUpdate}
         />
-      ) : needsYou ? (
-        <NativeChatBotNeedsYouCards items={needsYou} />
       ) : itemNotes ? (
         <div className="flex flex-col gap-1.5">
           {itemNotes.map((note) => (

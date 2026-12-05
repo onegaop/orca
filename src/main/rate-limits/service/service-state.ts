@@ -1,5 +1,4 @@
 import type { BrowserWindow } from 'electron'
-import type { AutomaticAccountSwitchProvider } from '../../../shared/settings/host-owned-settings'
 import type { LocalAccountRuntimeTarget } from '../../../shared/agent-accounts/local-account-runtime'
 import type {
   AntigravityAccountUsage,
@@ -21,6 +20,7 @@ import {
   type ClaudeOAuthUsageEnabledResolver,
   type ZcodePlanRateLimitConfig,
   type DeepSeekRateLimitConfig,
+  type GeminiCliOAuthEnabledResolver,
   DEFAULT_POLL_MS
 } from './service-types'
 import { ProviderUsageGate } from './provider-usage-gate'
@@ -42,6 +42,7 @@ export abstract class RateLimitServiceState {
   protected state: InternalRateLimitState = {
     claude: null,
     codex: null,
+    gemini: null,
     opencodeGo: null,
     kimi: null,
     minimax: null,
@@ -65,6 +66,7 @@ export abstract class RateLimitServiceState {
   protected lastActiveFailureRetryAtByProvider: Record<ActiveRateLimitProvider, number> = {
     claude: 0,
     codex: 0,
+    gemini: 0,
     'opencode-go': 0,
     kimi: 0,
     minimax: 0,
@@ -80,6 +82,7 @@ export abstract class RateLimitServiceState {
   protected activeFailureStreakByProvider: Record<ActiveRateLimitProvider, number> = {
     claude: 0,
     codex: 0,
+    gemini: 0,
     'opencode-go': 0,
     kimi: 0,
     minimax: 0,
@@ -165,6 +168,7 @@ export abstract class RateLimitServiceState {
   protected zcodePlanConfigResolver:
     | (() => ZcodePlanRateLimitConfig | Promise<ZcodePlanRateLimitConfig>)
     | null = null
+  protected geminiCliOAuthEnabledResolver: GeminiCliOAuthEnabledResolver | null = null
   protected deepSeekConfigResolver:
     | (() => DeepSeekRateLimitConfig | Promise<DeepSeekRateLimitConfig>)
     | null = null
@@ -190,6 +194,10 @@ export abstract class RateLimitServiceState {
   protected lastInactiveCodexFetchAt = 0
   protected inactiveCodexAccountsGeneration = 0
   constructor() {}
+
+  setGeminiCliOAuthEnabledResolver(resolver: GeminiCliOAuthEnabledResolver): void {
+    this.geminiCliOAuthEnabledResolver = resolver
+  }
 
   protected abstract getState(): Promise<RateLimitState>
   protected abstract pushToRenderer(): void
@@ -237,37 +245,9 @@ export abstract class RateLimitServiceState {
           : { home, provenance }
   }
 
-  private readonly switchUsageListeners = new Set<
-    (provider: AutomaticAccountSwitchProvider) => void
-  >()
-
-  onSwitchUsageChanged(listener: (provider: AutomaticAccountSwitchProvider) => void): () => void {
-    this.switchUsageListeners.add(listener)
-    return () => this.switchUsageListeners.delete(listener)
-  }
-
-  protected notifySwitchUsage(provider: AutomaticAccountSwitchProvider): void {
-    for (const listener of this.switchUsageListeners) {
-      listener(provider)
-    }
-  }
-
   protected updateState(next: InternalRateLimitState): void {
-    const previous = this.state
     this.state = next
     this.usageHistory?.record(next)
-    if (this.switchUsageListeners.size) {
-      for (const provider of ['claude', 'codex', 'antigravity'] as const) {
-        const reading = next[provider]
-        if (
-          reading !== previous[provider] &&
-          reading?.status === 'ok' &&
-          reading.usageMetadata?.readingAccount?.runtime === 'host'
-        ) {
-          this.notifySwitchUsage(provider)
-        }
-      }
-    }
     this.pushToRenderer()
     this.usageLastGood?.record(next)
   }

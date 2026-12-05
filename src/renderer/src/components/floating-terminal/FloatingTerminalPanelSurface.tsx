@@ -29,11 +29,11 @@ export function renderFloatingTerminalPanelSurface(
     handleDragEnd,
     handleTitlebarDoubleClick,
     surface,
-    activeTabIsTerminal,
-    newTerminalTab,
-    newBrowserTab,
-    newFileTab,
-    openFileTab,
+    activeTabType,
+    createFloatingTerminalTab,
+    createFloatingBrowserTab,
+    createFloatingMarkdownTab,
+    openFloatingMarkdownTab,
     toggleMaximized,
     hasVisibleFloatingTabs,
     managedBrowserCreationEnabled,
@@ -176,10 +176,10 @@ export function renderFloatingTerminalPanelSurface(
                 </div>
               ) : (
                 <FloatingTerminalEmptyState
-                  onNewTerminal={newTerminalTab}
-                  onNewMarkdown={newFileTab}
-                  onOpenMarkdown={openFileTab}
-                  onNewBrowser={newBrowserTab}
+                  onNewTerminal={createFloatingTerminalTab}
+                  onNewMarkdown={createFloatingMarkdownTab}
+                  onOpenMarkdown={openFloatingMarkdownTab}
+                  onNewBrowser={createFloatingBrowserTab}
                   showNewBrowser={managedBrowserCreationEnabled}
                   onClose={() => onOpenChange(false)}
                   onFocusPanel={focusPanelForShortcuts}
@@ -196,7 +196,7 @@ export function renderFloatingTerminalPanelSurface(
       </WorkspaceTabDragLayer>
       {renderFloatingTerminalOrchestrationCard(
         {
-          visible: showOrchestrationSetup && activeTabIsTerminal,
+          visible: showOrchestrationSetup && activeTabType === 'terminal',
           onDismiss: dismissOrchestrationSetup,
           onEnable: () => setOrchestrationDialogOpen(true)
         },

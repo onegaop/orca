@@ -54,6 +54,7 @@ type AnimationSettings = {
 }
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
 import type { AutomaticAccountSwitchSettings } from './host-owned-settings'
+import type { GeminiUsageSettings } from '../agent-usage/gemini-usage-settings'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -82,6 +83,7 @@ type TabAppearanceSettings = {
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AgentStateAppearanceSettings &
   AntigravityChatAuthSettings &
+  GeminiUsageSettings &
   UpdateGlobalSettings &
   WorkspaceChatHistorySettings &
   EmulatorOpeningSettings &
@@ -136,7 +138,6 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   FloatingWorkspaceRolloutSettings & {
     /** On by default: compact a long idle Claude chat before its prompt cache expires. */
     nativeChatIdleCompaction?: boolean
-    experimentalAccountSwitching?: boolean
     experimentalRustTerminalHost?: boolean
     providerAccountOrder?: ProviderAccountOrder
   }

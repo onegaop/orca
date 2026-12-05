@@ -36,7 +36,8 @@ export function getDraggedSplitRatio({
   startContainerPos,
   containerPos,
   startAvailablePx,
-  availablePx
+  availablePx,
+  secondPaneMinPx = 0
 }: {
   startRatio: number
   startPos: number
@@ -45,6 +46,7 @@ export function getDraggedSplitRatio({
   containerPos: number
   startAvailablePx: number
   availablePx: number
+  secondPaneMinPx?: number
 }): number | null {
   if (availablePx <= 0) {
     return null
@@ -56,6 +58,6 @@ export function getDraggedSplitRatio({
     : (pos - startPos + startContainerPos - containerPos + startRatio * startAvailablePx) /
       availablePx
   const min = Math.min(MIN_SPLIT_RATIO, startRatio)
-  const max = Math.max(MAX_SPLIT_RATIO, startRatio)
+  const max = Math.max(startRatio, Math.min(MAX_SPLIT_RATIO, 1 - secondPaneMinPx / availablePx))
   return Math.min(max, Math.max(min, ratio))
 }

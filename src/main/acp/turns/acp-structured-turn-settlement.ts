@@ -118,6 +118,7 @@ export async function runAcpCompactTurn(
       send.requestedAt,
       command.turnId
     )
+    lane.apply(opened.events)
     begin(send, opened.promptId)
   } catch (error) {
     lane.forgetCommand(command.turnId)

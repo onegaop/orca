@@ -170,6 +170,7 @@
       "statusBar": {
         "claudeToggleDescription": "Muestra el consumo de tokens y el costo de Claude para el espacio de trabajo activo.",
         "codexToggleDescription": "Muestra el consumo de tokens y el costo de Codex para el espacio de trabajo activo.",
+        "geminiToggleDescription": "Muestra el consumo de tokens y el costo de Gemini para el espacio de trabajo activo.",
         "opencodeGoToggleDescription": "Muestra el consumo de tokens y el costo de OpenCode Go para el espacio de trabajo activo.",
         "kimiToggleDescription": "Muestra el uso de la suscripción de Kimi para el espacio de trabajo activo.",
         "minimaxToggleDescription": "Muestra el uso de la suscripción de MiniMax para el espacio de trabajo activo.",
@@ -1943,9 +1944,6 @@
           "0216895fb5": "No se pudo eliminar la rama",
           "5366d13eec": "Espacio de trabajo eliminado, rama conservada",
           "2e17f825d4": "Worktree eliminado, rama conservada",
-          "78e08cd877": "Git no pudo eliminar de forma segura la rama \"{{value0}}\", así que Orca la conservó para evitar perder commits locales.",
-          "3b57982bf6": "Git no pudo eliminar de forma segura la rama \"{{value0}}\" después de eliminar el espacio de trabajo \"{{value1}}\", así que Orca la conservó para evitar perder commits locales.",
-          "81f13f48d2": "Git no pudo eliminar de forma segura la rama \"{{value0}}\" después de eliminar el worktree \"{{value1}}\", así que Orca la conservó para evitar perder commits locales.",
           "runtimeScopeForbiddenTitle": "Esta conexión tiene acceso limitado (móvil)",
           "runtimeScopeForbiddenDescription": "Los espacios de trabajo no están disponibles con un emparejamiento de acceso móvil. Vuelve a conectarte con el enlace del navegador desde Ajustes → Servidores remotos de Orca → Comparte este servidor Orca.",
           "createdWithoutParentNesting": "Creado sin anidarlo bajo \"{{value0}}\"",
@@ -1960,12 +1958,12 @@
                 "persist": {
                   "877e3638d8": "Actualizar el tiempo de ejecución remoto para cambiar el problema vinculado de este espacio de trabajo",
                   "4367540861": "Actualizar el tiempo de ejecución remoto para vincular problemas Lineares",
-                  "dismissRenameError": "Actualiza el runtime remoto para descartar los errores de nombre automático",
                   "github": {
                     "pr": {
                       "suppression": "Actualizar el tiempo de ejecución remoto para desvincular las solicitudes de extracción de GitHub"
                     }
-                  }
+                  },
+                  "dismissRenameError": "Actualiza el runtime remoto para descartar los errores de nombre automático"
                 }
               }
             }
@@ -2095,6 +2093,7 @@
           "8da11d876c": "Goose",
           "b32627f09b": "Aider",
           "691dd11789": "Antigravity",
+          "12e6baa4f7": "Gemini",
           "09973b4d84": "OMP",
           "302934c5d9": "Pi",
           "e7a4ca5103": "OpenCode",
@@ -2610,12 +2609,12 @@
         }
       },
       "claudeAgentRowView": {
+        "subagentNavigationSetup": "Activa la navegación de subagentes de Claude en Configuración → Agentes y luego inicia Claude 2.1.300+ en Orca. Comprueba que keybindings.json siga asignando Ctrl+Alt+G, H o V a command:orca-agent-view.",
+        "permissionPrompt": "Responde a la solicitud de permiso de Claude antes de cambiar de agente.",
         "openParentConversation": "Abrir la conversación principal",
         "parentViewFailed": "Claude no pudo abrir la conversación principal. Vuelve a intentarlo en el panel de Claude.",
         "childViewFailed": "Claude no pudo abrir este agente. Vuelve a intentarlo en el panel de Claude.",
-        "parentNavigationSetup": "Claude no pudo abrir la conversación principal. Activa la navegación de subagentes en Ajustes → Agentes y reinicia Claude en este panel.",
-        "subagentNavigationSetup": "Activa la navegación de subagentes de Claude en Configuración → Agentes y luego inicia Claude 2.1.300+ en Orca. Comprueba que keybindings.json siga asignando Ctrl+Alt+G, H o V a command:orca-agent-view.",
-        "permissionPrompt": "Responde a la solicitud de permiso de Claude antes de cambiar de agente."
+        "parentNavigationSetup": "Claude no pudo abrir la conversación principal. Activa la navegación de subagentes en Ajustes → Agentes y reinicia Claude en este panel."
       },
       "dropFailureReason": {
         "tooLarge": "Es demasiado grande para subirlo a este host.",
@@ -2713,13 +2712,13 @@
         }
       },
       "projectHostSetupOptions": {
-        "locationNotSet": "Ubicación del proyecto sin definir",
         "hostLocalGitProject": "Este proyecto no tiene remoto de Git coincidente",
         "hostLocalFolderProject": "Los proyectos de carpeta no pueden vincularse a otros hosts",
         "pendingNotSetUp": "Proyecto registrado en este host, pero sin configurar",
         "pendingSettingUp": "La configuración del proyecto está en curso",
         "pendingError": "La configuración del proyecto requiere atención",
-        "pendingUnsupported": "El proyecto no es compatible con este host"
+        "pendingUnsupported": "El proyecto no es compatible con este host",
+        "locationNotSet": "Ubicación del proyecto sin definir"
       },
       "updateCheckClickOptions": {
         "releaseHint": "{{rcKey}}+clic busca la versión candidata (RC) más reciente. {{perfKey}}+clic busca la compilación más reciente para pruebas de rendimiento.",
@@ -2774,9 +2773,6 @@
           "kimiCredentialsUnreadable": "No se pueden leer las credenciales de Kimi",
           "kimiNotSignedIn": "No has iniciado sesión en Kimi Code",
           "kimiQuotaWindowsMissing": "La respuesta de uso de Kimi no incluía las ventanas de cuota",
-          "kimiSessionExpiredLocal": "La sesión de Kimi caducó; ejecuta kimi en el equipo donde se ejecuta Orca y vuelve a consultar el uso.",
-          "kimiSessionExpiredWsl": "La sesión de Kimi caducó; ejecuta kimi dentro de WSL ({{distro}}) y vuelve a consultar el uso.",
-          "kimiSessionExpiredWslDefault": "La sesión de Kimi caducó; ejecuta kimi en la distribución predeterminada de WSL y vuelve a consultar el uso.",
           "kimiUsageFailedHttp": "Falló la solicitud de uso de Kimi (HTTP {{status}})",
           "kimiUsageRequestFailed": "Falló la solicitud de uso de Kimi",
           "kimiUsageUnauthorizedHttp": "Solicitud de uso de Kimi no autorizada (HTTP {{status}})",
@@ -2808,7 +2804,10 @@
           "workspacesFetchFailed": "No se pudieron obtener los espacios de trabajo ({{status}})",
           "wslClaudeConfigUnavailable": "La configuración de Claude en WSL no está disponible para {{distro}}",
           "wslCodexHomeUnavailable": "El directorio home de Codex en WSL no está disponible para {{distro}}",
-          "wslKimiHomeUnavailable": "El directorio home de Kimi en WSL no está disponible para {{distro}}"
+          "wslKimiHomeUnavailable": "El directorio home de Kimi en WSL no está disponible para {{distro}}",
+          "kimiSessionExpiredLocal": "La sesión de Kimi caducó; ejecuta kimi en el equipo donde se ejecuta Orca y vuelve a consultar el uso.",
+          "kimiSessionExpiredWsl": "La sesión de Kimi caducó; ejecuta kimi dentro de WSL ({{distro}}) y vuelve a consultar el uso.",
+          "kimiSessionExpiredWslDefault": "La sesión de Kimi caducó; ejecuta kimi en la distribución predeterminada de WSL y vuelve a consultar el uso."
         }
       }
     },
@@ -5472,6 +5471,7 @@
             "24ac89df1a": "Hosts remotos",
             "5e59007df4": "Uso de Kimi",
             "8c86cd77b0": "Uso de OpenCode Go",
+            "c1df0d67ec": "Uso de Gemini",
             "c0909c686e": "Uso del Codex",
             "3885eb74d8": "Uso de Claude",
             "c8857b40f7": "Actualizar datos de uso",
@@ -5495,7 +5495,6 @@
             "e159fc1fd7": "Reiniciar ahora",
             "972a1ff497": "¿Restablecer límites de Codex?",
             "6d1042aa6f": "Esto usa un crédito de reinicio de rate limit de Codex para la cuenta activa y reinicia de inmediato las ventanas de uso elegibles.",
-            "confirmHostReset": "Esto usa un crédito de restablecimiento de límites de uso de Codex para {{account}} en {{host}} y restablece de inmediato todas las ventanas de uso aptas.",
             "f077f586db": "No volver a preguntar",
             "c0e972d726": "Cancelar",
             "3bbf140864": "Uso de MiniMax",
@@ -5503,8 +5502,6 @@
             "grokUsageMenu": "Uso de Grok",
             "floatingTerminalNewActivity": "{{label}}, nueva actividad",
             "4fba7dc1e7": "saldo {{value0}}",
-            "4025a6f62f": "Ilimitado",
-            "a95969101f": "{{value0}} créditos",
             "codexSignInSuccess": "Sesión iniciada en Codex",
             "codexSignInError": "No se pudo iniciar sesión en Codex. Inténtalo de nuevo.",
             "cursorUsageMenu": "Uso de Cursor",
@@ -5515,14 +5512,17 @@
             "rateLimitResetsUnsupportedWsl_many": "{{count}} reinicios disponibles · aún no en WSL",
             "rateLimitResetsAvailable_one": "{{count}} reinicio de rate limit disponible",
             "rateLimitResetsAvailable_other": "{{count}} reinicios de rate limit disponibles",
-            "signedOutAccounts": "Sesión cerrada",
-            "addAnotherAccount": "Agregar otra cuenta…",
             "rateLimitResetsAvailable_many": "{{count}} reinicios de rate limit disponibles",
             "staleCodexSessions_one": "{{count}} sesión de Codex sigue en la cuenta anterior.",
             "staleCodexSessions_other": "{{count}} sesiones de Codex siguen en la cuenta anterior.",
+            "staleCodexSessions_many": "{{count}} sesiones de Codex siguen en la cuenta anterior.",
+            "confirmHostReset": "Esto usa un crédito de restablecimiento de límites de uso de Codex para {{account}} en {{host}} y restablece de inmediato todas las ventanas de uso aptas.",
+            "4025a6f62f": "Ilimitado",
+            "a95969101f": "{{value0}} créditos",
+            "signedOutAccounts": "Sesión cerrada",
+            "addAnotherAccount": "Agregar otra cuenta…",
             "windowWeeks": "{{value0}} sem",
             "museUsageMenu": "Uso de Muse",
-            "staleCodexSessions_many": "{{count}} sesiones de Codex siguen en la cuenta anterior.",
             "antigravityUsageMenu": "Uso de Antigravity"
           },
           "StatusBarUsageEmptyCta": {
@@ -5680,14 +5680,6 @@
             "d1b7f509ac": "Ejecute grok en una terminal en la computadora que ejecuta Orca y espere a que se inicie. Si se le solicita, complete el inicio de sesión y luego vuelva a intentar el uso. No es necesario enviar un mensaje de chat.",
             "f90b3d7a16": "Ejecute Kimi para actualizar",
             "a37e8c15d4": "Ejecute kimi en una terminal en la computadora que ejecuta Orca y espere a que se inicie, luego vuelva a intentar usarlo.",
-            "fbc80d8be2": "Saldo de Zen",
-            "c03c61f53f": "Saldo",
-            "f6a27a3c0a": "{{value0}} disponibles",
-            "7404abbece": "Créditos de uso",
-            "473d45cd0f": "Saldo {{value0}}",
-            "f21b2ba897": "Créditos",
-            "56c0d70577": "Ilimitado",
-            "87b5bda4d3": "{{value0}} créditos disponibles",
             "usage": {
               "noSubscription": {
                 "label": "Sin suscripción"
@@ -5736,7 +5728,15 @@
             "rateLimitResetsAvailable_one": "{{count}} reinicio de rate limit disponible",
             "rateLimitResetsAvailable_other": "{{count}} reinicios de rate limit disponibles",
             "unsupportedOwner": "Uso no disponible para {{server}}",
-            "rateLimitResetsAvailable_many": "{{count}} reinicios de rate limit disponibles"
+            "rateLimitResetsAvailable_many": "{{count}} reinicios de rate limit disponibles",
+            "fbc80d8be2": "Saldo de Zen",
+            "c03c61f53f": "Saldo",
+            "f6a27a3c0a": "{{value0}} disponibles",
+            "7404abbece": "Créditos de uso",
+            "473d45cd0f": "Saldo {{value0}}",
+            "f21b2ba897": "Créditos",
+            "56c0d70577": "Ilimitado",
+            "87b5bda4d3": "{{value0}} créditos disponibles"
           },
           "SshTargetStatusRow": {
             "sshHost": "Host SSH"
@@ -8482,6 +8482,12 @@
           "67e3c33670": "Cookie de sesión de OpenCode Go",
           "ea631977b5": "Configura los ajustes del proveedor OpenCode Go.",
           "4ac10b4d08": "OpenCode Go",
+          "c2aee76420": "Extrae credenciales OAuth de tu instalación local de Gemini CLI para autenticarse con Google para {{value0}}. Usa credenciales emitidas para la app Gemini CLI, no para Orca. Puede romperse si Google actualiza la CLI. Úsalo bajo tu propio riesgo.",
+          "96f3649526": "Usar credenciales de Gemini CLI (experimental)",
+          "d676c41fc6": "Extrae credenciales OAuth de tu instalación local de Gemini CLI para autenticarse con Google. Usa credenciales emitidas para la app Gemini CLI, no para Orca. Puede romperse si Google actualiza la CLI. Úsalo bajo tu propio riesgo.",
+          "0c7f915b01": "Usar credenciales de Gemini CLI",
+          "973741a871": "Mantén disponibles las sesiones existentes de Gemini CLI. Las credenciales de Gemini no sirven para iniciar sesión en Antigravity.",
+          "0c64dc2a64": "Gemini CLI (heredado)",
           "db209ee572": "Eliminar",
           "8a0f870153": "Volver a autenticar",
           "3d245ef7d9": "Codex informó que este inicio de sesión no está actualizado",
@@ -9477,7 +9483,8 @@
           "workerAutoReleaseKeywordClose": "cerrar",
           "workerAutoReleaseKeywordRelease": "liberar",
           "coordinatorApprovalsTitle": "Permitir que los coordinadores aprueben las solicitudes de permiso de los trabajadores",
-          "coordinatorApprovalsDescription": "Un agente coordinador puede autorizar una solicitud de permiso de un trabajador, indicando un motivo. Sigues viendo Permitir y Denegar, y se aplica la primera respuesta. Se aplica a los trabajadores que se ejecutan en este equipo.",
+          "coordinatorApprovalsDescription": "Un agente coordinador puede autorizar una solicitud de permiso de un trabajador, indicando un motivo. Sigues viendo Permitir y Denegar, y se aplica la primera respuesta.",
+          "coordinatorApprovalsDescriptionOnHost": "Un agente coordinador puede autorizar una solicitud de permiso de un trabajador, indicando un motivo. Sigues viendo Permitir y Denegar, y se aplica la primera respuesta. Se aplica a los trabajadores que se ejecutan en {{host}}.",
           "coordinatorApprovalsKeywordApprove": "aprobar",
           "coordinatorApprovalsKeywordPermission": "permiso",
           "8a94078d05": "Orquestación de agentes"
@@ -10517,6 +10524,13 @@
             "38d22ff8d6": "Anulación opcional del ID del espacio de trabajo si falla la búsqueda automática.",
             "9c4e40cf6b": "sesión",
             "61f7d1fcbe": "cookie",
+            "b7c2cee442": "experimental",
+            "7118d2f908": "credenciales",
+            "933deaf732": "OAuth",
+            "8630464352": "CLI",
+            "e8e1ff3887": "Gemini",
+            "bada4a3218": "Extrae las credenciales de OAuth de tu instalación local de la CLI de Gemini para autenticarte con Google.",
+            "d819755b02": "Usar credenciales de la CLI de Gemini",
             "35b461d817": "iniciar sesión",
             "f2d666a886": "opcional",
             "8b06729e0f": "activo",
@@ -10861,7 +10875,10 @@
             "ba1f9d39a6": "Uso de Antigravity",
             "antigravityUsageDescription": "Muestra el uso de suscripción de Antigravity en la barra de estado.",
             "antigravityKeyword": "antigravity",
-            "51b0ccd6a2": "google"
+            "51b0ccd6a2": "google",
+            "585be839e9": "Uso de Gemini",
+            "2804a920ad": "gemini",
+            "9660c5b2f1": "Muestra el consumo de tokens y el costo de Gemini en la barra de estado."
           }
         },
         "auto": {
@@ -21207,7 +21224,8 @@
         "thinking": "Pensando",
         "workingFor": "Trabajando durante {{value0}}",
         "workedFor": "Trabajó durante {{value0}}",
-        "toggleDetails": "Alternar detalles del turno"
+        "toggleDetails": "Alternar detalles del turno",
+        "compacting": "Compactando el contexto…"
       },
       "jumpToLatest": "Saltar a lo último",
       "newRowsAnnouncement": "Llegaron mensajes nuevos mientras no estabas",
@@ -21627,7 +21645,11 @@
         "antigravityOutdated": "Tu Antigravity CLI es anterior a la versión 1.5.15. Un subagente en segundo plano puede detenerse cuando este chat queda inactivo, y es posible que un comando en segundo plano terminado no aparezca hasta tu siguiente mensaje. Ejecuta \"agy update\" y luego inicia un chat nuevo.",
         "antigravityUpdated": "Antigravity CLI actualizada. Inicia un chat nuevo para usar la nueva versión.",
         "orcaStopReboot": "{{machine}} se reinició mientras esta respuesta estaba en curso.",
-        "orcaStopRebootUnnamed": "El servidor remoto se reinició mientras esta respuesta estaba en curso."
+        "orcaStopRebootUnnamed": "El servidor remoto se reinició mientras esta respuesta estaba en curso.",
+        "compactionTokens": "{{before}} → {{after}} tokens",
+        "compactionTokensBefore": "desde {{before}} tokens",
+        "compactionTokensAfter": "ahora {{after}} tokens",
+        "idleCompaction": "Contexto compactado en inactividad"
       },
       "providerFrame": {
         "byteCount_one": "{{count}} byte",
@@ -22990,6 +23012,8 @@
           "selectionWithheldCount_other": "{{count}} espacios de trabajo seleccionados están ocultos por los filtros actuales y se han deseleccionado.",
           "selectionWithheldCount_many": "{{count}} espacios de trabajo seleccionados están ocultos por los filtros actuales y se han deseleccionado.",
           "lastActive": "Última actividad: {{value0}}",
+          "sortAscending": "ascendente",
+          "sortDescending": "descendente",
           "projectNamed": "Proyecto: {{value0}}",
           "pathLabel": "Ruta",
           "copyPath": "Copiar ruta",
@@ -23000,9 +23024,7 @@
           "restoreFailed": "No se pudo dejar de ignorar {{value0}}",
           "ignoreTooltip": "Ignorar: omitir en la eliminación masiva",
           "stopIgnoring": "Dejar de ignorar",
-          "stopIgnoringNamed": "Dejar de ignorar {{value0}}",
-          "sortAscending": "ascendente",
-          "sortDescending": "descendente"
+          "stopIgnoringNamed": "Dejar de ignorar {{value0}}"
         },
         "scan": {
           "noWorkspaces": "No se encontraron espacios de trabajo.",
@@ -23018,7 +23040,9 @@
           "multipleErrorsCount_many": "No se pudieron comprobar {{count}} repositorios ({{names}}). Puede que falten algunos espacios de trabajo. Actualiza para volver a intentarlo.",
           "readyCount_one": "Se encontró {{count}} espacio de trabajo.",
           "readyCount_other": "Se encontraron {{count}} espacios de trabajo.",
-          "readyCount_many": "Se encontraron {{count}} espacios de trabajo."
+          "readyCount_many": "Se encontraron {{count}} espacios de trabajo.",
+          "pairedServerDisconnected": "El servidor Orca emparejado está desconectado.",
+          "pairedScanStreamClosed": "Se cerró el flujo del escaneo de limpieza del espacio de trabajo"
         },
         "host": {
           "candidateName": "{{value0}} en {{value1}}",
@@ -23178,8 +23202,8 @@
         }
       },
       "atRiskLocalFiles": {
-        "namesWithCount": "{{names}} +{{value0}}",
-        "namesAndMore": "{{names}} y más"
+        "namesAndMore": "{{names}} y más",
+        "namesWithCount": "{{names}} +{{value0}}"
       }
     },
     "agentSessionContinuation": {
@@ -24832,6 +24856,38 @@
       "hoverReadFailed": "No se pudo leer el elemento bajo el cursor",
       "noHover": "Ningún elemento bajo el cursor",
       "copyFailed": "No se pudo copiar"
+    },
+    "notices": {
+      "permission": {
+        "deniedFromOrigin": "{{origin}} solicitó {{permission}} y Orca lo denegó.",
+        "deniedFromThisPage": "Esta página solicitó {{permission}} y Orca lo denegó.",
+        "media": "acceso a la cámara o al micrófono",
+        "pointerLock": "el bloqueo del puntero",
+        "storageAccess": "acceso a sus propias cookies y almacenamiento desde un marco incrustado en esta página",
+        "topLevelStorageAccess": "acceso a cookies en nombre de un sitio incrustado",
+        "geolocation": "tu ubicación",
+        "notifications": "permiso para mostrar notificaciones",
+        "clipboardRead": "acceso a tu portapapeles",
+        "idleDetection": "permiso para detectar cuándo estás inactivo",
+        "displayCapture": "permiso para capturar tu pantalla",
+        "windowManagement": "información de la pantalla y ubicación de ventanas en varias pantallas",
+        "keyboardLock": "permiso para capturar la entrada del teclado",
+        "openExternal": "permiso para abrir un enlace fuera de Orca",
+        "fileSystem": "acceso a tus archivos o carpetas",
+        "hid": "acceso a un dispositivo de interfaz humana conectado",
+        "usb": "acceso a un dispositivo USB",
+        "serial": "acceso a un dispositivo serie",
+        "midi": "acceso a tus dispositivos MIDI",
+        "midiSysex": "acceso a mensajes MIDI exclusivos del sistema",
+        "mediaKeySystem": "acceso a la reproducción de contenido multimedia protegido",
+        "speakerSelection": "permiso para elegir un dispositivo de salida de audio"
+      },
+      "popup": {
+        "openedExternalFromOrigin": "{{origin}} abrió una nueva ventana en tu navegador predeterminado.",
+        "openedExternalFromSite": "Un sitio abrió una nueva ventana en tu navegador predeterminado.",
+        "blockedFromOrigin": "{{origin}} intentó abrir una ventana emergente que Orca no admite aquí.",
+        "blockedFromSite": "Un sitio intentó abrir una ventana emergente que Orca no admite aquí."
+      }
     }
   },
   "runtimeRpc": {
@@ -26369,7 +26425,6 @@
     "searchHitSourceHost": "Encontrada en {{value0}}",
     "antigravityIdeToCli": "IDE → CLI",
     "antigravity2ToCli": "2.0 → CLI",
-    "antigravityChatToCli": "Chat → CLI",
     "continueInCli": "Continuar en la CLI",
     "continueInCliNewTab": "Continuar en pestaña CLI",
     "subagents": {
@@ -26383,6 +26438,8 @@
       "transcriptTooLarge": "Una conversación de {{label}} es demasiado grande para cargarla en el historial de sesiones. Intenta reanudarla directamente en {{label}}.",
       "openCodeScannerUnavailable": "Se omitió el historial de OpenCode porque su escáner en segundo plano no pudo iniciarse; la aplicación sigue respondiendo.",
       "openCodeScanIncomplete": "El escaneo del historial de OpenCode no se completó: {{detail}}",
+      "orcaJournalScannerUnavailable": "Se omitió el historial de chat de Orca porque su escáner no pudo iniciarse.",
+      "orcaJournalScanIncomplete": "El escaneo del historial de chat de Orca no se completó: {{detail}}",
       "openCodeWslReaderPreparing": "Preparando el lector SQLite de WSL. Actualiza Vault cuando termine la configuración.",
       "openCodeWslReaderNotPrepared": "El lector SQLite de WSL no está preparado. Actualiza Vault para reintentarlo.",
       "openCodeDatabaseBusy": "{{label}} está escribiendo en {{name}}, por lo que se ha omitido su historial. Se volverá a leer en la próxima actualización.",
@@ -26407,7 +26464,8 @@
       "scannerStopped": "El escáner de sesiones se detuvo inesperadamente. Actualiza para reintentarlo."
     },
     "sessionAccount": "Cuenta",
-    "sessionAccountUnknown": "Desconocido"
+    "sessionAccountUnknown": "Desconocido",
+    "antigravityChatToCli": "Chat → CLI"
   },
   "fileSearch": {
     "failed": "La búsqueda falló. Reintenta.",
@@ -28662,7 +28720,7 @@
       "emptySubtitle": "Pregúntale lo que quieras a {{name}}. Recuerda lo importante entre chats.",
       "nothingToReport": "Nada que informar",
       "mentionPaused": "En pausa",
-      "mentionPlaceholder": "Pregunta lo que quieras, @ para mencionar bots o archivos, / para comandos",
+      "mentionPlaceholder": "Pregunta lo que quieras, @ o /",
       "mentionLabel": "Bot mencionado: {{name}}",
       "mentionMissing": "Este bot ya no existe; este mensaje no le llegará",
       "mentionStateTitle": "{{name}}: {{why}}",
@@ -31815,7 +31873,11 @@
     "caughtUp": "Estás al día",
     "caughtUpDetail": "Los agentes que te esperan, los bots con tareas para ti y el trabajo terminado aparecen aquí. Los agentes en ejecución permanecen en sus tarjetas de espacio de trabajo.",
     "itemNeedsYou": "Te necesita",
+    "itemNoLongerNeedsYou": "Ya no te necesita",
     "accessContextExpires": "Solicitud de acceso · {{source}} · Caduca en {{left}}",
-    "toDo": "Pendiente"
+    "toDo": "Pendiente",
+    "rowCount_one": "{{count}} elemento",
+    "rowCount_many": "{{count}} elementos",
+    "rowCount_other": "{{count}} elementos"
   }
 }

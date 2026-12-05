@@ -210,7 +210,7 @@ function ImageAttachment({
   return (
     <Pressable
       style={({ pressed }) => [isBotSticker && BOT_STICKER_FRAME, pressed && pressedStyle]}
-      onPress={() => openImage({ uri, label })}
+      onPress={() => openImage?.({ uri, label })}
       onLongPress={onLongPress}
       accessibilityRole="imagebutton"
       accessibilityLabel={label}

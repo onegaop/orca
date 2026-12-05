@@ -1,6 +1,7 @@
 import { createServer, type Server, type Socket } from 'node:net'
 import type { DaemonEndpointLifecycle } from '../endpoint/publication/daemon-endpoint-lifecycle'
 import type { DaemonFileLog } from '../observability/daemon-file-log'
+import { rebindDaemonServer } from './daemon-server-rebind'
 import { CLEAN_DISCONNECT_PROTOCOL_VERSION } from '../protocol/daemon-protocol-version'
 
 type PendingShutdownReply = { start: () => void }
@@ -96,6 +97,24 @@ export class DaemonServerLifecycle {
           resolve()
         }, abandonStartup)
       })
+    })
+  }
+
+  async rebind(
+    params: { socketPath: string; tokenPath: string; pidPath?: string },
+    handleConnection: (socket: Socket) => void
+  ): Promise<void> {
+    const previousServer = this.server
+    await rebindDaemonServer({
+      params,
+      handleConnection,
+      endpoint: this.options.endpoint,
+      log: this.options.log,
+      adopt: (server) => {
+        this.server = server
+        this.options.endpoint.startOwnershipWatch()
+      },
+      retirePrevious: () => previousServer?.close()
     })
   }
 

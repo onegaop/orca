@@ -141,7 +141,6 @@ export function TabGroupHeaderStrip({
       onNewSimulatorTab={commands.newSimulatorTab}
       onOpenEntry={commands.openEntry}
       onNewFileTab={commands.newFileTab}
-      onOpenFileTab={commands.openFileTab}
       newTabMenuSurface={hostChrome.kind === 'floating-panel' ? 'floating-panel' : undefined}
       onSetCustomTitle={commands.setTabCustomTitle}
       onSetTabColor={commands.setTabColor}

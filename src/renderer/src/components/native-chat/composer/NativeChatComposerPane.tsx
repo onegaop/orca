@@ -87,11 +87,10 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setDraft,
       setCaret
     })
-    const holdPtyId = structuredTransport ? null : targetPtyId
     const { notices, setNotice } = useComposerNotice(
       chatNotices,
       draftScopeKey,
-      holdPtyId,
+      structuredTransport ? null : targetPtyId,
       canSend,
       draft
     )
@@ -326,7 +325,8 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     })
 
     const handleKeyDown = useNativeChatComposerKeyDown({
-      autocomplete: autocomplete,
+      inputRef: textareaRef,
+      autocomplete,
       mentionFiles: mentions.mentionFiles,
       completeMention: mentions.chooseMention,
       mentionKey: mentions.handleKey,

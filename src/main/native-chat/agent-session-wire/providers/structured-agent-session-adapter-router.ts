@@ -207,8 +207,6 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
   readCommands: NonNullable<Adapter['readCommands']> = (sessionId) =>
     this.liveOwnerOrNull(sessionId)?.readCommands?.(sessionId)
 
-  agyQuotaLaunch: NonNullable<Adapter['agyQuotaLaunch']> = (id, fence, turnItemId) =>
-    this.liveOwnerOrNull(id)?.agyQuotaLaunch?.(id, fence, turnItemId)
   atRestCommands: StructuredAgentSessionAtRestCommands = {
     read: (record) =>
       this.agents.registration(record.provider)?.adapter.atRestCommands?.read(record),
@@ -307,9 +305,7 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
     )
   }
 
-  stoppedAcquisition = (
-    sessionId: string
-  ): StructuredAgentSessionAcquisitionReceipt | undefined => {
+  stoppedAcquisition = (sessionId: string) => {
     const route = this.routes.get(sessionId)
     return route?.state === 'stopped' || route?.state === 'kill-delivered'
       ? route.acquisition

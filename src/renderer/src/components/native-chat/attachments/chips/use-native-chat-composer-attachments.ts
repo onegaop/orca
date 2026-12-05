@@ -34,7 +34,10 @@ import {
   settlePendingImageReferences,
   takePendingImageWithReferences
 } from '../../composer/editor/native-chat-composer-image-references'
-import { isAgentInlineImagePath } from '../../../../../../shared/native-chat/input/composer/agent-inline-image-types'
+import {
+  isAgentConvertibleImagePath,
+  isAgentInlineImagePath
+} from '../../../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import { useNativeChatPastedTextAdmission } from '../../composer/editor/native-chat-pasted-text-state'
 
 export function useNativeChatComposerAttachments({
@@ -173,11 +176,11 @@ export function useNativeChatComposerAttachments({
       })
       setPreview(id, previewUrl)
       // A dropped file's kind shows in its name; a clipboard paste is always an image.
-      if (
-        imageReferences &&
-        acceptsImages &&
-        (!pendingName || isAgentInlineImagePath(pendingName))
-      ) {
+      const imagePath =
+        !pendingName ||
+        isAgentInlineImagePath(pendingName) ||
+        isAgentConvertibleImagePath(pendingName)
+      if (imageReferences && acceptsImages && imagePath) {
         insertImageReferences(destinationScope(), scopeEditor(), [id])
       }
       return id
