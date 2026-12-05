@@ -206,6 +206,7 @@ describeUnix('installHostDaemonProviderRelayRoute', () => {
     const server = new DaemonRelayServer({
       socketPath,
       tokenPath,
+      providerSpawn: true,
       pidPath,
       launchNonce,
       startedAtMs,
@@ -394,6 +395,7 @@ describeUnix('installHostDaemonProviderRelayRoute', () => {
     const server = new DaemonRelayServer({
       socketPath,
       tokenPath,
+      providerSpawn: true,
       pidPath,
       launchNonce: randomUUID(),
       startedAtMs: 1_700_000_000_000,
