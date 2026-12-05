@@ -782,7 +782,6 @@ module.exports = {
       // Strip unreachable foreign CPU slices from host-macOS fat binaries before signing.
       thinMacFatResourceBinaries(resourcesDir, macSliceArch(context.arch, 'macOS binary thinning'))
       await signMacComputerUseHelper(join(resourcesDir, 'Orca Computer Use.app'), context.packager)
-      await signMacOptionalCompanionApp(join(resourcesDir, 'Orca Inbox.app'), context.packager)
       const menuBarApp = join(resourcesDir, 'Orca Menu Bar.app')
       if (!existsSync(join(menuBarApp, 'Contents', 'MacOS', 'orca-menu-bar'))) {
         throw new Error('Missing Orca Menu Bar helper app')
@@ -942,14 +941,6 @@ module.exports = {
         from: 'native/computer-use-macos/.build/release/Orca Computer Use.app',
         to: 'Orca Computer Use.app'
       },
-      ...(existsSync(resolve(__dirname, '../native/orca-inbox-macos/.build/release/Orca Inbox.app'))
-        ? [
-            {
-              from: 'native/orca-inbox-macos/.build/release/Orca Inbox.app',
-              to: 'Orca Inbox.app'
-            }
-          ]
-        : []),
       {
         from: 'native/menu-bar-macos/.build/release/Orca Menu Bar.app',
         to: 'Orca Menu Bar.app'
@@ -1174,33 +1165,6 @@ async function signMacComputerUseHelper(helperAppPath, packager) {
   // the outer Orca.app is sealed so production builds preserve that identity.
   execFileSync('codesign', codesignArgs(identity, helperAppPath), { stdio: 'inherit' })
   execFileSync('codesign', ['--verify', '--deep', '--strict', helperAppPath], {
-    stdio: 'inherit'
-  })
-}
-
-async function signMacOptionalCompanionApp(companionAppPath, packager) {
-  if (!existsSync(companionAppPath)) {
-    return
-  }
-  const codeSigningInfo =
-    isMacRelease && process.env.CSC_LINK && packager?.codeSigningInfo?.value
-      ? await packager.codeSigningInfo.value
-      : null
-  const identity =
-    process.env.ORCA_COMPUTER_MACOS_SIGN_IDENTITY ??
-    process.env.CSC_NAME ??
-    findInstalledMacSigningIdentity(codeSigningInfo?.keychainFile) ??
-    (isMacRelease ? null : '-')
-  if (!identity) {
-    throw new Error(`Missing signing identity for ${companionAppPath}`)
-  }
-  const args = ['--force', '--deep', '--sign', identity]
-  if (isMacRelease) {
-    args.push('--options', 'runtime', '--timestamp')
-  }
-  args.push(companionAppPath)
-  execFileSync('codesign', args, { stdio: 'inherit' })
-  execFileSync('codesign', ['--verify', '--deep', '--strict', companionAppPath], {
     stdio: 'inherit'
   })
 }
