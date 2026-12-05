@@ -1,6 +1,5 @@
 import * as sharedPool from '../shared-server/acp-shared-server-pool'
 import { startAcpStructuredSession } from './start/acp-structured-start'
-import { witnessAgyQuotaPrompt } from './acp-antigravity-quota-witness'
 
 import type { AgentSessionExecutionLocation } from '../../../shared/agent-session/lifecycle/agent-session-record'
 import { AgentSessionAcquisitionExitUnprovenError } from '../../native-chat/agent-session-wire/acquisition/structured-agent-session-acquisition-errors'
@@ -167,15 +166,13 @@ export class AcpStructuredSessionAdapter implements SessionAdapter {
       await input.beforeDispatch?.()
       input.signal?.throwIfAborted()
       const commit = fallback.admitting(() =>
-        witnessAgyQuotaPrompt(session, input.clientMessageId, () =>
-          session.turns.dispatch(
-            {
-              clientMessageId: input.clientMessageId,
-              prompt,
-              requestedAt: input.requestedAt ?? this.now()
-            },
-            mail ? 'mail' : input.body.from === undefined ? 'steer' : 'cancel'
-          )
+        session.turns.dispatch(
+          {
+            clientMessageId: input.clientMessageId,
+            prompt,
+            requestedAt: input.requestedAt ?? this.now()
+          },
+          mail ? 'mail' : input.body.from === undefined ? 'steer' : 'cancel'
         )
       )
       return admitAcpDispatch(session, input.admitFreshInput, isCurrent, commit, signal)

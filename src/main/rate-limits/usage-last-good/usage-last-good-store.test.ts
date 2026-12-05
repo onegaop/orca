@@ -88,6 +88,7 @@ async function persistThenRestart(
     cursor: null,
     zcode: null,
     antigravity: null,
+    gemini: null,
     muse: null
   })
   await before.whenSaved()
