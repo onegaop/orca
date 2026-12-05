@@ -64,6 +64,11 @@ export function customAcpAgentDisabled(agent: string): boolean {
   return isCustomAcpAgentId(agent) && entries.get(agent)?.agent.disabled === true
 }
 
+export function customAcpAgentHasAccountQuota(agent: string): boolean {
+  const configured = entries.get(agent)?.agent
+  return configured?.accountQuota === true && configured.disabled !== true
+}
+
 export function listCustomAcpAgents(): readonly CustomAcpAgent[] {
   return [...entries.values()].map(({ agent }) => agent)
 }
