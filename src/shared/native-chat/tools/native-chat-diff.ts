@@ -198,7 +198,13 @@ export function diffFromToolCall(
       remainingOld
     )
     const newLines = toLines(
-      edit.new_string ?? edit.newString ?? edit.new ?? edit.content ?? edit.file_text,
+      edit.new_string ??
+        edit.newString ??
+        edit.new ??
+        edit.Replacement ??
+        edit.content ??
+        edit.Content ??
+        edit.file_text,
       maxLines,
       remainingNew
     )
