@@ -7,10 +7,10 @@ import {
   CircleSlash,
   File,
   FileText,
-  Film,
   Folder,
   Image as ImageIcon,
-  Link
+  Link,
+  Play
 } from '../../components/icons/app-icons'
 import { STATUS_LABELS } from '../../../../src/shared/git/status/git-status-labels'
 import type { GitFileStatus } from '../../../../src/shared/git/status/git-status-types'
@@ -359,7 +359,7 @@ function TreeRow(props: {
         ) : isImage ? (
           <ImageIcon size={18} color={colors.textSecondary} />
         ) : isVideo ? (
-          <Film size={18} color={colors.textSecondary} />
+          <Play size={18} color={colors.textSecondary} />
         ) : (
           <File size={18} color={colors.textSecondary} />
         )}

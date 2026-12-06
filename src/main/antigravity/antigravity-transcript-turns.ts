@@ -7,7 +7,7 @@ import { legacyItemBody } from '../native-chat/agent-session-journal/history-imp
 import { MAX_LEGACY_IMPORT_RECORD_BYTES } from '../native-chat/agent-session-journal/history-import/journal-legacy-transcript-stream'
 import { LEGACY_IMPORT_BLOCK_LIMITS } from '../native-chat/agent-session-journal/history-import/journal-transcript-import-limits'
 import { HISTORY_CATCH_UP_MAX_IMPORT_BYTES } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-history-catch-up-batches'
-import { decodeAntigravityTranscriptLine } from '../native-chat/transcript-decoding/transcript-line-decoders-antigravity'
+import { decodeAntigravityJournalTextStep } from '../native-chat/transcript-decoding/antigravity-journal-text-step'
 import { splitTranscriptStreamLines } from '../native-chat/transcript-streaming/transcript-stream-lines'
 import {
   revalidateAntigravitySourceStamp,
@@ -131,7 +131,7 @@ export async function readAntigravityTranscriptTurns(input: {
           if (!parsedRecord || isDamagedConversationRecord(parsedRecord)) {
             return { ok: false, reason: 'malformed' }
           }
-          const decoded = decodeAntigravityTranscriptLine(trimmed)
+          const decoded = decodeAntigravityJournalTextStep(parsedRecord)
           if (
             decoded &&
             (decoded.message.role === 'user' || decoded.message.role === 'assistant')

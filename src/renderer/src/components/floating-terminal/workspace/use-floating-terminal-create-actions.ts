@@ -65,14 +65,11 @@ export function useFloatingTerminalCreateActions({
     [activateTab, groupTabs, setActiveTab]
   )
 
-  const createFloatingTerminalTab = useCallback(
-    (shellOverride?: string) => {
-      const tabId = createBrowserUuid()
-      createTab(FLOATING_TERMINAL_WORKTREE_ID, activeGroup?.id, shellOverride, { id: tabId })
-      focusTerminalTabSurface(tabId)
-    },
-    [activeGroup, createTab]
-  )
+  const createFloatingTerminalTab = useCallback(() => {
+    const tabId = createBrowserUuid()
+    createTab(FLOATING_TERMINAL_WORKTREE_ID, activeGroup?.id, undefined, { id: tabId })
+    focusTerminalTabSurface(tabId)
+  }, [activeGroup, createTab])
 
   const createFloatingBrowserTab = useCallback(() => {
     if (!ensureClientCreationActionAllowed(FLOATING_TERMINAL_WORKTREE_ID, 'managed-browser')) {
