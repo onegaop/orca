@@ -73,10 +73,8 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
   ): React.JSX.Element {
     // Own drafts and attachments by pane/conversation so reconnect PTY replacement and UI mode changes cannot discard unsent input.
     const imeEnterGesture = useImeEnterGestureOwnership()
-    const { draft, setDraft, flushDraftAppends } = useNativeChatDraft(
-      draftScopeKey,
-      imeEnterGesture.isComposing
-    )
+    const composing = imeEnterGesture.isComposing
+    const { draft, setDraft, flushDraftAppends } = useNativeChatDraft(draftScopeKey, composing)
     const caretState = useNativeChatComposerCaret(draftScopeKey, draft.length)
     const { caret, setCaret, activeSuggestion, setActiveSuggestion } = caretState
     useNativeChatLaunchDraftAdoption({
@@ -94,7 +92,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       canSend,
       draft
     )
-    const { textareaRef } = useNativeChatComposerAppMenuSelection(imeEnterGesture.isComposing)
+    const { textareaRef } = useNativeChatComposerAppMenuSelection(composing)
     const recall = useNativeChatComposerRecall({
       draft,
       source: recallSource,
@@ -126,7 +124,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
         caret,
         recalledFromHistory: recall.active,
         disabled,
-        isComposing: imeEnterGesture.isComposing,
+        isComposing: composing,
         room,
         structuredTransport,
         editor: { textareaRef, setDraft, setCaret, setActiveSuggestion },
@@ -140,7 +138,6 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       caret,
       notices
     })
-    const { autocomplete } = mentions
 
     const resolveTarget = useCallback(
       () => (targetPtyId ? { ptyId: targetPtyId } : null),
@@ -154,7 +151,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       imageReferences: Boolean(structuredTransport),
       caret,
       disabled,
-      isComposing: imeEnterGesture.isComposing,
+      isComposing: composing,
       resolveTarget,
       textareaRef,
       setCaret,
@@ -183,7 +180,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       resend: (text, imagePaths) => !structuredTransport && sendPty({ text, imagePaths }),
       attachmentScopeKey: draftScopeKey,
       textareaRef,
-      isComposing: imeEnterGesture.isComposing,
+      isComposing: composing,
       caret,
       setDraft,
       setCaret,
@@ -237,7 +234,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       draftScopeKey,
       imageAttachments,
       structuredTransport,
-      isComposing: imeEnterGesture.isComposing,
+      isComposing: composing,
       classifySend,
       ...draftEdits
     })
@@ -329,14 +326,14 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
 
     const handleKeyDown = useNativeChatComposerKeyDown({
       inputRef: textareaRef,
-      autocomplete,
+      autocomplete: mentions.autocomplete,
       mentionFiles: mentions.mentionFiles,
       completeMention: mentions.chooseMention,
       mentionKey: mentions.handleKey,
       activeSuggestion,
       draft,
       recall: editSession ? undefined : recall.recall,
-      isComposing: imeEnterGesture.isComposing,
+      isComposing: composing,
       completePickerItem: editSession ? chooseEditItem : goalMode.interceptPick(completeItem),
       dispatchPickerCommand: editSession
         ? chooseEditItem
@@ -352,7 +349,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       setCaret
     })
 
-    const pickerOpen = autocomplete.mode !== 'none'
+    const pickerOpen = mentions.autocomplete.mode !== 'none'
     const steerChord = useNativeChatSteerChordPreview(root, sendButton, steerHead, send, pickerOpen)
 
     const draftEvents = useNativeChatDraftEvents({
@@ -382,7 +379,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             canSend={canSend}
             placeholderHint={unavailableHint}
             idleHint={afterStop ? undefined : mentions.hint}
-            autocomplete={autocomplete}
+            autocomplete={mentions.autocomplete}
             mentionFiles={mentions.listed}
             activeSuggestion={mentions.activeIndex ?? activeSuggestion}
             notices={mentions.notices}

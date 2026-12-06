@@ -2664,7 +2664,6 @@
       "teamManaged": "Definido pela sua equipe"
     },
     "groupHooks": {
-      "title": "Configurações do Projeto > {{name}}",
       "example": "Exemplo: criar uma worktree em cada repositório (somente nesta máquina)",
       "useExample": "Usar este exemplo",
       "description": "Scripts executados nesta pasta quando um espaço de trabalho é criado. Todos os espaços de trabalho compartilham a pasta. Os scripts locais ficam armazenados nesta máquina; os scripts do `orca.yaml` são compartilhados com sua equipe.",

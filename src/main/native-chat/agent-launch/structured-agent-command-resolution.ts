@@ -9,12 +9,11 @@ import {
 import {
   expandHomeArgs,
   isSpawnableCommand,
-  pathEnvRelativeTo,
   resolveExecutableCommand,
   type resolveCliCommand
 } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import {
-  resolveCliCommandAsync,
+  bareCommandAbsentFromSpawnPath,
   resolveExecutableCommandAsync
 } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import {
@@ -251,25 +250,6 @@ export type ProgramSearch<T> = {
   signal?: AbortSignal
   env: (resolved: T) => NodeJS.ProcessEnv | undefined
   cwd?: () => Promise<string> | string
-}
-
-/** Whether spawning bare `program` in `cwd` would miss: the spawn searches only PATH, and a
- *  relative or empty POSIX entry there under `cwd`. */
-export async function bareCommandAbsentFromSpawnPath(
-  program: string,
-  pathEnv: string | undefined,
-  cwd: string,
-  signal?: AbortSignal
-): Promise<boolean> {
-  if (/[\\/]/.test(program)) {
-    return false
-  }
-  const found = await resolveCliCommandAsync(program, {
-    pathEnv: pathEnvRelativeTo(pathEnv, cwd),
-    installDirAllowed: () => false,
-    ...(signal ? { signal } : {})
-  })
-  return !isAbsolute(found)
 }
 
 /** Bare names may resolve only at spawn through a relative PATH entry under the launch cwd. */

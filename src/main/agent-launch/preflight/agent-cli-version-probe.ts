@@ -1,7 +1,7 @@
 import { access, constants } from 'node:fs/promises'
+import { bareCommandAbsentFromSpawnPath } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
 import {
   assertStructuredAgentResolutionCurrent,
-  bareCommandAbsentFromSpawnPath,
   type StructuredAgentResolutionOperation
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import {

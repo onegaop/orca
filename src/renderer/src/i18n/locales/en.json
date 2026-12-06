@@ -24608,11 +24608,6 @@
         "mark": "btw",
         "open": "New side chat"
       },
-      "botQuestions": {
-        "pager": "Question pager",
-        "previous": "Previous question",
-        "next": "Next question"
-      },
       "attachmentPreview": {
         "tooLarge": "This file is too large to preview.",
         "loadFailed": "Couldn't load this attachment.",

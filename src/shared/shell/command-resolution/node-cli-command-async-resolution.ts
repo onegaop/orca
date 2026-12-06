@@ -1,11 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { homedir } from 'node:os'
+import { isAbsolute } from 'node:path'
 import { PromiseSettlementWaiters } from '../../concurrency/promise-settlement-waiters'
 import { runCliFsReadsAsync, type AsyncCliFsReadOptions } from './cli-fs-reads'
 import {
   cliCommandLookup,
   cliRuntimePathPairing,
   executableCommandLookup,
+  pathEnvRelativeTo,
   type ResolveCommandOptions
 } from './node-cli-command-resolution'
 
@@ -144,6 +146,25 @@ export function resolveCliCommandAsync(
     )
   }
   return runCliFsReadsAsync(cliCommandLookup(commandName, options), options)
+}
+
+/** Whether spawning bare `program` in `cwd` would miss: the spawn searches only PATH, and a
+ *  relative or empty POSIX entry there under `cwd`. */
+export async function bareCommandAbsentFromSpawnPath(
+  program: string,
+  pathEnv: string | undefined,
+  cwd: string,
+  signal?: AbortSignal
+): Promise<boolean> {
+  if (/[\\/]/.test(program)) {
+    return false
+  }
+  const found = await resolveCliCommandAsync(program, {
+    pathEnv: pathEnvRelativeTo(pathEnv, cwd),
+    installDirAllowed: () => false,
+    ...(signal ? { signal } : {})
+  })
+  return !isAbsolute(found)
 }
 
 /** resolveExecutableCommand with every filesystem read off the event loop. */
