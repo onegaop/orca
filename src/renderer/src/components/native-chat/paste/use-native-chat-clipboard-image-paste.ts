@@ -149,16 +149,12 @@ export function useNativeChatClipboardImagePaste({
       const composerVisible = composer.mounted && !composer.disabled
       const staged = owner.kind === 'local' && owner.stagingScope !== undefined
       const editInPlace = composerVisible && composerScope === scope && canPaste()
-      // Generated notes can only be attached with their text in the original editor.
-      if (png && !editInPlace) {
-        dropImagePaste(pendingId)
-        releaseBrowserAttachmentFiles([saved.tempPath])
-        return false
-      }
-
       let reason = 'destination-lost'
       if (pendingId && pendingClipboardImages.get(pendingId) === 'removed') {
         reason = 'removed'
+      } else if (png && !editInPlace) {
+        // Marked images and their notes must stay together in the original editor.
+        reason = 'notes-image-destination-lost'
       } else if (pendingId && scope !== undefined) {
         const scopedOwner = composerScope === scope ? composer.resolveAttachmentOwner : undefined
         const currentOwner = resolveImagePasteDestinationOwner(scope, composer.mounted, scopedOwner)
