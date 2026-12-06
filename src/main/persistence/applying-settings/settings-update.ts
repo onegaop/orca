@@ -111,6 +111,9 @@ export function updateSettings(
   if ('tabStripPosition' in updates) {
     sanitizedUpdates.tabStripPosition = normalizeTabStripPosition(updates.tabStripPosition)
   }
+  if ('appRailAutoHide' in updates) {
+    sanitizedUpdates.appRailAutoHide = updates.appRailAutoHide === true
+  }
   reconcileActivityCenterSettings(sanitizedUpdates, updates, operations.state.settings)
   if ('nestedWorkerMaxDepth' in updates) {
     sanitizedUpdates.nestedWorkerMaxDepth = resolveNestedWorkerMaxDepth({

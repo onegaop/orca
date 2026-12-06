@@ -35,6 +35,7 @@ import type { AgentWorkspaceTrustSettings } from '../agent-launch/permissions/ag
 import type { KeybindingGlobalSettings } from '../keybindings/global-settings'
 import type { TabStripPositionSettings } from '../workspace-layout/tab-strip-position'
 import type { FloatingWorkspaceRolloutSettings } from './floating-workspace-settings-types'
+import type { WorkspaceBoardRolloutSettings } from './workspace-board-availability'
 import type { WorkspaceCleanupPolicySettings } from '../workspace-cleanup/workspace-cleanup-policy'
 import type { PRAutoRefreshSettings } from '../source-control/hosted-review/review-refresh-policy'
 import type { GiteaGlobalSettings } from '../source-control/gitea-settings'
@@ -135,7 +136,8 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   TaskPageSettings &
   ProjectBadgeAppearanceSettings &
   ProjectTreeSettings &
-  FloatingWorkspaceRolloutSettings & {
+  FloatingWorkspaceRolloutSettings &
+  WorkspaceBoardRolloutSettings & {
     /** On by default: compact a long idle Claude chat before its prompt cache expires. */
     nativeChatIdleCompaction?: boolean
     experimentalRustTerminalHost?: boolean

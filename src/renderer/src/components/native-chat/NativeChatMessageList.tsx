@@ -176,6 +176,7 @@ export function NativeChatMessageList({
       thinking: turnStatuses.active?.thinking === true,
       stopping,
       activityText: turnActivity?.text,
+      retry: turnActivity?.retry ?? null,
       waitingFor
     }
   })

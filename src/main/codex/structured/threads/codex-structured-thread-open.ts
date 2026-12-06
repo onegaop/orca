@@ -34,6 +34,7 @@ export type CodexOpenedThread = {
   /** Present, including null, only when this app-server reports the effective tier. */
   serviceTier?: string | null
   sandbox?: CodexSandboxPolicy
+  ephemeral?: true
 }
 
 function nonEmptyString(value: unknown): string | null {
@@ -99,6 +100,7 @@ export async function openCodexThread(
     threadConfig?: Record<string, unknown>
     commandEnv?: Record<string, string>
     developerInstructions?: string
+    ephemeral?: boolean
   },
   /** null: no deadline; the start that opens the thread bounds it (`signal`). */
   timeoutMs: number | null | undefined,
@@ -120,6 +122,7 @@ export async function openCodexThread(
         ...threadSettings,
         // Codex shows a server's form in Full Access only on a user thread.
         threadSource: 'user',
+        ...(launch.ephemeral ? { ephemeral: true } : {}),
         ...(selected ? { model: selected.model } : {}),
         ...(selected?.provider ? { modelProvider: selected.provider } : {}),
         // A resumed thread keeps the instructions it started with; Codex ignores new ones.
@@ -241,11 +244,15 @@ export async function openCodexThread(
   const serviceTierKnown = Object.hasOwn(result, 'serviceTier')
   const serviceTier = nonEmptyString(result.serviceTier)
   const sandbox = readCodexSandboxPolicy(result.sandbox)
+  const ephemeral =
+    thread.ephemeral === true ||
+    (launch.ephemeral === true && (!resumeThreadId || supersededThreadId !== undefined))
   return {
     threadId,
     reportedPermissionMode: reportedCodexPermissionMode(result),
     ...(supersededThreadId === undefined ? {} : { supersededThreadId }),
     thread,
+    ...(ephemeral ? { ephemeral: true as const } : {}),
     ...(thread.historyMode === 'legacy' || thread.historyMode === 'paginated'
       ? { historyMode: thread.historyMode }
       : {}),

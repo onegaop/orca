@@ -250,7 +250,7 @@ export function NativeChatTranscriptRowStack({
   context: NativeChatTranscriptRowContext
 }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <NativeChatWaitingTranscriptItems slots={slots} context={context} agentMail={false} />
     </div>
   )

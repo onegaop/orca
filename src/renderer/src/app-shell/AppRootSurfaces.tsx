@@ -164,7 +164,7 @@ export const AppRootSurfaces = memo(function AppRootSurfaces(props: {
           fallback={
             <div
               data-glass-surface="titlebar"
-              className="h-6 min-h-[24px] shrink-0 bg-app-canvas"
+              className="h-6 min-h-[24px] shrink-0 bg-shell-frame"
             />
           }
         >

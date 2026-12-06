@@ -1,5 +1,5 @@
 import { useShellNativeVerbServer } from './native-capabilities/use-shell-native-verb-server'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Alert, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useNavigationContainerRef, useRouter } from 'expo-router'
@@ -32,6 +32,7 @@ import {
   useShellPageHeader
 } from './page-header/PageHeaderLayer'
 import { useShellDuoSideRelease, useShellPageBack } from './routing/use-shell-page-back'
+import { useShellConnectorReturnOwner } from './session/shell-connector-returns'
 import { useShellStackPop } from './routing/use-shell-stack-pop'
 import { usePageLocationOnFold } from './page-geometry/page-location-on-fold'
 import { usePageOpenTarget } from './routing/page-open-target'
@@ -155,6 +156,7 @@ export function MobileWebShellScreen({
     overlaidTop: headerShown ? overlaidHeaderHeight : undefined
   })
   const keyRail = useShellKeyRail({ sessionId: readySessionId, overlay, routeGrants })
+  const connectorReturn = useShellConnectorReturnOwner(!overlay, readySessionId)
   const {
     snapshot,
     unreadable,
@@ -279,6 +281,7 @@ export function MobileWebShellScreen({
     onPageSwapSafe: reportSwapSafe,
     onTerminalKeyRailClaim: keyRail.reportClaim,
     onPageHeader: pageHeader.report,
+    onConnectorReturnClaim: connectorReturn.reportClaim,
     onRouteParamClear: openTarget.onRouteParamClear,
     onRouteRefused: (issue) => {
       console.warn('[web-shell] refused to open this screen', issue)
@@ -328,6 +331,9 @@ export function MobileWebShellScreen({
     setOptions: navigation.setOptions,
     parent: navigation.getParent()
   })
+  useLayoutEffect(() => {
+    connectorReturn.bindSend(bridge.sendConnectorReturn)
+  }, [connectorReturn, bridge.sendConnectorReturn])
   useReportedShellOverlayLoad(onOverlayLoad, state, pageFrame, downloadProgress)
 
   // Profile failures preserve verified bundle bytes and retry the device store.

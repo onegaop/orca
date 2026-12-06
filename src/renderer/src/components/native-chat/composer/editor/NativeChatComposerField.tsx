@@ -49,6 +49,7 @@ export function NativeChatComposerField({
   attachmentEnvironmentId,
   sendButtonDisabled,
   sendBlockedReason,
+  sendPending = false,
   isWorking,
   hasDraft = false,
   alternateSend,
@@ -377,6 +378,7 @@ export function NativeChatComposerField({
                 sendDisabled={sendButtonDisabled}
                 saveReasonId={saveReasonId}
                 sendBlockedReason={sendBlockedReason}
+                sendPending={sendPending}
                 draftNotSaved={draftNotSaved}
                 isWorking={isWorking}
                 hasDraft={hasDraft}

@@ -10,6 +10,7 @@ import type { PageBackConsumer, PageBackHold } from '../page-lifecycle/page-back
 import type { BridgeClearableRouteParam } from '../page-lifecycle/bridge-route-update'
 import type { createBridgeClientTerminalKeys } from './bridge-client-terminal-keys'
 import type { createBridgeClientPageHeader } from './bridge-client-page-header'
+import type { ConnectorLinkSource } from '../../../../../src/shared/connectors/connector-return-link-url'
 
 export type BridgeRpcClientOptions = {
   send: (json: string) => void
@@ -46,6 +47,8 @@ export type BridgeRpcClient = RpcClient &
     notifyPageLocation: (href: string) => void
     // Claim Back until disposal; invoke consumers newest-first with false fallthrough. Return unhandled presses to the shell so a race with sheet closure cannot swallow navigation.
     claimBack: (consumer: PageBackConsumer, hold?: PageBackHold) => () => void
+    // Declare which connector sources this document is waiting on so the native shell routes return links only here.
+    claimConnectorReturns: (sources: readonly ConnectorLinkSource[]) => void
     notifyStorageWrite: (key: string, value: string | null) => boolean
     notifyHaptics: (kind: BridgeHapticsKind) => boolean
     // Never throw from error-boundary reporting. False means no frame left; shell load recovery covers reports that cannot be sent, without retrying this fault.

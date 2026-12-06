@@ -34,6 +34,7 @@ import { useSourceControlWatchConsumer } from '@/components/editor/external-chan
 import { useSectionOnScreen } from '../source-control/panel/section-viewport-presence'
 import { sourceControlFileWatchRuntimeEnvironmentId } from '../source-control/sync/worktree-git-owner-target'
 import { FolderWorkspaceEmptyState } from './folder-workspace-empty-state'
+import { FolderWorkspaceNestedReposSection } from './FolderWorkspaceNestedReposSection'
 import {
   FOLDER_WORKTREE_CARD_CLASS,
   FolderWorktreeSectionHeader
@@ -250,7 +251,7 @@ export default function FolderWorkspaceSourceControlPanel() {
   const [nestedScanKey, setNestedScanKey] = useState(0)
   // Each section's scheduler applies the status tier, coalescing, abort and stale-result guards.
   const refresh = () => {
-    setNestedScanKey((key) => key + 1)
+    setNestedScanKey((n) => n + 1)
     for (const refreshNow of refreshers) {
       refreshNow()
     }
@@ -288,31 +289,45 @@ export default function FolderWorkspaceSourceControlPanel() {
         </Tooltip>
       </div>
       {owners.length === 0 ? (
-        <FolderWorkspaceEmptyState
-          folderWorkspace={resolution.folderWorkspace ?? null}
-          showRepoActions={attachedCount === 0}
-          title={t(
-            'auto.components.rightSidebar.FolderWorkspaceWorktreesPanel.emptyTitle',
-            'No attached worktrees yet'
-          )}
-          copy={t(
-            'auto.components.rightSidebar.FolderWorkspaceWorktreesPanel.emptyCopy',
-            'Worktrees created from this workspace will show up here.'
-          )}
-        >
+        <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2">
           {resolution.folderWorkspace ? (
-            <FolderWorkspaceNestedRepos
+            <FolderWorkspaceNestedReposSection
               folderWorkspace={resolution.folderWorkspace}
-              refreshKey={nestedScanKey}
-              className="mt-4 w-full max-w-72"
+              refreshTick={nestedScanKey}
             />
           ) : null}
-        </FolderWorkspaceEmptyState>
+          <FolderWorkspaceEmptyState
+            folderWorkspace={resolution.folderWorkspace ?? null}
+            showRepoActions={attachedCount === 0}
+            title={t(
+              'auto.components.rightSidebar.FolderWorkspaceWorktreesPanel.emptyTitle',
+              'No attached worktrees yet'
+            )}
+            copy={t(
+              'auto.components.rightSidebar.FolderWorkspaceWorktreesPanel.emptyCopy',
+              'Worktrees created from this workspace will show up here.'
+            )}
+          >
+            {resolution.folderWorkspace ? (
+              <FolderWorkspaceNestedRepos
+                folderWorkspace={resolution.folderWorkspace}
+                refreshKey={nestedScanKey}
+                className="mt-4 w-full max-w-72"
+              />
+            ) : null}
+          </FolderWorkspaceEmptyState>
+        </div>
       ) : (
         <div
           ref={setScrollRoot}
           className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2"
         >
+          {resolution.folderWorkspace ? (
+            <FolderWorkspaceNestedReposSection
+              folderWorkspace={resolution.folderWorkspace}
+              refreshTick={nestedScanKey}
+            />
+          ) : null}
           {owners.map((owner) => (
             <WorktreeSection
               key={attachedWorktreeOwnerKey(owner)}

@@ -1,5 +1,5 @@
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
-import { delimiter, isAbsolute, posix, resolve as resolvePath, win32 } from 'node:path'
+import { delimiter, isAbsolute, posix, win32 } from 'node:path'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import {
@@ -9,6 +9,7 @@ import {
 import {
   expandHomeArgs,
   isSpawnableCommand,
+  pathEnvRelativeTo,
   resolveExecutableCommand,
   type resolveCliCommand
 } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
@@ -252,13 +253,32 @@ export type ProgramSearch<T> = {
   cwd?: () => Promise<string> | string
 }
 
+/** Whether spawning bare `program` in `cwd` would miss: the spawn searches only PATH, and a
+ *  relative or empty POSIX entry there under `cwd`. */
+export async function bareCommandAbsentFromSpawnPath(
+  program: string,
+  pathEnv: string | undefined,
+  cwd: string,
+  signal?: AbortSignal
+): Promise<boolean> {
+  if (/[\\/]/.test(program)) {
+    return false
+  }
+  const found = await resolveCliCommandAsync(program, {
+    pathEnv: pathEnvRelativeTo(pathEnv, cwd),
+    installDirAllowed: () => false,
+    ...(signal ? { signal } : {})
+  })
+  return !isAbsolute(found)
+}
+
 /** Bare names may resolve only at spawn through a relative PATH entry under the launch cwd. */
 async function foundNothing<T extends { command: string }>(
   resolved: T,
   search: ProgramSearch<T>,
   operation?: StructuredAgentResolutionOperation
 ): Promise<boolean> {
-  if (isAbsolute(resolved.command) || /[\\/]/.test(resolved.command)) {
+  if (/[\\/]/.test(resolved.command)) {
     return false
   }
   const env = search.env(resolved)
@@ -273,15 +293,10 @@ async function foundNothing<T extends { command: string }>(
   const from =
     (await waitForPromiseWithSignal(Promise.resolve(search.cwd?.()), signal)) ?? process.cwd()
   assertStructuredAgentResolutionCurrent(operation)
-  const found = await waitForPromiseWithSignal(
-    resolveCliCommandAsync(resolved.command, {
-      pathEnv: relative.map((entry) => resolvePath(from, entry)).join(delimiter),
-      homePath: env?.HOME ?? env?.USERPROFILE,
-      ...(signal ? { signal } : {})
-    }),
+  return waitForPromiseWithSignal(
+    bareCommandAbsentFromSpawnPath(resolved.command, relative.join(delimiter), from, signal),
     signal
   )
-  return !isAbsolute(found)
 }
 
 /** On a miss, await a shell refresh started after this lookup and retry once; found programs never wait. */
