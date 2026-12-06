@@ -94,6 +94,21 @@ export async function removeKeptAcpFolder(
   }
 }
 
+async function createKeptRunFolder(root: string): Promise<string> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await mkdir(root, { recursive: true, mode: 0o700 })
+      return await mkdtemp(join(root, 'run-'))
+    } catch (error) {
+      // The previous attempt may remove its empty root while we allocate the next run.
+      const code = (error as NodeJS.ErrnoException).code
+      if (attempt === 2 || (code !== 'ENOENT' && code !== 'EEXIST')) {
+        throw error
+      }
+    }
+  }
+}
+
 export async function allocateAcpKeptTempFolder(input: {
   dataDirectory: string
   agent: string
@@ -107,8 +122,7 @@ export async function allocateAcpKeptTempFolder(input: {
   const root = await acpKeptTempRoot(input.dataDirectory, input.agent, input.poolKey)
   let path: string
   try {
-    await mkdir(root, { recursive: true, mode: 0o700 })
-    path = await mkdtemp(join(root, 'run-'))
+    path = await createKeptRunFolder(root)
   } catch (error) {
     throw launchPreparationFailure(error)
   }
