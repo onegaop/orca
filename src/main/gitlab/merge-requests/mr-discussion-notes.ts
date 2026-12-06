@@ -59,9 +59,16 @@ function flattenDiscussions(
         Number.isSafeInteger(endLine) &&
         startLine > 0 &&
         endLine >= startLine
-      // Why: notes on removed lines set only old_line; GitHub LEFT threads also report old-file lines.
-      const path = note.position?.new_path ?? note.position?.old_path
-      const line = note.position?.new_line ?? note.position?.old_line
+      const {
+        old_path: oldPath,
+        new_path: newPath,
+        old_line: oldLine,
+        new_line: newLine
+      } = note.position ?? {}
+      // A removed-line coordinate only identifies a location when GitLab supplies the old file.
+      const oldSide = !hasNewRange && typeof newLine !== 'number' && Boolean(oldPath)
+      const path = oldSide ? oldPath : (newPath ?? oldPath)
+      const line = oldSide ? oldLine : newLine
       out.push({
         id: note.id ?? 0,
         author: note.author?.username ?? 'unknown',

@@ -1,4 +1,3 @@
-import { nativeChatSentNotesNumberMax } from '../../media/notes/native-chat-media-notes'
 import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FileText, Image as ImageIcon, ImageOff, X } from 'lucide-react'
@@ -22,7 +21,10 @@ import {
   showNativeChatNotesNotice
 } from '../../media/notes/native-chat-notes-notice'
 import { undoRemoveFailedText } from '../../media/notes/native-chat-notes-reasons'
-import { nativeChatNotesImageName } from '../../media/notes/native-chat-media-notes'
+import {
+  nativeChatNotesImageName,
+  nativeChatSentNotesNumberMax
+} from '../../media/notes/native-chat-media-notes'
 import {
   nativeChatNotesMediaKey,
   useNativeChatHeldNotesCount
