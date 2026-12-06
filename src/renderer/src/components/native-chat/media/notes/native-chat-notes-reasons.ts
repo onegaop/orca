@@ -99,8 +99,8 @@ export function nativeChatNotesKeptText(
       )
     case 'images':
       return t(
-        'components.native-chat.notes.keptNoImages',
-        'Notes kept with {{name}}. This chat takes no images.',
+        'components.native-chat.notes.keptNoMessageBox',
+        'Notes kept with {{name}}. This chat’s message box isn’t available right now.',
         { name }
       )
     case 'editing':
