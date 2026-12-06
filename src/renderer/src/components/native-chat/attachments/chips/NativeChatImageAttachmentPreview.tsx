@@ -1,3 +1,5 @@
+import { nativeChatSentNotesNumberMax } from '../../media/notes/native-chat-media-notes'
+import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FileText, Image as ImageIcon, ImageOff, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
@@ -369,7 +371,12 @@ function NativeChatImageThumbnail({
         opener={thumbnailRef}
         initialNotes={notes && original.src ? notes.notes : undefined}
         // Numbering goes on from the copy these notes were first drawn on.
-        offset={notes?.offset}
+        offset={
+          notes?.offset ??
+          (isOpen && notesScopeKey
+            ? nativeChatSentNotesNumberMax(readNativeChatComposerDraft(notesScopeKey).text)
+            : 0)
+        }
         // Notes go to a chat's message box: a chip outside one (an item comment, the browser's
         // annotation strip) only views. Without its clean original a marked image can only be
         // viewed too: new marks would land on old ones.

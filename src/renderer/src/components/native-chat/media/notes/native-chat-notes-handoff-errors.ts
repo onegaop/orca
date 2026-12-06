@@ -1,8 +1,36 @@
 // Why handing notes off failed, and what the viewer says for each; the words stay in the viewer.
 
 import type { Translate } from '@/i18n/use-translate'
+import {
+  nativeChatNotesCloseBlockedText,
+  type NativeChatNotesBlocked
+} from './native-chat-notes-reasons'
 
-/** Storage refused the notes: they are only in this window's memory. */
+/** The frame to draw on is over the size notes are drawn on (a video frame can be). */
+export class NativeChatNotesTooLargeError extends Error {
+  constructor() {
+    super('The image is too large to draw notes on.')
+  }
+}
+
+/** The message box stopped taking notes while they were being added; nothing was kept there. */
+export class NativeChatNotesBlockedError extends Error {
+  constructor(readonly blocked: Exclude<NativeChatNotesBlocked, null>) {
+    super(`The message box can't take notes now (${blocked}).`)
+  }
+}
+
+/** What Close says when handing the notes off failed, beside Discard: short, so a refused image
+ *  reads as not added. */
+export function nativeChatNotesCloseErrorText(t: Translate, error: unknown): string {
+  if (error instanceof NativeChatNotesBlockedError) {
+    return nativeChatNotesCloseBlockedText(t, error.blocked)
+  }
+  return error instanceof NativeChatNotesTooLargeError
+    ? t('components.native-chat.notes.closeTooLarge', 'Too large to draw notes on.')
+    : t('components.native-chat.notes.closeFailed', 'Couldn’t add the marked image.')
+}
+
 export class NativeChatNotesUnsavedError extends Error {
   constructor() {
     super('The notes could not be saved.')
@@ -24,11 +52,6 @@ export class NativeChatNotesAlreadyAddedError extends Error {
 }
 
 /** The media grew past what notes are drawn on since they were made (a held image changed). */
-export class NativeChatNotesTooLargeError extends Error {
-  constructor() {
-    super('The image is too large to draw notes on.')
-  }
-}
 
 /** Another viewer still has the chip these notes would replace open for editing. */
 export class NativeChatNotesEditedElsewhereError extends Error {

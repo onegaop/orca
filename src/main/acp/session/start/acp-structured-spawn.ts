@@ -180,8 +180,9 @@ export async function spawnAcpStructuredConnection(input: {
               const authSignature = spawning.antigravityChatAuth
                 ? JSON.stringify(spawning.antigravityChatAuth)
                 : undefined
-              const stripArgs =
-                typeof spec.sharedServer === 'object' ? spec.sharedServer.stripArgs : undefined
+              const sharedServerConfig =
+                typeof spec.sharedServer === 'object' ? spec.sharedServer : undefined
+              const stripArgs = sharedServerConfig?.stripArgs
               let pendingRefresh: Promise<unknown> | null = null
               const refreshTracker = {
                 set: (run: Promise<unknown> | null) => {
@@ -196,6 +197,8 @@ export async function spawnAcpStructuredConnection(input: {
                   credentialStoreKey: acpSpawnWindowKey(accountHome),
                   prefixArgs: spawning.prefixArgs,
                   stripArgs,
+                  resolveArgs: sharedServerConfig?.resolveArgs,
+                  isolatedCwd: sharedServerConfig?.isolatedCwd,
                   options: connectionOptions,
                   version: spawning.version,
                   accountKey,

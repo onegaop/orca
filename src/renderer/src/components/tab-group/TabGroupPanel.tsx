@@ -109,6 +109,8 @@ export function createTabGroupBodyStateSelector(): (
   }
 }
 
+export type TabGroupPanelTabStrip = 'attached' | 'external'
+
 export default function TabGroupPanel({
   groupId,
   worktreeId,
@@ -116,6 +118,8 @@ export default function TabGroupPanel({
   isFocused,
   hasSplitGroups,
   hostChrome,
+  isTopEdge = true,
+  tabStrip = 'attached',
   markdownAnnotationsEnabled = true,
   touchesTopRight,
   reserveClosedExplorerToggleSpace,
@@ -129,6 +133,8 @@ export default function TabGroupPanel({
   isFocused: boolean
   hasSplitGroups: boolean
   hostChrome: TabGroupHostChrome
+  isTopEdge?: boolean
+  tabStrip?: TabGroupPanelTabStrip
   /** Off for scratch workspaces (the floating panel) whose markdown is not a review surface. */
   markdownAnnotationsEnabled?: boolean
   touchesTopRight: boolean
@@ -147,13 +153,14 @@ export default function TabGroupPanel({
   } = useAppStore((state) => selectBodyState(state, worktreeId, groupId))
   // Keep the strip mounted only while visible or while its quick-command dialog is open.
   const quickCommandEditorOpen = useIsQuickCommandEditorOpen(worktreeId)
-  const mountAttachedStrip = isVisible || quickCommandEditorOpen
+  const mountAttachedStrip = tabStrip === 'attached' && (isVisible || quickCommandEditorOpen)
   const verticalTabs = useTabStripPosition() === 'left' && hostChrome.kind === 'main-window'
   const stripProps = {
     groupId,
     worktreeId,
     isFocused,
     hasSplitGroups,
+    isTopEdge,
     reserveClosedExplorerToggleSpace,
     reserveCollapsedSidebarHeaderSpace,
     hoveredTabInsertion,
@@ -246,10 +253,13 @@ export default function TabGroupPanel({
       onFocusCapture={focusGroup}
     >
       {/* Each visible split needs its own strip; hidden workspaces keep only a height-preserving spacer so body overlay anchors stay exact with zero strip subscriptions. */}
-      {mountAttachedStrip ? (
+      {tabStrip !== 'attached' ? null : mountAttachedStrip ? (
         <TabGroupHeaderStrip {...stripProps} />
       ) : (
-        <div className="h-(--app-header-height) shrink-0" aria-hidden="true" />
+        <div
+          className={`shrink-0 ${isTopEdge ? 'h-(--app-header-height)' : 'h-(--split-tab-strip-height)'}`}
+          aria-hidden="true"
+        />
       )}
 
       {bot?.paused ? <BotPausedBanner bot={bot} /> : null}

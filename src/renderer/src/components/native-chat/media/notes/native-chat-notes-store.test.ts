@@ -36,7 +36,8 @@ import {
 } from './native-chat-notes-notice'
 import { act, renderHook } from '@testing-library/react'
 import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
-import { attachNativeChatNotes, queueNativeChatMediaWork } from './native-chat-notes-handoff'
+import { attachNativeChatNotes } from './native-chat-saved-notes-handoff'
+import { queueNativeChatMediaWork } from './native-chat-notes-handoff'
 import { nativeChatSentNotesNumberMax, type NativeChatMediaNote } from './native-chat-media-notes'
 
 vi.mock('./native-chat-media-notes-draw', () => ({

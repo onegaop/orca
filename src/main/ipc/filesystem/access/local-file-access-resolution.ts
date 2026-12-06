@@ -1,8 +1,8 @@
-import { homedir } from 'node:os'
 import { dirname, isAbsolute, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { RuntimeStore } from '../../../runtime/construction/runtime-store-contract'
 import type { LocalFileAccess } from '../../../../shared/file-access/local-file-access'
+import { resolveUserNamedLocalPath } from './user-named-local-path'
 import {
   PATH_ACCESS_DENIED_MESSAGE,
   resolveAuthorizedPath,
@@ -10,8 +10,12 @@ import {
 } from './filesystem-auth'
 import { isDescendantOrEqual } from '../../../filesystem/local-file-io/filesystem-path-containment'
 import { getFloatingWorkspaceFileRoots } from '../../worktrees/floating-workspace-directory'
-import { isDeviceNamespacePath, isNetworkSharePath } from './automatic-load-path-text'
-import { isWindowsReservedDeviceName } from '../../../filesystem/windows-entry-name'
+import {
+  expandHomeRelativePath,
+  isRefusedAutomaticLoadPath,
+  isHomeRelativePath,
+  isNetworkSharePath
+} from './automatic-load-path-text'
 import { NOT_A_REGULAR_FILE_MESSAGE } from '../../../filesystem/local-file-io/local-regular-file-read'
 import { isChatImageTarget } from './chat-image-target'
 import {
@@ -20,8 +24,6 @@ import {
 } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { resolveProjectFolderLinkPath } from '../../shell/project-folder-link-path'
 
-const USER_FILE_NEEDS_ABSOLUTE_PATH_MESSAGE =
-  'Access denied: a file opened by name needs an absolute path.'
 const USER_FILE_ACCESS: LocalFileAccess = { kind: 'user-file' }
 
 const CHAT_IMAGE_TYPE_MESSAGE = 'Access denied: a chat can only show local image files.'
@@ -37,31 +39,6 @@ export async function resolveDesktopAuthorizedPath(
   })
 }
 
-function isHomeRelativePath(targetPath: string): boolean {
-  return targetPath.startsWith('~/') || targetPath.startsWith('~\\')
-}
-
-function expandHomeRelativePath(targetPath: string): string {
-  // Strip repeated leading separators so `~//notes.txt` never causes path.resolve to drop homedir().
-  const suffix = targetPath.slice(2).replace(/^[\\/]+/, '')
-  return resolve(homedir(), suffix)
-}
-
-/** User-named absolute or home-relative paths require no root and grant no persistent access. */
-function resolveUserNamedLocalPath(targetPath: string): string {
-  if (typeof targetPath !== 'string') {
-    throw new Error(USER_FILE_NEEDS_ABSOLUTE_PATH_MESSAGE)
-  }
-  if (isHomeRelativePath(targetPath)) {
-    return expandHomeRelativePath(targetPath)
-  }
-  // Reject raw relative and drive-relative paths before resolve can anchor them to main's cwd.
-  if (!isAbsolute(targetPath)) {
-    throw new Error(USER_FILE_NEEDS_ABSOLUTE_PATH_MESSAGE)
-  }
-  return resolve(targetPath)
-}
-
 /** Require an existing regular user-named file; project paths retain normal canonicalization. */
 export async function resolveUserNamedRegularFile(
   targetPath: string,
@@ -72,11 +49,6 @@ export async function resolveUserNamedRegularFile(
     throw new Error(NOT_A_REGULAR_FILE_MESSAGE)
   }
   return filePath
-}
-
-// Resolve path text first because devices can hide behind dot and parent segments.
-function isRefusedAutomaticLoadPath(filePath: string): boolean {
-  return isDeviceNamespacePath(filePath) || isWindowsReservedDeviceName(filePath)
 }
 
 /** Allow document-local resources; reject outside-folder or network paths before filesystem access and contain symlink targets. */
@@ -227,7 +199,7 @@ function declaredKindRule(
     case 'user-file':
       // Only the opened document itself receives rename access; listings need a project folder link.
       return operation !== 'import-into' && operation !== 'list'
-        ? async (targetPath) => resolveUserNamedLocalPath(targetPath)
+        ? async (targetPath) => resolveUserNamedLocalPath(targetPath, store)
         : undefined
     case 'document-resource':
       return operation === 'read'

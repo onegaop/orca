@@ -1590,6 +1590,20 @@
         "conflictingOverrides": "Benutzerdefinierte Tastenkürzel mit Konflikten wurden ignoriert: {{actions}}.",
         "readFailed": "Tastenbelegungsdatei konnte nicht gelesen werden: {{reason}}"
       },
+      "groups": {
+        "bots": "Bots",
+        "agents": "Agenten",
+        "browser": "Browser",
+        "chat": "Chat",
+        "editors": "Editoren",
+        "fileExplorer": "Datei-Explorer",
+        "global": "Global",
+        "quickCommands": "Schnellbefehle",
+        "settings": "Einstellungen",
+        "tabNavigation": "Tab-Navigation",
+        "tabs": "Tabs",
+        "terminalPanes": "Terminal-Bereiche"
+      },
       "actions": {
         "tab": {
           "newAgentNamed": "Neuer {{agent}}-Tab",
@@ -1602,20 +1616,7 @@
         "conflicts": "Konflikte"
       },
       "conflict": "{{binding}} steht in Konflikt mit {{titles}}.",
-      "groups": {
-        "agents": "Agenten",
-        "browser": "Browser",
-        "chat": "Chat",
-        "editors": "Editoren",
-        "fileExplorer": "Datei-Explorer",
-        "global": "Global",
-        "quickCommands": "Schnellbefehle",
-        "settings": "Einstellungen",
-        "tabNavigation": "Tab-Navigation",
-        "tabs": "Tabs",
-        "terminalPanes": "Terminal-Bereiche",
-        "bots": "Bots"
-      }
+      "dashboardOff": "Dashboard ist aus"
     },
     "ssh": {
       "status": {
@@ -9615,9 +9616,6 @@
           "515baa0f5c": "Bildschirmaufnahme"
         },
         "ExperimentalPane": {
-          "a20d5ea365": "Die Hervorhebung eines Bereichs bleibt nach einem Terminal-Signalton oder dem Abschluss eines Agenten bis zur nächsten Interaktion mit diesem Bereich sichtbar. Experimentell, während das Signal abgestimmt wird.",
-          "ec897e8d89": "Terminal-Hervorhebung",
-          "88b7613afb": "Dauerhafte Bereichshervorhebung bei Terminal-Signaltönen und beim Abschluss von Agentenaufgaben.",
           "agentHibernation": {
             "copy": "Stoppt inaktive Agenten-Terminals im Hintergrund nach der festgelegten Inaktivitätsdauer und setzt unterstützte Sitzungen beim erneuten Öffnen fort. Der Agenten-Ruhezustand bewahrt die Startoptionen von Agenten, die durch Orca gestartet wurden. Manuell gestartete Agenten werden möglicherweise mit den aktuellen Orca-Standardeinstellungen fortgesetzt. Experimentell, während das Sicherheitsmodell abgestimmt wird.",
             "description": "Stoppt inaktive Agenten-Terminals im Hintergrund nach der festgelegten Inaktivitätsdauer und setzt unterstützte Sitzungen beim erneuten Öffnen fort.",
@@ -9659,17 +9657,17 @@
             "title": "Kartenstil",
             "classic": "Klassisch"
           },
-          "appRail": {
-            "title": "App-Leiste",
-            "description": "Symbolleiste am linken Rand zum Wechseln zwischen Arbeitsbereichen und anderen Seiten.",
-            "copy": "Fügt links neben der Liste der Arbeitsbereiche eine Symbolleiste hinzu. Arbeitsbereiche, Einstellungen und Hilfe wandern dorthin, und sie bleibt sichtbar, wenn die Liste eingeklappt ist.",
-            "toggleLabel": "App-Leiste ein-/ausblenden"
-          },
           "sharedCodexServers": {
             "title": "Gemeinsame Codex-Server",
             "description": "Codex-Chats mit derselben Einrichtung teilen sich einen Hintergrundprozess, statt pro Chat einen zu starten.",
             "copy": "Verbraucht weniger Speicher und startet neue Chats schneller. Stürzt ein gemeinsamer Prozess ab, verbinden sich alle seine Chats neu. Gilt für Chats auf diesem Computer, die nach der Änderung gestartet werden; Remote- und WSL-Hosts behalten einen Prozess pro Chat.",
             "toggleLabel": "Gemeinsame Codex-Server umschalten"
+          },
+          "appRail": {
+            "title": "App-Leiste",
+            "description": "Symbolleiste am linken Rand zum Wechseln zwischen Arbeitsbereichen und anderen Seiten.",
+            "copy": "Fügt links neben der Liste der Arbeitsbereiche eine Symbolleiste hinzu. Arbeitsbereiche, Einstellungen und Hilfe wandern dorthin, und sie bleibt sichtbar, wenn die Liste eingeklappt ist.",
+            "toggleLabel": "App-Leiste ein-/ausblenden"
           }
         },
         "FloatingWorkspacePane": {
@@ -10885,7 +10883,6 @@
           "4415beb958": "deaktiviert",
           "4e7d41a9f0": "aktiviert",
           "dimUnfocusedPanes": "Bereiche ohne Fokus abdunkeln.",
-          "kitty_import": "Aus Kitty importieren",
           "4adb9364f4": "Cursor-Form",
           "4d8b35c479": "Deckkraft inaktiver Bereiche",
           "55c3f22e7c": "Cursor-Deckkraft",
@@ -10894,7 +10891,10 @@
           "d9c0df9673": "Zeilenhöhe",
           "bb4ac88514": "Schriftstärke",
           "5ae74b7796": "Terminaltypografie",
-          "a157b95a08": "Schriftfamilie"
+          "a157b95a08": "Schriftfamilie",
+          "kitty_import": "Aus Kitty importieren",
+          "a14a427ae4": "Stärke der Trennlinie zwischen Bereichen.",
+          "835aad4f9d": "Trennlinienstärke"
         },
         "TerminalAdvancedTypographyControls": {
           "0e0d1ee15a": "Unabhängig von der Schriftstärke anpassen. Einige Schriftarten ordnen mehrere Werte demselben Schriftschnitt zu. Falls Fettschrift unverändert aussieht, die Schriftstärke verringern oder eine andere Schriftart auswählen.",
@@ -11021,15 +11021,20 @@
           "match_dark_mode": "An dunklen Modus angleichen",
           "light_preview_description": "Zeigt das tatsächlich verwendete Erscheinungsbild des Terminals im hellen Modus.",
           "dark_preview_description": "Zeigt das tatsächlich verwendete Erscheinungsbild des Terminals im dunklen Modus.",
-          "deleted_imported_theme": "„{{value0}}“ gelöscht",
-          "undo": "Rückgängig",
           "3ebb499929": "Vorschau des dunklen Modus",
           "2a11e028ff": "Vorschau des hellen Modus",
           "a39d64fe4a": "Terminal-Designs",
           "2318e07c68": "Designmodus",
           "3d91303d0d": "Helles Design",
           "44a006ab99": "Dunkles Design",
-          "match_dark_mode_theme_description": "Terminal-Design des dunklen Modus auch im hellen Modus verwenden."
+          "deleted_imported_theme": "„{{value0}}“ gelöscht",
+          "undo": "Rückgängig",
+          "5e0c24b5c8": "Legt die Trennlinie zwischen Bereichen im hellen Modus fest.",
+          "cbe56a0f79": "Legt die Trennlinie zwischen Bereichen im dunklen Modus fest.",
+          "match_dark_mode_description": "Terminal-Design und Trennlinienfarbe des dunklen Modus auch im hellen Modus verwenden.",
+          "match_dark_mode_theme_description": "Terminal-Design des dunklen Modus auch im hellen Modus verwenden.",
+          "43afde3df7": "Trennlinienfarbe im hellen Modus",
+          "3a05b51211": "Trennlinienfarbe im dunklen Modus"
         },
         "TerminalWindowSection": {
           "1705318506": "ANSI-Farbe Magenta",
@@ -11792,17 +11797,6 @@
         "experimental": {
           "search": {
             "0d24759f14": "experimentell",
-            "7b79081695": "ungelesen",
-            "f10d307468": "Abschluss",
-            "5f067ba0f9": "Agent",
-            "7695fd30e9": "Benachrichtigung",
-            "8facf10138": "Glocke",
-            "edc49480a1": "Bereich",
-            "268e99d957": "Hervorhebung",
-            "01567f19ca": "Aufmerksamkeit",
-            "9bb3bd5098": "Terminal",
-            "11877246fc": "Dauerhafte Bereichshervorhebung bei Terminal-Signaltönen und beim Abschluss von Agentenaufgaben.",
-            "9e4ddf776d": "Terminal-Hervorhebung",
             "agentHibernation": {
               "agent": "Agent",
               "agents": "Agenten",
@@ -11841,6 +11835,12 @@
               "worktrees": "Worktrees",
               "eaf17a7214": "Agenten-Dashboard"
             },
+            "sharedCodexServers": {
+              "title": "Gemeinsame Codex-Server",
+              "description": "Codex-Chats mit derselben Einrichtung teilen sich einen Hintergrundprozess, statt pro Chat einen zu starten.",
+              "codex": "codex",
+              "memory": "Speicher"
+            },
             "worktreeCardStyle": {
               "title": "Kartenstil",
               "description": "Lege fest, wie Arbeitsbereichskarten in der Seitenleiste aussehen."
@@ -11852,12 +11852,6 @@
               "navigation": "Navigation",
               "sidebar": "Seitenleiste",
               "icons": "Symbole"
-            },
-            "sharedCodexServers": {
-              "title": "Gemeinsame Codex-Server",
-              "description": "Codex-Chats mit derselben Einrichtung teilen sich einen Hintergrundprozess, statt pro Chat einen zu starten.",
-              "codex": "codex",
-              "memory": "Speicher"
             }
           }
         },
@@ -12874,8 +12868,6 @@
             "ddd5efe113": "Shell",
             "3de504994c": "Shell und Argumente für neue lokale interaktive Terminal-Bereiche",
             "1733ccd3e9": "Terminal-Shell",
-            "kitty_import": "Aus Kitty importieren",
-            "kitty_import_description": "Einmaliger Import unterstützter Einstellungen aus kitty.conf.",
             "10344a316c": "Worttrennzeichen",
             "b1061a2826": "GPU-Beschleunigung",
             "8afdce471f": "Schriftgröße",
@@ -12896,7 +12888,17 @@
             "e4d3288a81": "Helles Design",
             "3fdccf0277": "Vertikaler Innenabstand",
             "651c993c32": "Schriftfamilie",
-            "64f6b4fdf6": "Fokus folgt der Maus"
+            "64f6b4fdf6": "Fokus folgt der Maus",
+            "kitty_import": "Aus Kitty importieren",
+            "kitty_import_description": "Einmaliger Import unterstützter Einstellungen aus kitty.conf.",
+            "781f49d942": "Trennlinie",
+            "77d9f9cd55": "Legt die Trennlinie zwischen Bereichen im hellen Modus fest.",
+            "9c32726f47": "Legt die Trennlinie zwischen Bereichen im dunklen Modus fest.",
+            "f637a7dee9": "Stärke",
+            "e58d4040d0": "Stärke der Trennlinie zwischen Bereichen.",
+            "9ae234eae2": "Trennlinienstärke",
+            "88f3d1cec0": "Trennlinienfarbe im dunklen Modus",
+            "18a9f63aff": "Trennlinienfarbe im hellen Modus"
           },
           "windows": {
             "search": {
@@ -14930,11 +14932,10 @@
           "noOtherAccess": "Kein weiterer Zugriff",
           "replacesShortcut": "{{value0}} ({{value1}}) ersetzt dein Tastenkürzel für {{value2}}.",
           "updatesKeepApproval": "Updates fragen nur bei neuem Zugriff erneut",
-          "fullAccessUpdates": "Updates können den Code ohne Nachfrage ändern",
           "editsFileTypes": "Öffnet und bearbeitet {{value0}}-Dateien in Orca. Es kann die geöffneten Dateien lesen.",
-          "replacesAction": "{{value0}} wird anstelle von Orcas {{value1}} ausgeführt. Du kannst das auf der Plugin-Seite wieder umstellen.",
           "install": "Installieren und aktivieren",
-          "keepOff": "Ausgeschaltet lassen"
+          "keepOff": "Ausgeschaltet lassen",
+          "replacesAction": "{{value0}} wird anstelle von Orcas {{value1}} ausgeführt. Du kannst das auf der Plugin-Seite wieder umstellen."
         },
         "PluginListEmptyStates": {
           "noFilterMatches": "Keine Plugins entsprechen diesen Filtern",
@@ -17021,7 +17022,8 @@
           "16a9f0446a": "Keine Ghostty-Einstellungen zum Importieren gefunden",
           "ad19e5c916": "Wird importiert…",
           "906c4373fe": "Einstellungen",
-          "moreTerminalOptions": "Weitere Terminaloptionen für Schriftart, Cursor und Farbpalette unter <settings>Einstellungen → Terminal</settings>"
+          "moreTerminalOptions": "Weitere Terminaloptionen für Schriftart, Cursor und Farbpalette unter <settings>Einstellungen → Terminal</settings>",
+          "8ca01945f2": "Trennlinien"
         },
         "use": {
           "onboarding": {
@@ -22314,7 +22316,8 @@
         "showLessRows": "Weniger anzeigen",
         "moreRows": "+{{value0}} weitere",
         "tooLongToSave": "Zu lang zum Speichern. Den Text kürzen.",
-        "tooLongToSaveQuoted": "Zu lang zum Speichern. Den Text kürzen oder das Zitat entfernen."
+        "tooLongToSaveQuoted": "Zu lang zum Speichern. Den Text kürzen oder das Zitat entfernen.",
+        "sendAll": "Alle senden"
       },
       "thought": "Gedanke",
       "thoughtForDuration": "{{duration}} nachgedacht",
@@ -22569,10 +22572,13 @@
       "settings": "Chat-Einstellungen",
       "textAttachmentPreview": {
         "copiedContents": "Kopierter Inhalt",
-        "textAttachment": "Textanhang",
-        "byteSize": "{{size}} Bytes",
         "copyContents": "Inhalt kopieren",
         "saveFile": "Datei speichern",
+        "tooLargeToCopy": "Zu groß zum Kopieren",
+        "moreActions": "Weitere Aktionen",
+        "openInOrcaBrowser": "Im Orca-Browser öffnen",
+        "openInSystemBrowser": "Im System-Browser öffnen",
+        "openInEditor": "Im Editor öffnen",
         "copyTooLarge": "Diese Datei ist zu groß zum Kopieren. Speichere sie stattdessen.",
         "exportError": "Anhang konnte nicht exportiert werden. Versuche es erneut.",
         "unreadableReply": "Antwort zum Anhang ist nicht lesbar. Versuche es erneut.",
@@ -22966,7 +22972,10 @@
         "gcloudProject": "Projekt {{project}}",
         "otherWaysMenu": "Andere Anmeldemöglichkeiten…",
         "useGcloudLogin": "Deine gcloud-Anmeldung verwenden",
-        "otherWaysLabel": "Andere Anmeldemöglichkeiten"
+        "otherWaysLabel": "Andere Anmeldemöglichkeiten",
+        "useGateway": "Konfiguriertes Gateway verwenden",
+        "gatewayFound": "Für Antigravity auf diesem Host konfiguriert",
+        "askGateway": "Stattdessen das konfigurierte Antigravity-Gateway verwenden?"
       },
       "pairedServerAsk": {
         "always": "{{server}} immer zulassen",
@@ -23253,19 +23262,13 @@
       },
       "notes": {
         "add": "Hinzufügen",
-        "addFirst": "Notiz {{number}} erst hinzufügen oder verwerfen",
         "addNote": "Notiz hinzufügen",
-        "addedToMessage_one": "{{count}} Notiz zu deiner Nachricht hinzugefügt",
-        "addedToMessage_other": "{{count}} Notizen zu deiner Nachricht hinzugefügt",
         "annotate": "Kommentieren",
         "annotateUnavailable": "Auf diesem Bild können keine Notizen gezeichnet werden.",
         "atTime": "bei {{time}}",
-        "chipCount_one": "{{count}} Notiz",
-        "chipCount_other": "{{count}} Notizen",
         "clear": "Leeren",
         "close": "Schließen",
         "closeEditor": "Editor schließen",
-        "commandHeld": "Dein Nachrichtenfeld enthält einen Befehl. Sende oder leere ihn zuerst.",
         "copied": "Als PNG kopiert",
         "copy": "Bild kopieren",
         "discard": "Verwerfen",
@@ -23273,55 +23276,72 @@
         "done": "Fertig",
         "download": "Herunterladen",
         "editNote": "Notiz {{number}} bearbeiten: {{text}}",
-        "editing": "Wird bearbeitet…",
-        "editingQueued": "Bearbeite zuerst die Nachricht in der Warteschlange fertig.",
         "emptyBox": "Ziehen, um einen Bereich zu markieren",
         "emptyPin": "Klicken, um eine Stelle zu markieren",
         "fit": "Einpassen",
-        "frameLimit": "Höchstens 8 Videobilder pro Nachricht. Sende diese Notizen zuerst oder füge die Notiz zu einem Zeitpunkt hinzu, der schon Notizen hat.",
+        "frameLimit": "Höchstens 8 Videobilder pro Nachricht. Schließe zuerst, um diese Notizen hinzuzufügen, oder füge die Notiz zu einem Zeitpunkt hinzu, der schon Notizen hat.",
         "hide": "Notizen ausblenden",
         "hint": "Klicken für eine Markierung, ziehen für einen Rahmen",
         "imageIndex": "{{index}} / {{total}}",
-        "includesMessage": "Enthält deine Nachricht",
         "keepEditing": "Weiter bearbeiten",
-        "kept": "Notizen behalten",
-        "keptWithImage": "Notizen bei {{name}} behalten. Dein Nachrichtenfeld enthält einen Befehl.",
         "markLabel": "Notiz {{number}}: {{text}}",
         "markUnadded": "Notiz {{number}}, noch nicht hinzugefügt",
         "mediaLabel": "Medium. Klicke, um eine Stelle zu markieren, oder ziehe, um einen Bereich zu umrahmen; Eingabe markiert die Mitte.",
         "newNote": "Neue Notiz",
-        "noMessageBox": "Das Nachrichtenfeld dieses Chats ist gerade nicht verfügbar.",
         "notAdded": "Notiz {{number}} ist noch nicht hinzugefügt.",
         "notSaved": "Deine Änderung an Notiz {{number}} ist nicht gespeichert.",
         "noteNumber": "Notiz {{number}}",
-        "notesRemoved_one": "{{count}} Notiz entfernt",
-        "notesRemoved_other": "{{count}} Notizen entfernt",
         "placeholder": "Notiz hinzufügen",
-        "prepareFailed": "Das markierte Bild konnte nicht vorbereitet werden. Deine Notizen sind noch da.",
-        "preparing": "Wird vorbereitet…",
         "remove": "Entfernen",
         "removeNote": "Notiz {{number}} entfernen",
         "removed_one": "{{count}} entfernt",
         "removed_other": "{{count}} entfernt",
         "save": "Speichern",
-        "send": "Senden",
-        "sendLabel_one": "{{count}} Notiz an diesen Chat senden",
-        "sendLabel_other": "{{count}} Notizen an diesen Chat senden",
         "showNotes_one": "Notizen anzeigen ({{count}})",
         "showNotes_other": "Notizen anzeigen ({{count}})",
-        "stepBlocked": "Sende oder schließe die Notizen, um zwischen Bildern zu wechseln",
+        "stepBlocked": "Schließe oder leere die Notizen, um zwischen Bildern zu wechseln",
         "title": "Notizen",
         "undo": "Rückgängig",
         "zoom": "Zoom",
         "zoomIn": "Vergrößern",
         "zoomOut": "Verkleinern",
+        "annotateTooLarge": "Dieses Bild ist zu groß, um Notizen darauf zu zeichnen (über 33 Megapixel).",
+        "imageNotReady": "Das Bild ist noch nicht bereit.",
+        "closeNoMessageBox": "Kein Nachrichtenfeld.",
+        "closeNoImages": "Chat nimmt keine Bilder an.",
+        "closeEditingQueued": "Beende zuerst die Bearbeitung.",
+        "closeGoal": "Ein Ziel nimmt keine Bilder an.",
+        "closeCommand": "Befehl im Nachrichtenfeld.",
+        "closeFailed": "Bild nicht hinzugefügt.",
+        "closeTooLarge": "Zu groß für Notizen.",
+        "goneNotAdded": "Die Notizen zu {{name}} wurden nicht hinzugefügt.",
+        "closeAdds": "Wird beim Schließen zu deiner Nachricht hinzugefügt",
+        "closeAndAdd": "Schließen und Notizen zur Nachricht hinzufügen",
+        "addFirst": "Notiz {{number}} erst hinzufügen oder verwerfen",
+        "addedToMessage_one": "{{count}} Notiz zu deiner Nachricht hinzugefügt",
+        "addedToMessage_other": "{{count}} Notizen zu deiner Nachricht hinzugefügt",
+        "chipCount_one": "{{count}} Notiz",
+        "chipCount_other": "{{count}} Notizen",
+        "commandHeld": "Dein Nachrichtenfeld enthält einen Befehl. Sende oder leere ihn zuerst.",
+        "editing": "Wird bearbeitet…",
+        "editingQueued": "Bearbeite zuerst die Nachricht in der Warteschlange fertig.",
+        "includesMessage": "Enthält deine Nachricht",
+        "kept": "Notizen behalten",
+        "keptWithImage": "Notizen bei {{name}} behalten. Dein Nachrichtenfeld enthält einen Befehl.",
+        "noMessageBox": "Das Nachrichtenfeld dieses Chats ist gerade nicht verfügbar.",
+        "notesRemoved_one": "{{count}} Notiz entfernt",
+        "notesRemoved_other": "{{count}} Notizen entfernt",
+        "prepareFailed": "Das markierte Bild konnte nicht vorbereitet werden. Deine Notizen sind noch da.",
+        "preparing": "Wird vorbereitet…",
+        "send": "Senden",
+        "sendLabel_one": "{{count}} Notiz an diesen Chat senden",
+        "sendLabel_other": "{{count}} Notizen an diesen Chat senden",
         "saveFailed": "Deine Notizen konnten nicht gespeichert werden. Sie sind noch da.",
         "imageChanged": "Dieses Bild ist nicht mehr im Nachrichtenfeld. Deine Notizen sind noch da.",
         "goalHeld": "Dein Nachrichtenfeld legt gerade ein Ziel fest, das keine Bilder enthalten kann. Schließe es zuerst ab oder verlasse es.",
         "keptNoMessageBox": "Notizen bei {{name}} behalten. Das Nachrichtenfeld dieses Chats ist gerade nicht verfügbar.",
         "keptWhileEditing": "Notizen bei {{name}} behalten. Bearbeite die Nachricht in der Warteschlange fertig, um sie hinzuzufügen.",
         "keptWhileGoal": "Notizen bei {{name}} behalten. Dein Nachrichtenfeld legt gerade ein Ziel fest.",
-        "annotateTooLarge": "Dieses Bild ist zu groß, um Notizen darauf zu zeichnen (über 33 Megapixel).",
         "sendWhileEditing": "Schließe das Bild, dessen Notizen du bearbeitest, und sende dann.",
         "undoUnsaved": "Rückgängig nicht möglich: Die früheren Notizen konnten nicht gespeichert werden. Diese bleiben in deiner Nachricht.",
         "undoRemoveFailed": "Das Bild konnte nicht mit seinen Notizen zurückgelegt werden. Versuche „Rückgängig“ erneut.",
@@ -25921,7 +25941,9 @@
       "openSwitcherAria": "Antigravity-Details und Kontowechsler öffnen",
       "lastReadAgo": "Zuletzt gelesen {{time}}",
       "notReadYet": "Noch nicht gelesen",
-      "notReadYetHint": "Wird aktualisiert, wenn dieses Konto aktiv ist"
+      "notReadYetHint": "Wird aktualisiert, wenn dieses Konto aktiv ist",
+      "gateway": "Konfiguriertes Gateway",
+      "gatewayOption": "Dein konfiguriertes Antigravity-Gateway"
     },
     "claude": {
       "added": "Konto hinzugefügt. Das Konto auswählen, um es beim nächsten Start von Claude zu verwenden.",
@@ -26060,6 +26082,12 @@
       "cancel": "Abbrechen",
       "save": "Speichern",
       "unsupportedHost": "Aktualisiere Orca auf {{host}}, um diese Einstellung dort zu ändern."
+    },
+    "order": {
+      "handle": "{{account}} neu anordnen",
+      "moveDown": "Nach unten verschieben",
+      "moveUp": "Nach oben verschieben",
+      "saveFailed": "Die Kontoreihenfolge konnte nicht gespeichert werden"
     }
   },
   "fileSearch": {
@@ -31347,5 +31375,19 @@
     "toDo": "Offen",
     "rowCount_one": "{{count}} Eintrag",
     "rowCount_other": "{{count}} Einträge"
+  },
+  "queueBatch": {
+    "changed": "Die Warteschlange hat sich geändert. Prüfe die aktuellen Nachrichten und versuche es erneut.",
+    "command": "Slash-Befehle in der Warteschlange müssen einzeln gesendet werden.",
+    "editing": "Schließe die Bearbeitung der Nachricht in der Warteschlange ab, bevor du die Warteschlange sendest.",
+    "held": "Eine Nachricht in der Warteschlange wurde zurückgehalten und muss einzeln gesendet werden.",
+    "incomplete": "Die gesamte Warteschlange muss geladen sein, um alle Nachrichten zu senden.",
+    "limits": "Die Nachrichten in der Warteschlange überschreiten die Grenzen für eine einzelne Nachricht.",
+    "prompt": "Beantworte die offene Anfrage, bevor du die Warteschlange sendest.",
+    "separate": "Eine Nachricht in der Warteschlange muss separat zugestellt werden.",
+    "settings": "Die Nachrichten in der Warteschlange verwenden unterschiedliche Einstellungen.",
+    "stopping": "Warte, bis der Agent gestoppt ist, bevor du die Warteschlange sendest.",
+    "unavailable": "Warte, bis die Unterhaltung bereit ist, bevor du die Warteschlange sendest.",
+    "working": "Warte, bis der Agent fertig ist, bevor du die Warteschlange sendest."
   }
 }

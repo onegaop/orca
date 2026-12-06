@@ -1,3 +1,4 @@
+import { RightSidebarSideHeader } from './RightSidebarSideHeader'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSharedBotPendingBot } from '@/lib/shared-bot-pending-open'
 import { RightSidebarPendingBotChats } from './RightSidebarPendingBotChats'
@@ -328,6 +329,7 @@ function RightSidebarInner(): React.JSX.Element {
     >
       <div
         ref={containerRef}
+        data-right-sidebar-open={rightSidebarOpen ? '' : undefined}
         className={cn(
           'relative flex-shrink-0 flex flex-row',
           // Allow the open resize handle to overflow; at width zero, clip mounted content and icons.
@@ -342,13 +344,10 @@ function RightSidebarInner(): React.JSX.Element {
           {activityBarPosition === 'top' ? (
             <RightSidebarTopActivityBar {...topActivityBarProps} />
           ) : (
-            /* The 40px activity bar absorbs part of the 138px window-control overlay; inset the header by the remaining 98px. */
-            <div className="flex h-(--app-header-height) min-h-(--app-header-height) items-center justify-between px-3 right-sidebar-header-side-inset right-sidebar-header-drag">
-              <span className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-foreground">
-                {orderedItems.find((item) => item.id === effectiveTab)?.title ?? ''}
-              </span>
-              <div className="flex items-center">{closeButton}</div>
-            </div>
+            <RightSidebarSideHeader
+              title={orderedItems.find((item) => item.id === effectiveTab)?.title}
+              closeButton={closeButton}
+            />
           )}
 
           <RightSidebarPanelCard activityBarPosition={activityBarPosition}>

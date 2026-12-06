@@ -844,6 +844,7 @@
         "conflicts": "競合"
       },
       "conflict": "{{binding}} は {{titles}} と競合しています。",
+      "dashboardOff": "ダッシュボードはオフ",
       "groups": {
         "agents": "Agent",
         "browser": "ブラウザ",
@@ -8678,9 +8679,6 @@
           "515baa0f5c": "画面録画"
         },
         "ExperimentalPane": {
-          "a20d5ea365": "ターミナルベルまたは Agent 完了イベントの後、そのペインを操作するまで、ペインレベルのハイライトを表示したままにします。信号を調整しながら実験します。",
-          "ec897e8d89": "ターミナルアテンション",
-          "88b7613afb": "ターミナルベルおよび Agent 完了イベントの永続的なペインのハイライト。",
           "ca2219fe5e": "右下隅に固定された小さなアニメーションのペットを表示します。キャラクター (Claudino、OpenCode、Gremlin) を選択するか、ステータスバーのペットメニューから独自の PNG、APNG、GIF、WebP、JPG、または SVG をアップロードします。この設定を無効にしなくても、同じメニューからいつでも非表示にできます。",
           "dd6f0a1d45": "ペット",
           "0e89a574ae": "右下隅に浮かぶアニメーションのペット。",
@@ -8722,17 +8720,17 @@
             "title": "カードのスタイル",
             "classic": "クラシック"
           },
-          "appRail": {
-            "title": "アプリレール",
-            "description": "ワークスペースや他のページを切り替えるための、左端のアイコンバーです。",
-            "copy": "ワークスペース一覧の左にアイコンバーを追加します。ワークスペース、設定、ヘルプがそこに移動し、一覧を折りたたんでも表示されたままになります。",
-            "toggleLabel": "アプリレールを切り替え"
-          },
           "sharedCodexServers": {
             "title": "共有 Codex サーバー",
             "description": "同じ設定の Codex チャットは、チャットごとにバックグラウンドプロセスを起動する代わりに、1 つのバックグラウンドプロセスを共有します。",
             "copy": "メモリ使用量が減り、新規チャットの起動も速くなります。共有プロセスがクラッシュすると、そのプロセスのすべてのチャットが再接続されます。変更後に開始した、このコンピュータ上のチャットに適用されます。リモートホストと WSL ホストでは、チャットごとに 1 つのプロセスが維持されます。",
             "toggleLabel": "共有 Codex サーバーを切り替える"
+          },
+          "appRail": {
+            "title": "アプリレール",
+            "description": "ワークスペースや他のページを切り替えるための、左端のアイコンバーです。",
+            "copy": "ワークスペース一覧の左にアイコンバーを追加します。ワークスペース、設定、ヘルプがそこに移動し、一覧を折りたたんでも表示されたままになります。",
+            "toggleLabel": "アプリレールを切り替え"
           }
         },
         "FloatingWorkspacePane": {
@@ -9951,7 +9949,9 @@
           "d9c0df9673": "線の高さ",
           "bb4ac88514": "フォントの太さ",
           "5ae74b7796": "ターミナルのタイポグラフィー",
-          "a157b95a08": "フォントファミリー"
+          "a157b95a08": "フォントファミリー",
+          "a14a427ae4": "ペイン分割線の太さ。",
+          "835aad4f9d": "ディバイダーの厚さ"
         },
         "TerminalFontSizeSetting": {
           "9b5252c85a": "ピクセル",
@@ -10082,7 +10082,12 @@
           "2318e07c68": "テーマモード",
           "3d91303d0d": "ライトテーマ",
           "44a006ab99": "ダークテーマ",
-          "match_dark_mode_theme_description": "ライトモードでダークのターミナルテーマを共有します。"
+          "5e0c24b5c8": "ライトモードでのペイン間の分割線を制御します。",
+          "cbe56a0f79": "ダークモードでのペイン間の分割線を制御します。",
+          "match_dark_mode_description": "ライトモードでダークのターミナルテーマとディバイダー色を共有します。",
+          "match_dark_mode_theme_description": "ライトモードでダークのターミナルテーマを共有します。",
+          "43afde3df7": "ライトディバイダーの色",
+          "3a05b51211": "ダークディバイダーカラー"
         },
         "TerminalWindowSection": {
           "1705318506": "ANSIマゼンタ色",
@@ -10845,17 +10850,6 @@
         "experimental": {
           "search": {
             "0d24759f14": "実験的機能",
-            "7b79081695": "未読",
-            "f10d307468": "完了",
-            "5f067ba0f9": "Agent",
-            "7695fd30e9": "通知",
-            "8facf10138": "ベル",
-            "edc49480a1": "ペイン",
-            "268e99d957": "ハイライト",
-            "01567f19ca": "注意",
-            "9bb3bd5098": "ターミナル",
-            "11877246fc": "ターミナルベルおよび Agent 完了イベントの永続的なペインのハイライト。",
-            "9e4ddf776d": "ターミナルアテンション",
             "9af7a518db": "キャラクター",
             "791fefc0b0": "コーナー",
             "65df471ab2": "アニメーション化された",
@@ -10894,6 +10888,12 @@
               "worktrees": "ワークツリー",
               "eaf17a7214": "Agent ダッシュボード"
             },
+            "sharedCodexServers": {
+              "title": "共有 Codex サーバー",
+              "description": "同じ設定の Codex チャットは、チャットごとにバックグラウンドプロセスを起動する代わりに、1 つのバックグラウンドプロセスを共有します。",
+              "codex": "codex",
+              "memory": "メモリ"
+            },
             "worktreeCardStyle": {
               "title": "カードのスタイル",
               "description": "サイドバーでのワークスペースカードの見た目を選択します。"
@@ -10905,12 +10905,6 @@
               "navigation": "ナビゲーション",
               "sidebar": "サイドバー",
               "icons": "アイコン"
-            },
-            "sharedCodexServers": {
-              "title": "共有 Codex サーバー",
-              "description": "同じ設定の Codex チャットは、チャットごとにバックグラウンドプロセスを起動する代わりに、1 つのバックグラウンドプロセスを共有します。",
-              "codex": "codex",
-              "memory": "メモリ"
             }
           }
         },
@@ -11953,7 +11947,15 @@
             "e4d3288a81": "ライトテーマ",
             "3fdccf0277": "垂直パディング",
             "651c993c32": "フォントファミリー",
-            "64f6b4fdf6": "フォーカスはマウスに追従します"
+            "64f6b4fdf6": "フォーカスはマウスに追従します",
+            "781f49d942": "ディバイダー",
+            "77d9f9cd55": "ライトモードでのペイン間の分割線を制御します。",
+            "9c32726f47": "ダークモードでのペイン間の分割線を制御します。",
+            "f637a7dee9": "厚さ",
+            "e58d4040d0": "ペイン分割線の太さ。",
+            "9ae234eae2": "ディバイダーの厚さ",
+            "88f3d1cec0": "ダークディバイダーカラー",
+            "18a9f63aff": "ライトディバイダーの色"
           },
           "windows": {
             "search": {
@@ -14086,7 +14088,6 @@
           "noOtherAccess": "その他のアクセスはありません",
           "replacesShortcut": "{{value0}}（{{value1}}）は {{value2}} のショートカットを置き換えます。",
           "updatesKeepApproval": "アップデートは新しいアクセスがあるときだけ確認します",
-          "fullAccessUpdates": "アップデートで確認なしにコードが変わることがあります",
           "editsFileTypes": "Orca で {{value0}} ファイルを開いて編集します。開いたファイルを読み取ることもできます。",
           "replacesAction": "Orca の {{value1}} の代わりに {{value0}} が実行されます。このプラグインのページで元に戻せます。",
           "install": "インストールして有効化",
@@ -16059,7 +16060,8 @@
           "16a9f0446a": "インポートする Ghostty 設定が見つかりません",
           "ad19e5c916": "インポート中…",
           "906c4373fe": "設定",
-          "moreTerminalOptions": "フォント、カーソル、パレットなどのターミナルオプションは <settings>設定 → ターミナル</settings>から変更できます"
+          "moreTerminalOptions": "フォント、カーソル、パレットなどのターミナルオプションは <settings>設定 → ターミナル</settings>から変更できます",
+          "8ca01945f2": "ディバイダー"
         },
         "use": {
           "onboarding": {
@@ -21222,7 +21224,8 @@
         "showLessRows": "表示を減らす",
         "moreRows": "+{{value0}} 件",
         "tooLongToSave": "長すぎるため保存できません。短くしてください。",
-        "tooLongToSaveQuoted": "長すぎるため保存できません。短くするか、引用を削除してください。"
+        "tooLongToSaveQuoted": "長すぎるため保存できません。短くするか、引用を削除してください。",
+        "sendAll": "すべて送信"
       },
       "thought": "考えました",
       "thoughtForDuration": "{{duration}} 考えました",
@@ -21561,10 +21564,13 @@
       "settings": "チャット設定",
       "textAttachmentPreview": {
         "copiedContents": "内容をコピーしました",
-        "textAttachment": "テキストの添付ファイル",
-        "byteSize": "{{size}} バイト",
         "copyContents": "内容をコピー",
         "saveFile": "ファイルを保存",
+        "tooLargeToCopy": "大きすぎてコピーできません",
+        "moreActions": "その他の操作",
+        "openInOrcaBrowser": "Orca ブラウザで開く",
+        "openInSystemBrowser": "システムブラウザで開く",
+        "openInEditor": "エディターで開く",
         "copyTooLarge": "このファイルは大きすぎるためコピーできません。代わりに保存してください。",
         "exportError": "添付ファイルをエクスポートできません。もう一度お試しください。",
         "unreadableReply": "添付ファイルの応答を読み取れません。もう一度お試しください。",
@@ -22042,7 +22048,10 @@
         "gcloudProject": "プロジェクト {{project}}",
         "otherWaysMenu": "その他のサインイン方法…",
         "useGcloudLogin": "gcloud ログインを使用",
-        "otherWaysLabel": "その他のサインイン方法"
+        "otherWaysLabel": "その他のサインイン方法",
+        "useGateway": "設定済みゲートウェイを使用",
+        "gatewayFound": "このホストの Antigravity に設定済み",
+        "askGateway": "代わりに設定済みの Antigravity ゲートウェイを使用しますか？"
       },
       "pairedServerAsk": {
         "always": "{{server}} を常に許可",
@@ -22177,17 +22186,13 @@
       },
       "notes": {
         "add": "追加",
-        "addFirst": "先にメモ {{number}} を追加するか破棄してください",
         "addNote": "メモを追加",
-        "addedToMessage_other": "メッセージにメモを {{count}} 件追加しました",
         "annotate": "注釈",
         "annotateUnavailable": "この画像にはメモを描けません。",
         "atTime": "{{time}} 時点",
-        "chipCount_other": "メモ {{count}} 件",
         "clear": "クリア",
         "close": "閉じる",
         "closeEditor": "エディターを閉じる",
-        "commandHeld": "メッセージ欄にコマンドがあります。先に送信するか消去してください。",
         "copied": "PNG としてコピーしました",
         "copy": "画像をコピー",
         "discard": "破棄",
@@ -22195,51 +22200,66 @@
         "done": "完了",
         "download": "ダウンロード",
         "editNote": "メモ {{number}} を編集: {{text}}",
-        "editing": "編集中…",
-        "editingQueued": "先にキュー内のメッセージの編集を終えてください。",
         "emptyBox": "ドラッグで範囲を囲む",
         "emptyPin": "クリックで位置をピン留め",
         "fit": "全体表示",
-        "frameLimit": "1 件のメッセージに含められる動画フレームは 8 つまでです。先にこれらのメモを送信するか、すでにメモがある時点にこのメモを追加してください。",
+        "frameLimit": "1 件のメッセージに含められる動画フレームは 8 つまでです。先に閉じてこれらのメモを追加するか、すでにメモがある時点にこのメモを追加してください。",
         "hide": "メモを隠す",
         "hint": "クリックでピン、ドラッグで範囲",
         "imageIndex": "{{index}} / {{total}}",
-        "includesMessage": "メッセージも含まれます",
         "keepEditing": "編集を続ける",
-        "kept": "メモを保持中",
-        "keptWithImage": "メモを {{name}} に保持しました。メッセージ欄にコマンドがあります。",
         "markLabel": "メモ {{number}}: {{text}}",
         "markUnadded": "メモ {{number}}（未追加）",
         "mediaLabel": "メディア。クリックで位置をピン留め、ドラッグで範囲を囲みます。Enter で中央にピンを置きます。",
         "newNote": "新しいメモ",
-        "noMessageBox": "このチャットのメッセージ欄は現在利用できません。",
         "notAdded": "メモ {{number}} はまだ追加されていません。",
         "notSaved": "メモ {{number}} の変更は保存されていません。",
         "noteNumber": "メモ {{number}}",
-        "notesRemoved_other": "メモ {{count}} 件を削除しました",
         "placeholder": "メモを入力",
-        "prepareFailed": "印付き画像を準備できませんでした。メモはそのまま残っています。",
-        "preparing": "準備中…",
         "remove": "削除",
         "removeNote": "メモ {{number}} を削除",
         "removed_other": "{{count}} 件を削除",
         "save": "保存",
-        "send": "送信",
-        "sendLabel_other": "メモ {{count}} 件をこのチャットに送信",
         "showNotes_other": "メモを表示（{{count}}）",
-        "stepBlocked": "画像を切り替えるには、メモを送信するか閉じてください",
+        "stepBlocked": "画像を切り替えるには、メモを閉じるか消去してください",
         "title": "メモ",
         "undo": "元に戻す",
         "zoom": "ズーム",
         "zoomIn": "拡大",
         "zoomOut": "縮小",
+        "annotateTooLarge": "この画像は大きすぎるためメモを描けません（3,300万画素超）。",
+        "imageNotReady": "画像の準備がまだできていません。",
+        "closeNoMessageBox": "メッセージ欄がありません。",
+        "closeNoImages": "このチャットは画像を使えません。",
+        "closeEditingQueued": "先にキューの編集を終えてください。",
+        "closeGoal": "目標の設定では画像を使えません。",
+        "closeCommand": "メッセージ欄にコマンドがあります。",
+        "closeFailed": "画像を追加できませんでした。",
+        "closeTooLarge": "大きすぎてメモを描けません。",
+        "goneNotAdded": "{{name}} のメモは追加されませんでした。",
+        "closeAdds": "閉じるとメッセージに追加されます",
+        "closeAndAdd": "閉じてメモをメッセージに追加",
+        "addFirst": "先にメモ {{number}} を追加するか破棄してください",
+        "addedToMessage_other": "メッセージにメモを {{count}} 件追加しました",
+        "chipCount_other": "メモ {{count}} 件",
+        "commandHeld": "メッセージ欄にコマンドがあります。先に送信するか消去してください。",
+        "editing": "編集中…",
+        "editingQueued": "先にキュー内のメッセージの編集を終えてください。",
+        "includesMessage": "メッセージも含まれます",
+        "kept": "メモを保持中",
+        "keptWithImage": "メモを {{name}} に保持しました。メッセージ欄にコマンドがあります。",
+        "noMessageBox": "このチャットのメッセージ欄は現在利用できません。",
+        "notesRemoved_other": "メモ {{count}} 件を削除しました",
+        "prepareFailed": "印付き画像を準備できませんでした。メモはそのまま残っています。",
+        "preparing": "準備中…",
+        "send": "送信",
+        "sendLabel_other": "メモ {{count}} 件をこのチャットに送信",
         "saveFailed": "メモを保存できませんでした。メモはここに残っています。",
         "imageChanged": "この画像はメッセージ欄から外れました。メモはここに残っています。",
         "goalHeld": "メッセージ欄で目標を設定中です。目標には画像を含められません。先に完了するか終了してください。",
         "keptNoMessageBox": "メモを {{name}} に保持しました。このチャットのメッセージ欄は現在利用できません。",
         "keptWhileEditing": "メモを {{name}} に保持しました。キュー内のメッセージの編集を終えると追加できます。",
         "keptWhileGoal": "メモを {{name}} に保持しました。メッセージ欄で目標を設定中です。",
-        "annotateTooLarge": "この画像は大きすぎるためメモを描けません（3,300万画素超）。",
         "sendWhileEditing": "メモを編集中の画像を閉じてから送信してください。",
         "undoUnsaved": "元に戻せませんでした：以前のメモを保存できませんでした。これらのメモはメッセージに残ります。",
         "undoRemoveFailed": "画像をメモと一緒に戻せませんでした。もう一度「元に戻す」を試してください。",
@@ -25376,7 +25396,9 @@
       "openSwitcherAria": "Antigravity の詳細とアカウント切り替えを開く",
       "lastReadAgo": "最終取得 {{time}}",
       "notReadYet": "未取得",
-      "notReadYetHint": "このアカウントがアクティブなときに更新されます"
+      "notReadYetHint": "このアカウントがアクティブなときに更新されます",
+      "gateway": "設定済みゲートウェイ",
+      "gatewayOption": "設定済みの Antigravity ゲートウェイ"
     },
     "claude": {
       "added": "アカウントを追加しました。次に起動する Claude で使用するには、これを選択してください。",
@@ -25500,6 +25522,12 @@
       "cancel": "キャンセル",
       "save": "保存",
       "unsupportedHost": "この設定を変更するには、{{host}} の Orca を更新してください。"
+    },
+    "order": {
+      "handle": "{{account}} の順序を変更",
+      "moveDown": "下へ移動",
+      "moveUp": "上へ移動",
+      "saveFailed": "アカウントの順序を保存できませんでした"
     }
   },
   "osDocumentOpen": {
@@ -30932,5 +30960,19 @@
     "accessContextExpires": "アクセスリクエスト · {{source}} · 残り {{left}}",
     "toDo": "要対応",
     "rowCount_other": "{{count}} 件"
+  },
+  "queueBatch": {
+    "changed": "キューが変更されました。最新のメッセージを確認してから、もう一度お試しください。",
+    "command": "キュー内のスラッシュコマンドは単独で送信してください。",
+    "editing": "キュー内のメッセージの編集を終えてから、送信してください。",
+    "held": "キュー内に送信が保留されているメッセージがあります。そのメッセージは単独で送信してください。",
+    "incomplete": "すべてのメッセージを送信するには、キュー全体を読み込む必要があります。",
+    "limits": "キュー内のメッセージは、1 件のメッセージとして送信できる上限を超えています。",
+    "prompt": "保留中のリクエストに回答してから、キュー内のメッセージを送信してください。",
+    "separate": "キュー内に個別に送信する必要があるメッセージがあります。",
+    "settings": "キュー内のメッセージで異なる設定が使われています。",
+    "stopping": "Agent が停止してから、キュー内のメッセージを送信してください。",
+    "unavailable": "会話の準備ができてから、キュー内のメッセージを送信してください。",
+    "working": "Agent の処理が終わってから、キュー内のメッセージを送信してください。"
   }
 }

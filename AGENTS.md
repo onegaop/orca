@@ -1,15 +1,14 @@
+# Never steal focus
+
+- Run tests and agent-launched apps with `ORCA_BACKGROUND_LAUNCH=1`. Never show, focus or activate windows on the user's desktop; use CDP screenshots of hidden renderers.
+
 # Checks
 
-- **Gate**: `pnpm check:changed` runs format, lint, typecheck, the tests that import your changes, and the ratchets your paths select, and prints only failures. Run it once when you are done editing (and again after a rebase or fix), then push. A pass is cached, so don't rerun it "to be sure", and don't also run `pnpm tc`, `pnpm lint`, or the full suite. Never `--no-verify`.
+- Gate: `pnpm check:changed` runs format, lint, typecheck and the tests your change affects. Run it once when done. Never `--no-verify`.
 - **While iterating**: run only what you touched: `pnpm test <file.test.ts> --maxWorkers=2`, `pnpm tc:node|tc:web|tc:cli`, `pnpm exec oxlint <files>`, `pnpm exec oxfmt --write <files>`. Transitive tests and the full suite are CI's job ([details](.github/CONTRIBUTING.md#targeting-local-tests)).
-- Run checks in the foreground with `timeout 900`. Don't background them and poll with `sleep`.
-- Stacked PRs: `ORCA_CODE_QUALITY_BASE=<ref>` or `--base=<ref>`; `--base=HEAD` covers only uncommitted edits.
-- CI: `gh pr checks --watch` or `gh run watch <id> --compact --exit-status` (no polling). Read failures with `gh run view <id> --log-failed`; for long logs, filter with `grep -nE "error|FAIL|✗"` instead of tailing.
 
 # Repo Rules
 
-- Ensure main is always releasable
-- Never break the CI. If it's broken, merge fixes.
 - **Tests are the exception.** Prove a change by running it (app via CDP screenshot, CLI, script), not by committing a test. Commit one only for logic where a silent regression is costly: parsers/codecs/round-trips, security boundaries (escaping, path traversal, auth, crypto), persistence/migrations/data loss, concurrency or state-machine invariants, cross-platform paths. It must call real code with minimal mocks, hardcode its expectations, and fail if the fix is reverted; prefer one invariant over many examples. Never test UI behavior ("button does X"), wiring/IPC glue, mock calls, copy, constants, or timing. Critical user flows belong in the golden E2E journeys (`tests/e2e/golden-journeys`), not unit tests. Delete low-value tests you touch instead of updating them. Perf contracts: `*.performance.test.*` only ([rules](./docs/agents-md-refs/test-antipatterns.md#perf-contracts)); more in [anti-patterns](./docs/agents-md-refs/test-antipatterns.md).
 
 # Design System
@@ -29,18 +28,10 @@ All UI work — layout, color, typography, spacing, component selection, UX beha
 
 # Code Style
 
-## Reuse Before Reimplementing
-
-Before writing new logic at any scale extend or generalize it instead of building a parallel version.
-
 ## Avoid Comments
 
 - Only use when code does not describe
 - BE CONCISE. 1 LINE if possible (why not how)
-
-## File and Module Naming
-
-Never use vague names like `helpers`, `utils`, `common`, `misc`, or `shared-stuff` for files, folders, or modules. They carry zero info and tend to become dumping grounds. Name files after what they _actually_ contain — prefer the concrete domain concept (e.g. `tab-group-state.ts`, `terminal-orphan-cleanup.ts`) over the generic role (`tabs-helpers.ts`, `terminal-utils.ts`). If you find yourself reaching for `helpers`, the file probably has more than one responsibility and should be split, or there's a better name hiding in the code that describes what the functions operate on.
 
 # First Class Citizens
 
@@ -73,6 +64,6 @@ For dispatch, platform assets and failure handling, read [the desktop release ru
 - Each macOS desktop slice carries its own Darwin ripgrep. The release verifier checks it and the Orca Agents executable against the app architecture. Remote deployment templates keep ripgrep for each target.
 - Preserve the arm64 artifact layout across build and publish jobs. Release notes are at the artifact root and the five arm64 assets are in `orca-release-out/`.
 - Set `skip_ios=true` when manually dispatching a macOS-only release. The default preserves the existing TestFlight upload after a successful macOS release.
-- Verify the public Latest tag/commit, signed macOS Apple Silicon and Intel DMGs, dual-arch updater ZIPs, merged dual-arch `latest-mac.yml` (`merge-fork-mac-update-manifests.mjs`) and referenced assets. Publish the Apple Silicon and Intel x64 installers and updater ZIPs together from the same verified source and version. Intel uses the same Apple Development certificate signing, `onegaop/orca` update feed, and verification gate as Apple Silicon (not notarized; upgrading from older ad-hoc Intel builds requires one manual DMG install before in-app updates apply). Do not build or publish unsigned Windows installers from the fork release workflows; re-enable Windows only with verified Authenticode signing. Make the Release public only after both installers, both updater ZIPs, and the merged `latest-mac.yml` pass verification. Keep the installed app identity and `onegaop/orca` update feed unchanged. Treat the macOS release and iOS upload as separate outcomes: an accepted TestFlight upload finishes the upload job; do not wait for Apple processing or call it ready to install. Never claim an actual client update unless it was tested.
+- Verify the public Latest tag/commit, signed macOS Apple Silicon and Intel DMGs, dual-arch updater ZIPs, merged dual-arch `latest-mac.yml` (`merge-fork-mac-update-manifests.mjs`) and referenced assets. Publish the Apple Silicon and Intel x64 installers and updater ZIPs together from the same verified source and version. Intel uses the same Apple Development certificate signing, `onegaop/orca` update feed, and verification gate as Apple Silicon (not notarized; upgrading from older ad-hoc Intel builds requires one manual DMG install before in-app updates apply). Exclude Windows from all fork builds and releases. Preserve existing Windows release assets and upstream-only workflows. Make the Release public only after both installers, both updater ZIPs, and the merged `latest-mac.yml` pass verification. Keep the installed app identity and `onegaop/orca` update feed unchanged. Treat the macOS release and iOS upload as separate outcomes: an accepted TestFlight upload finishes the upload job; do not wait for Apple processing or call it ready to install. Never claim an actual client update unless it was tested.
 - Report meaningful changes with Release, installer and workflow links. Keep signing and publishing credentials in the existing release system, never in Codex Cloud or repository files.
 - When upstream sync, Cloud validation, or release behavior changes, update this section and any affected runbooks in the same commit or pull request. Document changes to schedules, workflow inputs, signing or update feeds, verification steps, and fallback paths before merging.

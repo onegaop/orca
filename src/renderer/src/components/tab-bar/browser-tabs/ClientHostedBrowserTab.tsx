@@ -3,6 +3,7 @@ import { TabHoverCard } from '../strip/TabHoverCard'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ClientHostedBrowserRow } from '../../../../../shared/browser/client-hosting/client-hosted-browser-rows'
 import {
+  INACTIVE_TAB_CLOSE_BUTTON_CLASSES,
   VERTICAL_ACTIVE_TAB_INDICATOR_CLASSES,
   getTabRootStateClasses
 } from '../strip/drop-indicator'
@@ -78,7 +79,7 @@ export default function ClientHostedBrowserTab({
             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-sm ${
               isActive
                 ? 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                : 'text-transparent group-hover:text-muted-foreground hover:!bg-muted hover:!text-foreground'
+                : INACTIVE_TAB_CLOSE_BUTTON_CLASSES
             }`}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {

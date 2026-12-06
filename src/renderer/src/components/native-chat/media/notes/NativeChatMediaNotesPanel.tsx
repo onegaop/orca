@@ -26,8 +26,7 @@ export function NativeChatMediaNotesPanel({
   narrow,
   onHide,
   onConfirmed,
-  onEditorClosed,
-  sendSlot
+  onEditorClosed
 }: {
   editor: NativeChatNotesEditor
   /** Notes on two frames in the same second show tenths. */
@@ -38,8 +37,6 @@ export function NativeChatMediaNotesPanel({
   onConfirmed: (reason: NativeChatNotesConfirm['reason']) => void
   /** Focus goes back to the media once the editor closes. */
   onEditorClosed: () => void
-  /** The Send button, shown at the bottom of the sheet when narrow. */
-  sendSlot?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const { notes, pending, editing, confirm, status } = editor
@@ -55,7 +52,7 @@ export function NativeChatMediaNotesPanel({
       className={cn(
         // A white card on dark media in both themes, as the media viewer always is.
         'flex flex-col bg-media-paper text-media-paper-foreground shadow-xl',
-        // The sheet shrinks within its capped holder, so a long list scrolls above Send.
+        // The sheet shrinks within its capped holder, so a long list scrolls within it.
         narrow ? 'min-h-0 rounded-t-xl' : 'max-h-[calc(100%-7rem)] w-80 rounded-xl'
       )}
     >
@@ -135,13 +132,25 @@ export function NativeChatMediaNotesPanel({
               : status.kind === 'frame-limit'
                 ? t(
                     'components.native-chat.notes.frameLimit',
-                    'Up to 8 video frames per message. Send these notes first, or add this note at a time that already has notes.'
+                    'Up to 8 video frames per message. Close to add these notes first, or add this note at a time that already has notes.'
                   )
                 : status.message}
           </span>
           {status.kind === 'removed' ? (
             <Button type="button" variant="media-paper-ghost" size="xs" onClick={editor.undo}>
               {t('components.native-chat.notes.undo', 'Undo')}
+            </Button>
+          ) : status.kind === 'error' && status.discard ? (
+            // Closes without these notes: the only way they are dropped. Waits while Close is
+            // adding them again (still focusable, so focus isn't dropped).
+            <Button
+              type="button"
+              variant="media-paper-ghost"
+              size="xs"
+              aria-disabled={editor.locked || undefined}
+              onClick={status.discard}
+            >
+              {t('components.native-chat.notes.discard', 'Discard')}
             </Button>
           ) : null}
         </div>
@@ -150,16 +159,17 @@ export function NativeChatMediaNotesPanel({
         <p
           className={cn(
             'shrink-0 border-t border-media-paper-border px-3.5 py-2 text-xs text-media-paper-muted',
-            narrow && 'hidden'
+            narrow && notes.length === 0 && 'hidden'
           )}
         >
-          {t('components.native-chat.notes.hint', 'Click to pin, drag to box')}
+          {narrow ? null : t('components.native-chat.notes.hint', 'Click to pin, drag to box')}
+          {/* Close is where the notes go to the message: said here, where they are. */}
+          {notes.length > 0 ? (
+            <span className="block">
+              {t('components.native-chat.notes.closeAdds', 'Added to your message when you close')}
+            </span>
+          ) : null}
         </p>
-      ) : null}
-      {narrow && sendSlot ? (
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-media-paper-border px-2.5 py-2">
-          {sendSlot}
-        </div>
       ) : null}
     </section>
   )
@@ -281,7 +291,7 @@ function NoteEditor({
         ref={ref}
         rows={2}
         value={editor.draftText}
-        // While Send makes the marked image from the notes, they can't change; the note says so.
+        // While Close makes the marked image from the notes, they can't change; the note says so.
         readOnly={editor.locked}
         aria-label={heading}
         placeholder={t('components.native-chat.notes.placeholder', 'Add a note')}
@@ -316,7 +326,7 @@ function NoteEditor({
           variant="media-note"
           size="xs"
           disabled={!canCommit}
-          // Locked while Send makes the marked image: still focusable, so focus isn't dropped.
+          // Locked while Close makes the marked image: still focusable, so focus isn't dropped.
           aria-disabled={editor.locked || undefined}
           onClick={() => editor.commit() && onClosed()}
         >

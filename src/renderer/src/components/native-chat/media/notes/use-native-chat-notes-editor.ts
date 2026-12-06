@@ -13,7 +13,8 @@ export type NativeChatNotesConfirm = { reason: 'close' | 'done' | 'replace' | 'c
 export type NativeChatNotesStatus =
   | { kind: 'removed'; count: number }
   | { kind: 'frame-limit' }
-  | { kind: 'error'; message: string }
+  /** `discard`: Close's way out when the notes can't go to the message box (closes without them). */
+  | { kind: 'error'; message: string; discard?: () => void }
 
 /** Undo steps kept per viewer. */
 const HISTORY_MAX = 50
@@ -37,7 +38,7 @@ export function useNativeChatNotesEditor(initial: {
   // Every change to the notes can be undone and redone, as in Orca's other annotation tools.
   const [past, setPast] = useState<NativeChatMediaNote[][]>([])
   const [future, setFuture] = useState<NativeChatMediaNote[][]>([])
-  // While Send prepares the marked image, the notes it draws can't change under it.
+  // While Close prepares the marked image, the notes it draws can't change under it.
   const lockedRef = useRef(false)
   const [locked, setLockedState] = useState(false)
   const setLocked = useCallback((next: boolean) => {
@@ -231,7 +232,7 @@ export function useNativeChatNotesEditor(initial: {
     [notes, record]
   )
 
-  // Typing waits too: words typed after Send captured the note would be lost when it closes.
+  // Typing waits too: words typed after Close captured the note would be lost when it closes.
   const typeDraftText = useCallback((text: string) => {
     if (!lockedRef.current) {
       setDraftText(text)
@@ -251,7 +252,6 @@ export function useNativeChatNotesEditor(initial: {
       status,
       setStatus,
       canUndo: past.length > 0,
-      canRedo: future.length > 0,
       locked,
       setLocked,
       place,
@@ -274,7 +274,6 @@ export function useNativeChatNotesEditor(initial: {
       confirm,
       status,
       past,
-      future,
       locked,
       setLocked,
       typeDraftText,

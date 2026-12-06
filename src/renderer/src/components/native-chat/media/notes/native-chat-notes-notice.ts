@@ -12,6 +12,7 @@ type NotesNotice = { text: string; undo?: () => void; ids?: readonly string[] }
 export const NATIVE_CHAT_NOTES_UNDO_MS = 8000
 
 const notices = new Map<string, NotesNotice>()
+const losses = new Map<string, readonly NotesNotice[]>()
 const listeners = new Map<string, Set<() => void>>()
 
 function notify(scopeKey: string): void {
@@ -29,6 +30,12 @@ export function showNativeChatNotesNotice(scopeKey: string, notice: NotesNotice)
     setTimeout(dismiss, NATIVE_CHAT_NOTES_UNDO_MS)
   }
   return dismiss
+}
+
+// Loss reports stay visible across subsequent operations until the user dismisses them.
+export function appendNativeChatNotesLoss(scopeKey: string, notice: NotesNotice): void {
+  losses.set(scopeKey, [...(losses.get(scopeKey) ?? []), notice])
+  notify(scopeKey)
 }
 
 /** Undo for a line whose `putBack` can fail: failing, it says so in `failed`, with Undo again. */
@@ -86,6 +93,26 @@ export function useNativeChatNotesNotice(
     (listener) => (scopeKey ? subscribe(scopeKey, listener) : () => {}),
     () => (scopeKey ? (notices.get(scopeKey) ?? null) : null)
   )
+  const shownLosses = useSyncExternalStore(
+    (listener) => (scopeKey ? subscribe(scopeKey, listener) : () => {}),
+    () => (scopeKey ? losses.get(scopeKey) : undefined)
+  )
+  if (scopeKey && shownLosses?.length) {
+    return {
+      key: 'native-chat-notes',
+      kind: 'attachment',
+      text: [...new Set(shownLosses.map(({ text }) => text))].join(' '),
+      onDismiss: () => {
+        const remaining = losses.get(scopeKey)?.filter((loss) => !shownLosses.includes(loss))
+        if (remaining?.length) {
+          losses.set(scopeKey, remaining)
+        } else {
+          losses.delete(scopeKey)
+        }
+        notify(scopeKey)
+      }
+    }
+  }
   if (!notice || !scopeKey) {
     return null
   }
@@ -122,6 +149,7 @@ export function useNativeChatNotesNotice(
 /** Test-only: forget every line. */
 export function resetNativeChatNotesNoticesForTests(): void {
   notices.clear()
+  losses.clear()
   listeners.clear()
   cached.clear()
 }

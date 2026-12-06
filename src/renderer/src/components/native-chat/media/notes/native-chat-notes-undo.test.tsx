@@ -28,7 +28,7 @@ import {
   restoreNativeChatCleanImage,
   takeNativeChatNotedImage
 } from './native-chat-chip-notes'
-import { detachNativeChatNotes } from './native-chat-notes-handoff'
+import { detachNativeChatNotes } from './native-chat-saved-notes-handoff'
 import {
   resetNativeChatNotesNoticesForTests,
   useNativeChatNotesNotice

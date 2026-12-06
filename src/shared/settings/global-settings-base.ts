@@ -23,6 +23,7 @@ import type { PluginUpdatePolicySettings } from '../plugins/catalog/plugin-updat
 import type { PluginSystemSettings } from '../plugins/plugin-system-settings'
 import type { TerminalBoldBrightSettings } from '../terminal/appearance/terminal-bold-bright-settings'
 import type { TerminalScrollSettings } from '../terminal/appearance/terminal-scroll-settings'
+import type { TerminalDividerSettings } from '../terminal/appearance/terminal-divider-settings'
 import type { WorktreeDeletionPreferences } from '../worktree/removal/worktree-deletion-preferences'
 import type { AgentPermissionGlobalSettings } from '../agent-launch/permissions/tui-agent-permission-choice'
 import type { TerminalColorOverrideGlobalSettings } from '../terminal-themes/terminal-color-overrides'
@@ -56,6 +57,8 @@ type AnimationSettings = {
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
 import type { AutomaticAccountSwitchSettings } from './host-owned-settings'
 import type { GeminiUsageSettings } from '../agent-usage/gemini-usage-settings'
+import type { UncHostGlobalSettings } from '../file-access/unc-host'
+import type { WslDriveLegacyGitSetting } from '../remote-runtime/wsl-hosts/wsl-hosts-setting'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -84,6 +87,8 @@ type TabAppearanceSettings = {
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AgentStateAppearanceSettings &
   AntigravityChatAuthSettings &
+  UncHostGlobalSettings &
+  TerminalDividerSettings &
   GeminiUsageSettings &
   UpdateGlobalSettings &
   WorkspaceChatHistorySettings &
@@ -137,7 +142,8 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   ProjectBadgeAppearanceSettings &
   ProjectTreeSettings &
   FloatingWorkspaceRolloutSettings &
-  WorkspaceBoardRolloutSettings & {
+  WorkspaceBoardRolloutSettings &
+  WslDriveLegacyGitSetting & {
     /** On by default: compact a long idle Claude chat before its prompt cache expires. */
     nativeChatIdleCompaction?: boolean
     experimentalRustTerminalHost?: boolean

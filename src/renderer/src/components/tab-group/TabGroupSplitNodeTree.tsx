@@ -1,6 +1,6 @@
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import { useAppStore } from '../../store/index'
-import TabGroupPanel, { type TabGroupHostChrome } from './TabGroupPanel'
+import TabGroupPanel, { type TabGroupHostChrome, type TabGroupPanelTabStrip } from './TabGroupPanel'
 import {
   ALL_OUTER_EDGES,
   resolveTabGroupEdgesById,
@@ -27,6 +27,7 @@ function SplitNode({
   hasSplitGroups,
   hostChrome,
   edgesByGroupId,
+  tabStrip,
   touchesTopEdge,
   touchesRightEdge,
   markdownAnnotationsEnabled,
@@ -42,6 +43,7 @@ function SplitNode({
   hasSplitGroups: boolean
   hostChrome: TabGroupHostChrome
   edgesByGroupId: ReadonlyMap<string, TabGroupEdgeTouch>
+  tabStrip: TabGroupPanelTabStrip
   touchesTopEdge: boolean
   touchesRightEdge: boolean
   markdownAnnotationsEnabled: boolean
@@ -66,6 +68,8 @@ function SplitNode({
         isFocused={isWorktreeFocused && node.groupId === focusedGroupId}
         hasSplitGroups={hasSplitGroups}
         hostChrome={hostChrome}
+        isTopEdge={touchesTopEdge && edges.top}
+        tabStrip={tabStrip}
         markdownAnnotationsEnabled={markdownAnnotationsEnabled}
         touchesTopRight={touchesTopEdge && edges.right}
         reserveClosedExplorerToggleSpace={
@@ -105,6 +109,7 @@ function SplitNode({
           hasSplitGroups={hasSplitGroups}
           hostChrome={hostChrome}
           edgesByGroupId={edgesByGroupId}
+          tabStrip={tabStrip}
           touchesTopEdge={touchesTopEdge}
           touchesRightEdge={touchesRightEdge && !isHorizontal}
           markdownAnnotationsEnabled={markdownAnnotationsEnabled}
@@ -116,6 +121,9 @@ function SplitNode({
         direction={node.direction}
         gutter
         secondPaneMinWidth={secondPaneMinWidth}
+        // Hidden attached strips unmount; re-arm tab-row measurement when the workspace reveals.
+        avoidTabRows={isHorizontal && tabStrip === 'attached' && isWorktreeActive}
+        layoutKey={node.second}
         onResizeStart={() => recordFeatureInteraction('terminal-panes')}
         onRatioChange={(nextRatio) =>
           ORCA_LAYOUT_OWNER_IS_MAIN
@@ -138,6 +146,7 @@ function SplitNode({
           hasSplitGroups={hasSplitGroups}
           hostChrome={hostChrome}
           edgesByGroupId={edgesByGroupId}
+          tabStrip={tabStrip}
           touchesTopEdge={touchesTopEdge && isHorizontal}
           touchesRightEdge={touchesRightEdge}
           markdownAnnotationsEnabled={markdownAnnotationsEnabled}
@@ -159,6 +168,7 @@ export function TabGroupSplitNodeTree({
   isTabDragActive,
   hoveredTabInsertion,
   hostChrome = MAIN_WINDOW_CHROME,
+  tabStrip = 'attached',
   markdownAnnotationsEnabled = true,
   rootTouchesTopEdge = true
 }: {
@@ -171,6 +181,7 @@ export function TabGroupSplitNodeTree({
   isTabDragActive: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
   hostChrome?: TabGroupHostChrome
+  tabStrip?: TabGroupPanelTabStrip
   /** Off for scratch workspaces (the floating panel) whose markdown is not a review surface. */
   markdownAnnotationsEnabled?: boolean
   /** False when host chrome sits above the tree, so its tab rows need not clear the window-corner controls. */
@@ -189,6 +200,7 @@ export function TabGroupSplitNodeTree({
       hasSplitGroups={hasSplitGroups}
       hostChrome={hostChrome}
       edgesByGroupId={edgesByGroupId}
+      tabStrip={tabStrip}
       markdownAnnotationsEnabled={markdownAnnotationsEnabled}
       touchesTopEdge={rootTouchesTopEdge}
       touchesRightEdge

@@ -6,7 +6,7 @@
 | --------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | macOS Apple Silicon (arm64) | `orca-macos-arm64.dmg`      | Existing signed in-app update via `latest-mac.yml` and arm64 ZIP                                                                                                                        |
 | macOS Intel (x64)           | `orca-macos-x64.dmg`        | Signed in-app update via merged `latest-mac.yml` and `Orca-<ver>-mac.zip` (Apple Development signed, not notarized; first jump from older ad-hoc Intel builds needs manual DMG install) |
-| Windows (x64)               | Not published               | Disabled until Authenticode signing is configured and verified                                                                                                                          |
+| Windows (x64)               | Not published               | Excluded from all fork builds and releases. Keep historical Windows assets and upstream-only workflows.                                                                                 |
 
 ## Validate, then publish
 

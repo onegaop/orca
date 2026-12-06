@@ -10,13 +10,15 @@ import { NativeChatMediaNotesPanel } from './NativeChatMediaNotesPanel'
 import {
   NativeChatMediaImageLoader,
   NativeChatMediaViewerChrome,
-  NativeChatMediaViewerZoom,
-  NativeChatNotesSendButton as SendButton
+  NativeChatMediaViewerZoom
 } from './NativeChatMediaViewerChrome'
 import { useNativeChatNotesEditor } from './use-native-chat-notes-editor'
-import { nativeChatNoteTimesNeedTenths, type NativeChatMediaNote } from './native-chat-media-notes'
-import type { NativeChatNotesSource } from './native-chat-attachment-notes'
-import { useNativeChatNotesDelivery } from './use-native-chat-notes-delivery'
+import {
+  nativeChatNoteTimesNeedTenths,
+  type NativeChatMediaNote,
+  type NativeChatNotesSource
+} from './native-chat-media-notes'
+import { useNativeChatMediaDelivery } from './use-native-chat-media-delivery'
 import { nativeChatAnnotateReason } from './native-chat-notes-reasons'
 import { useNativeChatMediaViewerNarrow } from './use-native-chat-media-viewer-narrow'
 import {
@@ -38,15 +40,14 @@ export type NativeChatMediaViewerProps = {
   source: NativeChatNotesSource
   /** An element inside the chat, used to find its message box. */
   opener: React.RefObject<Element | null>
-  /** Reopening a marked image: its notes, editable again on the original. */
+  /** Notes the viewer opens with, ready to place more. */
   initialNotes?: readonly NativeChatMediaNote[]
-  offset?: number
-  /** The marked images a hand-off attached; a returned function undoes what the caller replaced. */
-  onAttached?: (ids: string[]) => (() => boolean | void) | void | false
-  /** A reopened marked image whose notes were all deleted on close; returns its Undo. */
-  onCleared?: () => () => boolean
-  /** The draft image these notes replace (a chip opened from the message box). */
+  /** Editing an existing composer chip must preserve its saved notes and replacement identity. */
   replacesAttachmentId?: string
+  onAttached?: (ids: string[]) => (() => boolean | void) | void | false
+  onCleared?: () => () => boolean
+  /** Numbering goes on after this: notes already drawn into an image being annotated again. */
+  offset?: number
   fallback?: React.ReactNode
   /** False for web images: drawing them would need a cross-origin read, so they are view-only. */
   annotatable?: boolean
@@ -63,7 +64,8 @@ export type NativeChatMediaViewerProps = {
   onNext?: (() => void) | null
 }
 
-/** Full-window image viewer with notes: Annotate, numbered pins and boxes, a Notes panel and Send. */
+/** Full-window image viewer with notes: Annotate, numbered pins and boxes, and a Notes panel;
+ *  Close puts the notes in the message box. */
 export function NativeChatMediaViewer(props: NativeChatMediaViewerProps): React.JSX.Element {
   const focusSession = useNativeChatMediaViewerFocusSession()
   return (
@@ -84,13 +86,13 @@ function ViewerBody({
   onOpenChange,
   src,
   title,
-  source,
   opener,
   initialNotes,
-  offset = 0,
+  source,
+  replacesAttachmentId,
   onAttached,
   onCleared,
-  replacesAttachmentId,
+  offset = 0,
   fallback,
   annotatable = true,
   startAnnotating = false,
@@ -109,7 +111,11 @@ function ViewerBody({
   )
   const [panelHidden, setPanelHidden] = useState(false)
   const narrow = useNativeChatMediaViewerNarrow()
-  const [loaded, setLoaded] = useState<{ size: PanZoomSize; image: HTMLImageElement } | null>(null)
+  const [loaded, setLoaded] = useState<{
+    src: string
+    size: PanZoomSize
+    image: HTMLImageElement
+  } | null>(null)
   const panZoom = usePanZoomViewport({
     content: loaded?.size ?? null,
     contain: true,
@@ -117,7 +123,8 @@ function ViewerBody({
   })
   // ⌘+ ⌘− ⌘0 zoom here as in Orca's other image viewers.
   useViewerZoomCommands(panZoom, 'popup')
-  const [broken, setBroken] = useState(false)
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
+  const broken = src !== null && brokenSrc === src
   // Set when the close or Clear prompt is answered: it goes on once the answered note is settled.
   const afterPrompt = useRef<'close' | 'clear' | null>(null)
   const { setCanvas, canvasHandlers, cursor, scale, offset: viewOffset } = panZoom
@@ -135,7 +142,7 @@ function ViewerBody({
   const focusHandlers = useNativeChatMediaViewerFocus(focusSession, focusMedia)
   const resumeAnnotating = useCallback(() => setAnnotating(true), [])
   const showPanel = useCallback(() => setPanelHidden(false), [])
-  const { busy, canSend, sendReason, close, send } = useNativeChatNotesDelivery({
+  const { close } = useNativeChatMediaDelivery({
     opener,
     loaded,
     editor,
@@ -143,9 +150,9 @@ function ViewerBody({
     source,
     offset,
     initialNotes,
+    replacesAttachmentId,
     onAttached,
     onCleared,
-    replacesAttachmentId,
     onOpenChange,
     showPanel,
     onRestored: resumeAnnotating
@@ -162,14 +169,14 @@ function ViewerBody({
             ? null
             : t(
                 'components.native-chat.notes.stepBlocked',
-                'Send or close notes to move between images'
+                'Close or clear notes to move between images'
               )
         }
       : null
 
   useEffect(() => {
     const action = afterPrompt.current
-    // While Send holds the notes, an answered Clear waits for them to be released.
+    // While Close holds the notes, an answered Clear waits for them to be released.
     if (action && !editor.hasUnadded && !editor.confirm && !editor.locked) {
       afterPrompt.current = null
       if (action === 'close') {
@@ -198,7 +205,16 @@ function ViewerBody({
     <DialogContent
       aria-describedby={undefined}
       showCloseButton={false}
-      onInteractOutside={onInteractOutside}
+      onInteractOutside={(event) => {
+        onInteractOutside?.(event)
+        if (event.defaultPrevented) {
+          return
+        }
+        // A click outside closes through the same guard as Close: an unadded note asks first, and
+        // notes go to the message box or say why they can't, never dropped without a word.
+        event.preventDefault()
+        void close()
+      }}
       data-native-chat-copy-image-src={copySrc}
       surface="media-canvas"
       // Focus starts on the media, not on the first toolbar button, and returns to the opener.
@@ -225,10 +241,7 @@ function ViewerBody({
       onKeyDown={(event) => {
         const typing =
           event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement
-        if (event.key === 'Enter' && (isMacPlatform() ? event.metaKey : event.ctrlKey)) {
-          event.preventDefault()
-          void send()
-        } else if (
+        if (
           !typing &&
           event.key.toLowerCase() === 'z' &&
           (isMacPlatform() ? event.metaKey : event.ctrlKey)
@@ -347,6 +360,9 @@ function ViewerBody({
                   annotating={annotating}
                   onPlace={(mark) => place(mark)}
                   onOpen={(id) => {
+                    if (canAnnotate) {
+                      setAnnotating(true)
+                    }
                     setPanelHidden(false)
                     editor.open(id)
                   }}
@@ -355,11 +371,12 @@ function ViewerBody({
               </div>
             </div>
           ) : null}
-          {src && !loaded && !broken ? (
+          {src && loaded?.src !== src && !broken ? (
             <NativeChatMediaImageLoader
+              key={src}
               src={src}
-              onLoaded={setLoaded}
-              onError={() => setBroken(true)}
+              onLoaded={(next) => setLoaded({ src, ...next })}
+              onError={() => setBrokenSrc(src)}
             />
           ) : null}
           {!src || broken ? (
@@ -397,29 +414,6 @@ function ViewerBody({
               }
             }}
             onEditorClosed={focusMedia}
-            sendSlot={
-              notes.length > 0 ? (
-                <SendButton
-                  canSend={canSend}
-                  busy={busy}
-                  reason={sendReason}
-                  count={notes.length}
-                  onSend={send}
-                  inSheet
-                />
-              ) : null
-            }
-          />
-        </div>
-      ) : null}
-      {notes.length > 0 && !(narrow && annotating && !panelHidden) ? (
-        <div className="absolute right-3 bottom-3 z-10 flex max-w-[min(28rem,calc(100%-1.5rem))] flex-col items-end gap-1.5">
-          <SendButton
-            canSend={canSend}
-            busy={busy}
-            reason={sendReason}
-            count={notes.length}
-            onSend={send}
           />
         </div>
       ) : null}

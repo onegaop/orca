@@ -26,7 +26,32 @@ export function nativeChatAnnotateReason(
 }
 
 /** Why the chat's message box can't take notes now; null when it can. */
-export type NativeChatNotesBlocked = 'unavailable' | 'editing' | 'goal' | 'command' | null
+export type NativeChatNotesBlocked =
+  | 'unavailable'
+  | 'images'
+  | 'editing'
+  | 'goal'
+  | 'command'
+  | null
+
+/** Why Close can't add the notes now: short, as it sits beside Discard on a narrow window too. */
+export function nativeChatNotesCloseBlockedText(
+  t: Translate,
+  blocked: Exclude<NativeChatNotesBlocked, null>
+): string {
+  switch (blocked) {
+    case 'unavailable':
+      return t('components.native-chat.notes.closeNoMessageBox', 'No message box to add notes to.')
+    case 'images':
+      return t('components.native-chat.notes.closeNoImages', 'This chat takes no images.')
+    case 'editing':
+      return t('components.native-chat.notes.closeEditingQueued', 'Finish the queued edit first.')
+    case 'goal':
+      return t('components.native-chat.notes.closeGoal', 'Goals can’t include images.')
+    case 'command':
+      return t('components.native-chat.notes.closeCommand', 'Message box has a command.')
+  }
+}
 
 /** Why Send is off for a blocked message box. */
 export function nativeChatNotesBlockedReason(
@@ -39,6 +64,8 @@ export function nativeChatNotesBlockedReason(
         'components.native-chat.notes.noMessageBox',
         'This chat’s message box isn’t available right now.'
       )
+    case 'images':
+      return t('components.native-chat.notes.closeNoImages', 'This chat takes no images.')
     case 'editing':
       return t(
         'components.native-chat.notes.editingQueued',
@@ -68,6 +95,12 @@ export function nativeChatNotesKeptText(
       return t(
         'components.native-chat.notes.keptNoMessageBox',
         'Notes kept with {{name}}. This chat’s message box isn’t available right now.',
+        { name }
+      )
+    case 'images':
+      return t(
+        'components.native-chat.notes.keptNoImages',
+        'Notes kept with {{name}}. This chat takes no images.',
         { name }
       )
     case 'editing':

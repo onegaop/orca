@@ -8,6 +8,11 @@ import { MobileNativeChatInlineImage } from './MobileNativeChatInlineImage'
 import { INLINE_TEXT_SELECTION } from '../../../../platform/text-selection/inline-text-selection'
 import { MobileNativeChatMarkdown } from './MobileNativeChatMarkdown'
 import { isBotStickerPath } from '../../../../../../src/shared/bots/bot-stickers'
+import { MobileMarkdownRemoteImageGate } from '../../../../components/markdown/blocks/MobileMarkdownRemoteImageGate'
+import {
+  classifyRemoteChatImageUrl,
+  classifyRemoteImageRefBlock
+} from '../../../../../../src/shared/native-chat/media/remote-chat-image-url'
 import {
   isImageRefBlock,
   isTextBlock,
@@ -85,6 +90,32 @@ export function Prose({
   const prose = useNativeChatProseText(fontScale, userMessage === true)
   const renderImage = useCallback(
     (href: string, alt: string): React.ReactNode => {
+      const remote = classifyRemoteChatImageUrl(href)
+      if (remote) {
+        const block =
+          remote.kind === 'https' ? mobileNativeChatMarkdownImageBlock(remote.url, alt) : null
+        // Preserve plain-link fallback for unsupported HTTPS formats (e.g. SVG) that cannot render natively.
+        if (remote.kind === 'https' && !block) {
+          return null
+        }
+        return (
+          <MobileMarkdownRemoteImageGate
+            key={remote.url}
+            remote={remote}
+            alt={alt}
+            renderLoaded={() =>
+              block ? (
+                <ImageAttachment
+                  block={block}
+                  fontScale={fontScale}
+                  onLongPress={onLongPress}
+                  allowRemote
+                />
+              ) : null
+            }
+          />
+        )
+      }
       const image = mobileNativeChatMarkdownImageBlock(href, alt)
       return image ? (
         <ImageAttachment block={image} fontScale={fontScale} onLongPress={onLongPress} />
@@ -148,6 +179,39 @@ export function Prose({
 
 // Host paths cannot load on the phone; the chat's host reads them, and a refused read stays a placeholder.
 function ImageAttachment({
+  block,
+  fontScale,
+  onLongPress,
+  allowRemote = false
+}: {
+  block: NativeChatImageRefBlock
+  fontScale: number
+  onLongPress?: () => void
+  allowRemote?: boolean
+}): React.JSX.Element {
+  const remote = !allowRemote ? classifyRemoteImageRefBlock(block) : null
+  if (remote) {
+    const resolvedBlock = { ...block, url: remote.url }
+    return (
+      <MobileMarkdownRemoteImageGate
+        key={remote.url}
+        remote={remote}
+        alt={block.alt}
+        renderLoaded={() => (
+          <ImageAttachment
+            block={resolvedBlock}
+            fontScale={fontScale}
+            onLongPress={onLongPress}
+            allowRemote
+          />
+        )}
+      />
+    )
+  }
+  return <ImageAttachmentContent block={block} fontScale={fontScale} onLongPress={onLongPress} />
+}
+
+function ImageAttachmentContent({
   block,
   fontScale,
   onLongPress

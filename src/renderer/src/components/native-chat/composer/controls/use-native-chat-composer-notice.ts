@@ -61,7 +61,7 @@ export function useNativeChatHiddenCharactersNotice(
 export function useNativeChatComposerNotice(
   chatNotices?: readonly NativeChatComposerNotice[],
   holdNotice?: NativeChatComposerNotice | null,
-  /** The draft scope, whose notes line (added, kept, removed) shows here too. */
+  /** The draft scope for image-note and hidden-character notices. */
   scopeKey?: string,
   draft = ''
 ): {

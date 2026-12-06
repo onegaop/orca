@@ -198,14 +198,10 @@ function NativeChatMarkdownImageFallback({
   if (insideLink) {
     return <span>{label}</span>
   }
-  return (
-    <NativeChatLinkPeek href={src}>
-      {typeof Anchor === 'function' ? (
-        <Anchor href={src}>{label}</Anchor>
-      ) : (
-        <a href={src}>{label}</a>
-      )}
-    </NativeChatLinkPeek>
+  return typeof Anchor === 'function' ? (
+    <Anchor href={src}>{label}</Anchor>
+  ) : (
+    <a href={src}>{label}</a>
   )
 }
 
@@ -216,7 +212,8 @@ function createNativeChatImageExtension(
   everyone: boolean,
   slackMentions: boolean,
   slackPeople: SlackPeople | null,
-  renderImages: boolean
+  renderImages: boolean,
+  documentVariant: boolean
 ): CommentMarkdownExtension {
   const Anchor = createDocumentCommentMarkdownComponents(onLinkClick, undefined, renderImages).a
   const base = withFileDestinations(
@@ -228,10 +225,14 @@ function createNativeChatImageExtension(
   )
   return {
     ...base,
-    remarkPlugins: [...base.remarkPlugins, remarkNativeChatListItemNumbers],
-    sanitizeAttributes: { ...base.sanitizeAttributes, li: ['value'] },
+    ...(documentVariant
+      ? {
+          remarkPlugins: [...base.remarkPlugins, remarkNativeChatListItemNumbers],
+          sanitizeAttributes: { ...base.sanitizeAttributes, li: ['value'] }
+        }
+      : {}),
     components: {
-      ...NATIVE_CHAT_TEXT_BLOCK_COMPONENTS,
+      ...(documentVariant ? NATIVE_CHAT_TEXT_BLOCK_COMPONENTS : {}),
       ...base.components,
       img: ({ src, alt }) =>
         renderImages ? (
@@ -240,15 +241,19 @@ function createNativeChatImageExtension(
           <NativeChatMarkdownImageFallback src={src} alt={alt} Anchor={Anchor} />
         ),
       a: (props) => {
-        const renderAnchor = (children: ReactNode): ReactNode => (
-          <NativeChatLinkPeek href={props.href}>
-            {typeof Anchor === 'function' ? (
+        const renderAnchor = (children: ReactNode): ReactNode => {
+          const anchor =
+            typeof Anchor === 'function' ? (
               <Anchor {...props}>{children}</Anchor>
             ) : (
               <a href={props.href}>{children}</a>
-            )}
-          </NativeChatLinkPeek>
-        )
+            )
+          return documentVariant ? (
+            <NativeChatLinkPeek href={props.href}>{anchor}</NativeChatLinkPeek>
+          ) : (
+            anchor
+          )
+        }
         if (!renderImages) {
           return renderAnchor(
             <NativeChatMarkdownImageLinkContext.Provider value={props.href ?? ''}>
@@ -302,17 +307,16 @@ export function NativeChatMarkdown({
   const slackPeople = slackMentions ? null : chatSlackPeople
   const extension = useMemo(
     () =>
-      variant === 'document'
-        ? createNativeChatImageExtension(
-            visualExtension,
-            onLinkClick,
-            mentionNames,
-            everyone,
-            slackMentions,
-            slackPeople,
-            renderImages
-          )
-        : withFileDestinations(visualExtension, mentionNames, everyone, slackMentions, slackPeople),
+      createNativeChatImageExtension(
+        visualExtension,
+        onLinkClick,
+        mentionNames,
+        everyone,
+        slackMentions,
+        slackPeople,
+        renderImages,
+        variant === 'document'
+      ),
     [
       everyone,
       mentionNames,
@@ -338,9 +342,7 @@ export function NativeChatMarkdown({
   return (
     <NativeChatMarkdownCodeBlockContext.Provider value={codeBlockContext}>
       <CommentMarkdownCarouselImageContext.Provider
-        value={
-          !renderImages ? false : variant === 'document' ? renderNativeChatCarouselImage : null
-        }
+        value={!renderImages ? false : renderNativeChatCarouselImage}
       >
         <CommentMarkdown
           {...props}

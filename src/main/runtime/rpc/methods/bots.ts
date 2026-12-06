@@ -8,8 +8,7 @@ import {
   BotRoster,
   BotSessionStart,
   BotSkillProjectsScan,
-  BotUpdate,
-  type BotChatResetParams
+  BotUpdate
 } from '../../../../shared/rpc-contract/bots-params'
 import {
   BotSlackIconUpload,
@@ -18,7 +17,8 @@ import {
 import { composioSetupHomes } from '../../../composio/composio-setup-homes'
 import { googleSetupRuns } from '../../../google/google-setup-runs'
 import { readSharedBotActivity } from '../../../bots/bot-activity-host'
-import { runtimeBotChats, startBotSession, botOnAgent } from '../../../bots/bot-chat-session'
+import { startBotSession, botOnAgent } from '../../../bots/bot-chat-session'
+import { showBotSessionTab } from '../../../bots/bot-session-tab-show'
 import { readPairedBotRosters, withPairedBotRosters } from '../../../bots/paired-bot-rosters'
 import { connectedClientRosters } from '../../orchestration/federation/client-asks/client-ask-listeners'
 import { botOfSession } from '../../../bots/bot-session-tabs'
@@ -33,12 +33,10 @@ import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
 import { BOT_CHAT_TREE_METHODS } from './bots-chat-tree'
 import { BOT_MEMORY_METHODS } from './bots-memory'
 import { BOT_KICKOFF_METHODS } from './bots-kickoff'
-import { newHomeChatOf } from './bots-caller-home'
-import { createChatOrcaSessionIdResolver } from '../../orchestration/addressing/session-lineage/canonical-orca-session-id'
-import { namedOrCallerBot } from './bots-caller-bot'
+import { newHomeChat } from './bots-reset-home'
 import { releaseDeletedBotLinks } from './bots-home-release'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
-import { defineMethod, type RpcContext, notShared } from '../core'
+import { defineMethod, notShared } from '../core'
 import { botSkillProjectViews } from '../../../bots/bot-skill-projects'
 import { botOwnSkillsView } from '../../../bots/bot-own-skills'
 import { botHomeFolder } from '../../../bots/bot-home'
@@ -50,23 +48,6 @@ import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-d
 import { botShareScopeOf, emptyChatReusableBy } from '../../../bots/team-share/bot-share-chats'
 import { startBotShareSession } from '../../../bots/team-share/bot-share-session-start'
 import { botShareScopedView } from '../../../bots/team-share/bot-share-scoped-view'
-
-/** New Home Chat: from Orca, a script, or the bot's own Home Chat, whatever started its turn. */
-async function newHomeChat(params: BotChatResetParams, context: RpcContext) {
-  const { runtime } = context
-  runtime.bots.assertEnabled()
-  const { bot, caller, callerBot } = namedOrCallerBot(params, context)
-  const of = newHomeChatOf({
-    scope: botShareScopeOf(context),
-    bot,
-    caller,
-    callerBot,
-    rootOf: createChatOrcaSessionIdResolver()
-  })
-  // Its old Home's queued messages move over; requests it never read are dropped.
-  const sessionId = await runtimeBotChats(runtime).reset(bot.id, of)
-  return { sessionId }
-}
 
 // Off, nothing creates a bot or opens its Chat; listing, editing and deleting stay.
 export const BOT_METHODS = [
@@ -323,7 +304,13 @@ export const BOT_METHODS = [
       })
       // The owner's own chat, as Home Chat is: recorded so a /clear never leaves it unattributed.
       const actsFor = { actsFor: [...OWNER_ACTS_FOR] }
-      return { sessionId: empty ?? (await startBotSession(runtime, onAgent, { actsFor })) }
+      if (empty === null) {
+        return { sessionId: await startBotSession(runtime, onAgent, { actsFor }) }
+      }
+      await showBotSessionTab(runtime, onAgent, empty).catch((error: unknown) =>
+        console.error('[bots] reused chat tab was not opened:', error)
+      )
+      return { sessionId: empty }
     }
   })
 ]

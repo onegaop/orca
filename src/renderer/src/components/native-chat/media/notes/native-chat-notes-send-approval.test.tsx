@@ -21,7 +21,7 @@ import { insertImageReferences } from '../../composer/editor/native-chat-compose
 import { resetNativeChatAttachmentNotesForTests } from './native-chat-attachment-notes'
 import { resetNativeChatHeldNotesForTests } from './native-chat-held-notes'
 import { useNativeChatNotesEditor } from './use-native-chat-notes-editor'
-import { useNativeChatNotesDelivery } from './use-native-chat-notes-delivery'
+import { useNativeChatSavedNotesDelivery } from './use-native-chat-saved-notes-delivery'
 import type { NativeChatMediaNote } from './native-chat-media-notes'
 
 vi.mock('./native-chat-media-notes-draw', () => ({
@@ -87,7 +87,7 @@ function chat(input: () => NativeChatComposerInput | null): {
 
 async function sendFromViewer(opener: { current: Element | null }): Promise<void> {
   const view = renderHook(() =>
-    useNativeChatNotesDelivery({
+    useNativeChatSavedNotesDelivery({
       opener,
       loaded: LOADED,
       editor: useNativeChatNotesEditor({ notes: NOTES }),

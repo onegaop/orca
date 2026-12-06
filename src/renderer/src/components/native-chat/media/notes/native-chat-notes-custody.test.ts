@@ -38,7 +38,7 @@ import {
   announceNativeChatNotesHandOff,
   captureNativeChatNotesSend,
   submitNativeChatNotesIfApproved
-} from './native-chat-notes-handoff'
+} from './native-chat-saved-notes-handoff'
 import {
   resetNativeChatNotesNoticesForTests,
   useNativeChatNotesNotice

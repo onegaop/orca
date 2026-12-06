@@ -111,7 +111,8 @@ export function useNativeChatClipboardImagePaste({
     setNotice
   ])
 
-  // Return whether the original editor still owns the caret after settlement.
+  // Return whether the original editor still owns the caret after settlement. A drawn notes image
+  // (`png`) settles only in that editor, so for it the result is also whether it was attached.
   return useCallback(
     async (
       owner: NativeChatAttachmentOwner,
@@ -125,10 +126,13 @@ export function useNativeChatClipboardImagePaste({
         besideText,
         ready,
         eventImage,
-        png,
+        // A notes image's failure is reported by its viewer alone.
         canNotify: () =>
-          canComplete() && (!pendingId || pendingClipboardImages.get(pendingId) !== 'removed'),
-        setNotice
+          !png &&
+          canComplete() &&
+          (!pendingId || pendingClipboardImages.get(pendingId) !== 'removed'),
+        setNotice,
+        ...(png ? { png } : {})
       })
       if (saved.status !== 'saved') {
         dropImagePaste(pendingId)
@@ -187,7 +191,8 @@ export function useNativeChatClipboardImagePaste({
       dropImagePaste(pendingId)
       releaseBrowserAttachmentFiles([saved.tempPath])
       console.warn('[native-chat] saved image paste dropped', reason)
-      if (reason !== 'removed') {
+      // The notes viewer reports its own failure; a paste notice would name the wrong action.
+      if (reason !== 'removed' && !png) {
         const notice = nativeChatImagePasteFailedNotice()
         const noticeScope =
           scope ??

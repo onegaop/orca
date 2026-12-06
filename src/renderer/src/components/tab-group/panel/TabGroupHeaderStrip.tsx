@@ -29,6 +29,7 @@ type TabGroupHeaderStripProps = {
   hasSplitGroups: boolean
   hostChrome: TabGroupHostChrome
   touchesTopRight: boolean
+  isTopEdge?: boolean
   reserveClosedExplorerToggleSpace: boolean
   reserveCollapsedSidebarHeaderSpace: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
@@ -49,6 +50,7 @@ export function TabGroupHeaderStrip({
   hasSplitGroups,
   hostChrome,
   touchesTopRight,
+  isTopEdge = true,
   reserveClosedExplorerToggleSpace,
   reserveCollapsedSidebarHeaderSpace,
   hoveredTabInsertion
@@ -201,7 +203,7 @@ export function TabGroupHeaderStrip({
 
   return (
     <div
-      className={`flex h-(--app-header-height) shrink-0 items-stretch${hostChrome.kind === 'floating-panel' ? ' cursor-grab select-none active:cursor-grabbing' : ''}`}
+      className={`flex shrink-0 items-stretch border-b border-sidebar-border ${isTopEdge ? 'h-(--app-header-height)' : 'h-(--split-tab-strip-height)'}${hostChrome.kind === 'floating-panel' ? ' cursor-grab select-none active:cursor-grabbing' : ''}`}
       data-tab-group-strip-id={groupId}
       data-worktree-id={worktreeId}
       onPointerDownCapture={holdTabStripPointerGesture}
@@ -221,7 +223,7 @@ export function TabGroupHeaderStrip({
         data-terminal-focus-release-surface={hostChrome.kind === 'main-window' ? 'true' : undefined}
       >
         {/* Why: the tab-strip container excludes reserved spacers, so width rules see only shared room. */}
-        <div className="@container/tab-strip group/tab-strip-row flex min-w-0 flex-1 items-stretch">
+        <div className="@container/tab-strip group/tab-strip-row flex h-pill min-w-0 flex-1 items-stretch self-center">
           <TabStripPositionMenu>
             <div className="min-w-10 flex-1 h-full">
               {orientation === 'horizontal' ? tabBar : null}
