@@ -24,6 +24,8 @@ import { AppShellLeftColumn } from './chrome/AppShellLeftColumn'
 import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
 import { RightSidebarToggle } from './chrome/RightSidebarToggle'
 import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
+import { hasMacTrafficLights } from './chrome/app-window-chrome'
+import { useTabStripPosition } from '../components/tab-bar/vertical/TabStripPositionMenu'
 import { TaskPageMount } from './TaskPageMount'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
@@ -207,6 +209,9 @@ export function AppWorkspaceShell(props: {
     layout.activeView !== 'settings'
   // Keep the workspace panel flush against the open right sidebar's 1px seam instead of separating them.
   const connectedToRightSidebar = layout.showRightSidebarControls && layout.rightSidebarOpen
+  const verticalTabs = useTabStripPosition() === 'left'
+  const unifiedMacTitlebar =
+    hasMacTrafficLights && !layout.isFullScreen && layout.workspaceChromeActive && verticalTabs
 
   return (
     // Avoid active-worktree reset keys that remount whole surfaces during wake.
@@ -265,6 +270,7 @@ export function AppWorkspaceShell(props: {
             <div
               className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
               data-workspace-shell-content=""
+              data-shell-unified-mac-titlebar={unifiedMacTitlebar ? '' : undefined}
               data-shell-card-inset-left={insetCardLeft ? '' : undefined}
               data-shell-card-right-connected={connectedToRightSidebar ? '' : undefined}
             >

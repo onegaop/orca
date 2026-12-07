@@ -1795,6 +1795,27 @@ body[data-modal-overlay-open]
   pointer-events: none;
 }
 
+/* Left tabs already start below a top strip. Keep the native macOS titlebar on the frame in this
+   mode, and start its left seam at the same row as the tab list, not through the traffic lights. */
+[data-shell-card] [data-workspace-shell-content][data-shell-unified-mac-titlebar] {
+  border-left-color: transparent;
+  border-top-left-radius: 0;
+}
+
+[data-shell-card] [data-shell-unified-mac-titlebar]::after {
+  content: '';
+  position: absolute;
+  inset: var(--app-header-height) auto 0 -1px;
+  width: var(--shell-card-radius);
+  border-left: 1px solid var(--sidebar-border);
+  border-bottom-left-radius: var(--shell-card-radius);
+  pointer-events: none;
+}
+
+[data-shell-card] [data-shell-unified-mac-titlebar] [data-vertical-top-strip] {
+  background-color: var(--shell-frame);
+}
+
 /* Tab group strips sit on the pane surface (--tab-active-base = --background for built-in themes). */
 [data-shell-card] .tab-group-canvas {
   background-color: var(--tab-active-base);
