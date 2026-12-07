@@ -176,7 +176,7 @@ export function buildBotSidebarSquadRows<
     let activityAt = squad.createdAt
     for (const child of [...(linkedGroup ? [linkedGroup] : []), ...orderedMembers]) {
       const childActivity = activityOf(child)
-      if (childActivity.needsYou) {
+      if (childActivity.signal === 'attention') {
         needsYou = true
       }
       const childRecency = botSidebarEntryRecency(child, childActivity.activityAt)
@@ -214,7 +214,7 @@ export function buildBotSidebarSquadRows<
       name: entry.kind === 'bot' ? entry.bot.name : entry.group.name,
       sidebarOrder: entry.kind === 'bot' ? entry.bot.sidebarOrder : entry.group.sidebarOrder,
       createdAt: entry.kind === 'bot' ? entry.bot.createdAt : entry.group.createdAt,
-      needsYou: act.needsYou,
+      needsYou: act.signal === 'attention',
       activityAt: botSidebarEntryRecency(entry, act.activityAt)
     })
   }

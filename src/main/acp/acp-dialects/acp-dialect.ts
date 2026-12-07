@@ -247,6 +247,8 @@ export type AcpDialect = {
   outdatedBelow?: { version: string; notice: AgentSessionHostStatusPresentation }
   /** Normalize before reading tools: rawOutput.stdout and rawOutput.exitCode. */
   normalizeToolUpdate?(update: ToolCallUpdate): ToolCallUpdate
+  /** A diff with no old text is a file the call created; others also omit it for edits. */
+  diffNullOldTextIsNewFile?: true
   toolName?(update: ToolCallUpdate): string | undefined
   toolBackgroundTasks?(
     update: ToolCallUpdate,

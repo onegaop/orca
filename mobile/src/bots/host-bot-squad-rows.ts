@@ -88,7 +88,14 @@ export function buildMobileBotEntryRows(
         live: row.summary.workingCount > 0 || row.summary.attentionCount > 0,
         activity: {
           asleep: false,
-          needsYou: row.summary.attentionCount > 0,
+          signal:
+            row.summary.attentionCount > 0
+              ? 'attention'
+              : row.summary.unreadCount > 0
+                ? 'unread'
+                : row.summary.workingCount > 0
+                  ? 'working'
+                  : null,
           activityAt: row.squad.createdAt
         }
       }

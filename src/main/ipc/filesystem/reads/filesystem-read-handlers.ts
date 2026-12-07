@@ -11,6 +11,7 @@ import type { IpcHandleRegistrar } from '../../lazy-ipc-handle-group'
 import { readdir } from 'node:fs/promises'
 import { statWithoutArchiveLock } from '../../../filesystem/asar-transparent-fs'
 import type { DirEntry } from '../../../../shared/file-listing/directory-entry'
+import type { PathStat } from '../../../../shared/file-access/path-stat'
 import type { MarkdownDocument } from '../../../../shared/file-listing/file-document'
 import { sortDirEntries } from '../../../../shared/file-listing/file-name-sort'
 import { SshHostNotServedError } from '../../../providers/ssh-host-not-served-error'
@@ -198,7 +199,7 @@ export function registerFilesystemReadHandlers(
         access?: LocalFileAccess
         wakeWslDistro?: boolean
       }
-    ): Promise<{ size: number; isDirectory: boolean; mtime: number; resolvedPath?: string }> => {
+    ): Promise<PathStat> => {
       if (args.connectionId) {
         throw new SshHostNotServedError(args.connectionId)
       }
@@ -212,6 +213,7 @@ export function registerFilesystemReadHandlers(
             size: stats.size,
             isDirectory: stats.isDirectory(),
             mtime: stats.mtimeMs,
+            mode: stats.mode & 0o777,
             ...(isHomeRelative ? { resolvedPath: filePath } : {})
           }
         },

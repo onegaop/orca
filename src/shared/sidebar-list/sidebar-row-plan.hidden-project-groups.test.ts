@@ -45,7 +45,6 @@ function projectGroupHeaders(projectGroups: ProjectGroup[], repos: Repo[]): stri
     worktreeMap: new Map(),
     nestLineage: false,
     projectGroups,
-    repos,
     // A listed project without workspaces shows as a placeholder header; a hidden one never does.
     placeholderRepoIds: new Set(repos.filter((entry) => !entry.hiddenAt).map((entry) => entry.id)),
     importedWorktreesByRepo: new Map(),

@@ -474,7 +474,6 @@ const NOT_LAYOUT_WRITES = new Set([
   'agentSession.skipAsyncQuestions',
   'agentSession.swarmMemberTranscript',
   'agentSession.swarmRead',
-  'agentSession.switchProvider',
   'agentSession.threadGoal',
   'agentSession.toolCaller',
   'agentSession.unsubscribe'

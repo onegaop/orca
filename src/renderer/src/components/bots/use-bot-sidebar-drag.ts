@@ -12,7 +12,7 @@ import { callBotRpc } from '@/lib/bot-hosts'
 import { useAppStore } from '@/store'
 import { reorderBotSquad } from '../../../../shared/bots/bot-squads'
 import { botErrorMessage } from './bot-presentation'
-import type { DesktopBotSidebarDisplayRow } from './use-bot-sidebar-arrangement'
+import type { DesktopBotSidebarDisplayRow } from './use-bot-sidebar-squad-rows'
 
 /** Reorders top-level standalone bots, unlinked group chats, and collapsed squads in Manual sort. */
 export function useBotSidebarDrag(

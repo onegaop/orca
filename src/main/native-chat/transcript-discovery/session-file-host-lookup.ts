@@ -90,5 +90,5 @@ export async function findHostSessionFile(
     }
   }
   signal?.throwIfAborted()
-  return hit && preferPlainRolloutTwin(hit)
+  return hit && (compressed ? preferPlainRolloutTwin(hit) : hit)
 }
