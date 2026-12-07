@@ -10,7 +10,7 @@ vi.mock('@/i18n/use-translate', () => ({
 }))
 vi.mock('@/store/index', () => ({
   useAppStore: (select: (state: unknown) => unknown) =>
-    select({ activeModal: null, pendingWorktreeCreations: {} })
+    select({ activeModal: null, pendingWorktreeCreations: {}, taskPageData: {} })
 }))
 vi.mock('@/store/plugins/capture/plugin-view-capture', () => ({
   usePluginViewCaptureStore: (select: (state: unknown) => unknown) => select({ capturing: false })
