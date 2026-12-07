@@ -138,9 +138,11 @@ export function antigravityExecutorErrorWords(
   if (notice.length > MAX_PARSED_LENGTH) {
     return undefined
   }
+  const providerBody = unwrapAntigravityWarningFrame(notice) ?? notice
   const verificationFailure =
-    isAntigravityProviderFailureNotice(notice) && isAntigravityVerificationErrorText(notice)
-      ? { failureDetail: ANTIGRAVITY_VERIFICATION_REQUIRED, failureFrame: notice }
+    isAntigravityProviderFailureBody(providerBody) &&
+    isAntigravityVerificationErrorText(providerBody)
+      ? { failureDetail: ANTIGRAVITY_VERIFICATION_REQUIRED, failureFrame: providerBody }
       : undefined
   const line = notice.endsWith('\n') ? notice.slice(0, -1) : notice
   if (!line.startsWith(EXECUTOR_ERROR_PREFIX) || line.includes('\n')) {
