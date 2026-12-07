@@ -21,8 +21,7 @@ import { createSidebarPRGroupReader } from '../grouping/pr-group-key'
 import { useEffectiveCollapsedGroups } from './use-collapsed-groups'
 import {
   getSectionGroupBy,
-  getSectionPinnedDisplayPolicy,
-  type Row
+  getSectionPinnedDisplayPolicy
 } from '../../../../../../shared/sidebar-list/row-types'
 import type { SectionRowsArgs } from './sidebar-list-model'
 import { getLogicalRepoOrderRankById } from '../../../../../../shared/sidebar-list/sections/project-section-order'
@@ -32,6 +31,7 @@ import {
   scopeHostSectionCollapse,
   usesHostScopedCollapse
 } from '../../../../../../shared/sidebar-list/hosts/host-section-collapse'
+import type { ExecutionHostRegistryEntry } from '../../../../../../shared/execution-host/execution-host-registry-entry'
 import { addHostSectionRows } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import {
   mergeDraggedHostSectionOrder,
@@ -241,10 +241,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         : effectiveCollapsedGroups,
     [effectiveCollapsedGroups, hostScopedGroups, groupByHost]
   )
-  const rows: Row[] = useMemo(
-    () => rowPlan.render(rowCollapsedGroups),
-    [rowPlan, rowCollapsedGroups]
-  )
+  const rows = useMemo(() => rowPlan.render(rowCollapsedGroups), [rowPlan, rowCollapsedGroups])
   const orderedHostOptions = useMemo(
     () => orderHostSectionOptions(hostOptions, workspaceHostOrder),
     [hostOptions, workspaceHostOrder]
@@ -296,9 +293,10 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   ])
   const viewportRows = useProjectTreeRows(sectionRows, args, effectiveCollapsedGroups, rowPlan)
 
+  const headerHostOptions: readonly ExecutionHostRegistryEntry[] = hostOptions
   return {
     occurrencePlan: rowPlan.occurrencePlan,
-    hostOptions,
+    hostOptions: headerHostOptions,
     effectiveCollapsedGroups,
     rows,
     sectionRows,
