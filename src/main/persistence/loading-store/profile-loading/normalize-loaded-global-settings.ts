@@ -40,6 +40,7 @@ import { normalizeWslHostsDefaultOn } from '../../../../shared/remote-runtime/ws
 import { ONE_SHOT_MIGRATION_MARKERS } from './new-profile-cohort-seeds'
 import { isTaskViewPresetId } from '../../../../shared/work-items/task-preset-query'
 import { normalizeAllowedUncHosts } from '../../../../shared/file-access/unc-host'
+import { normalizePausedAccounts } from '../../../../shared/settings/paused-accounts'
 
 export function normalizeLoadedGlobalSettings(
   parsed: PersistedState,
@@ -228,6 +229,10 @@ export function normalizeLoadedGlobalSettings(
       seedDefaults: true
     }),
     allowedUncHosts: normalizeAllowedUncHosts(parsed.settings?.allowedUncHosts),
+    pausedAccounts: normalizePausedAccounts(parsed.settings?.pausedAccounts, {
+      claude: parsed.settings?.claudeManagedAccounts,
+      codex: parsed.settings?.codexManagedAccounts
+    }),
     notifications: normalizedNotifications,
     sourceControlAi: migratedSourceControlAi,
     sourceControlGroupOrder: normalizedSourceControlGroupOrder,

@@ -43,6 +43,9 @@ const commandVariants = cva('flex h-full w-full flex-col overflow-hidden rounded
         '[&_[cmdk-group]]:p-1',
         '[&_[cmdk-item]]:h-8 [&_[cmdk-item]]:rounded-md [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-[13px]'
       ],
+      // Why: the in-chat switcher's full-bleed 36px square rows matching the approved mock.
+      switcher:
+        'rounded-none [&_[cmdk-group]]:p-0 [&_[cmdk-item]]:h-9 [&_[cmdk-item]]:cursor-pointer [&_[cmdk-item]]:gap-2 [&_[cmdk-item]]:rounded-none [&_[cmdk-item]]:px-2.5 [&_[cmdk-item]]:py-0 [&_[cmdk-item]]:text-[13px] [&_[cmdk-item]]:leading-[18.57px]',
       // Why: a flat launcher card (split-pane landing): field on a divider over a fixed-height list of 36px rows.
       card: [
         'rounded-[12px] border border-border',
@@ -64,7 +67,7 @@ const commandVariants = cva('flex h-full w-full flex-col overflow-hidden rounded
   defaultVariants: { surface: 'default', density: 'default' }
 })
 
-function Command({
+export function Command({
   className,
   surface,
   density,
@@ -79,7 +82,7 @@ function Command({
   )
 }
 
-function CommandDialog({
+export function CommandDialog({
   children,
   title,
   description,
@@ -161,7 +164,7 @@ function withoutTrailingEllipsis(value: string | undefined): string | undefined 
     .trimEnd()
 }
 
-function CommandInput({
+export function CommandInput({
   className,
   variant,
   wrapperClassName,
@@ -171,17 +174,14 @@ function CommandInput({
   truncatePlaceholder = false,
   ref,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input> &
-  VariantProps<typeof commandInputVariants> & {
-    wrapperClassName?: string
-    iconClassName?: string
-    /** Rendered between the search icon and the field (e.g. a scope chip). */
-    leading?: React.ReactNode
-    /** Rendered after the field, inside the input frame (e.g. a filter control). */
-    trailing?: React.ReactNode
-    /** Ellipsize a controlled input's placeholder, including while focused. */
-    truncatePlaceholder?: boolean
-  }) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  variant?: VariantProps<typeof commandInputVariants>['variant'] | 'switcher'
+  wrapperClassName?: string
+  iconClassName?: string
+  leading?: React.ReactNode
+  trailing?: React.ReactNode
+  truncatePlaceholder?: boolean
+}) {
   const imeProps = useImeTextFieldProps<HTMLInputElement>(props)
   const placeholderHint = truncatePlaceholder ? props.placeholder : props['aria-placeholder']
   const repeatsName =
@@ -195,6 +195,8 @@ function CommandInput({
         variant === 'menu' && 'h-8 py-0 text-[13px]',
         variant === 'pill' && 'h-7 py-0 text-[12.5px]',
         variant === 'picker' && 'h-full py-0 text-[13px]',
+        variant === 'switcher' &&
+          'h-9 min-w-0 flex-1 rounded-none py-0 text-[13px] leading-[18.57px]',
         className
       )}
       {...props}
@@ -212,7 +214,12 @@ function CommandInput({
   )
   return (
     <div
-      className={cn(commandInputVariants({ variant }), wrapperClassName)}
+      className={cn(
+        variant === 'switcher'
+          ? 'flex h-[38px] shrink-0 items-center gap-2 border-b border-border bg-transparent px-[11px] py-0'
+          : commandInputVariants({ variant }),
+        wrapperClassName
+      )}
       data-cmdk-input-wrapper=""
     >
       <SearchIcon
@@ -220,6 +227,7 @@ function CommandInput({
           'mr-2 h-4 w-4 shrink-0 opacity-50',
           variant === 'menu' && 'hidden',
           variant === 'pill' && 'mr-1.5 size-3.5 text-muted-foreground opacity-70',
+          variant === 'switcher' && 'mr-0 size-3.5 opacity-50',
           variant === 'palette' && 'mr-3 text-muted-foreground/60 opacity-100',
           variant === 'picker' && 'size-3.5 text-muted-foreground opacity-100',
           iconClassName
@@ -229,14 +237,14 @@ function CommandInput({
       {truncatePlaceholder ? (
         <div className="relative flex min-w-0 flex-1">
           {input}
-          {props.value === '' ? (
+          {props.value === '' && (
             <span
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 flex items-center"
             >
               <span className="truncate text-sm text-muted-foreground">{props.placeholder}</span>
             </span>
-          ) : null}
+          )}
         </div>
       ) : (
         input
@@ -246,7 +254,7 @@ function CommandInput({
   )
 }
 
-function CommandList({
+export function CommandList({
   className,
   animateHeight = false,
   variant = 'default',
@@ -311,7 +319,7 @@ function CommandList({
   )
 }
 
-function CommandEmpty({
+export function CommandEmpty({
   className,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
@@ -324,7 +332,7 @@ function CommandEmpty({
   )
 }
 
-function CommandGroup({
+export function CommandGroup({
   className,
   variant,
   ...props
@@ -339,7 +347,7 @@ function CommandGroup({
   )
 }
 
-function CommandItem({
+export function CommandItem({
   className,
   selection,
   density,
@@ -373,7 +381,7 @@ type CommandOptionProps = Omit<React.ComponentProps<'div'>, 'onSelect'> &
   }
 
 /** A listbox option cmdk never sees, for windowed lists that own selection; omitting `cmdk-item` keeps cmdk's DOM queries off it. */
-function CommandOption({
+export function CommandOption({
   className,
   selection,
   density,
@@ -408,7 +416,7 @@ function CommandOption({
   )
 }
 
-function CommandSeparator({
+export function CommandSeparator({
   className,
   variant,
   ...props
@@ -421,16 +429,4 @@ function CommandSeparator({
       {...props}
     />
   )
-}
-
-export {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandOption,
-  CommandSeparator
 }
