@@ -37,7 +37,6 @@ import {
   mergeDraggedHostSectionOrder,
   orderHostSectionOptions
 } from '../../../../../../shared/sidebar-list/hosts/host-section-order'
-import type { ExecutionHostRegistryEntry } from '../../../../../../shared/execution-host/execution-host-registry-entry'
 import {
   type SidebarHostOption,
   buildSidebarHostOptions,
@@ -160,6 +159,7 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
         sortBy: args.sortBy,
         worktrees,
         repoMap,
+        repos,
         repoOfWorktree,
         prGroupOf: createSidebarPRGroupReader(repoMap, prCacheForPlan),
         repoOrder,
@@ -296,10 +296,9 @@ export function useSidebarSectionRows(args: SectionRowsArgs) {
   ])
   const viewportRows = useProjectTreeRows(sectionRows, args, effectiveCollapsedGroups, rowPlan)
 
-  const headerHostOptions: readonly ExecutionHostRegistryEntry[] = hostOptions
   return {
     occurrencePlan: rowPlan.occurrencePlan,
-    hostOptions: headerHostOptions,
+    hostOptions,
     effectiveCollapsedGroups,
     rows,
     sectionRows,

@@ -65,6 +65,8 @@ export type SidebarRowPlanInputs = {
   /** Visible worktrees in the frozen sort order. */
   worktrees: Worktree[]
   repoMap: Map<string, Repo>
+  /** Every host’s registration, when repoMap collapses identical ids. */
+  repos?: readonly Repo[]
   /** Defaults to repoMap's registration for the row's repo id. */
   repoOfWorktree?: RepoOfWorktree
   prGroupOf: SidebarPRGroupReader
@@ -113,7 +115,11 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
     defaultHostId,
     filterRepoIds
   } = inputs
-  const projectGroups = withoutHiddenProjectGroups(inputs)
+  const projectGroups = withoutHiddenProjectGroups({
+    projectGroups: inputs.projectGroups,
+    repos: inputs.repos ?? Array.from(repoMap.values()),
+    folderWorkspaces: inputs.folderWorkspaces
+  })
   const hideEmptyGroups =
     groupBy === 'repo' &&
     projectGroups.length > 0 &&
