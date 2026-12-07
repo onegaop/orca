@@ -3350,8 +3350,7 @@
         "workspaceSection": "ワークスペース",
         "noWorkspaceYet": "まだありません",
         "issueDescriptionLabel": "Issue の説明",
-        "namedUserUpdatedIssue": "{{name}} が Issue を更新 · {{time}}",
-        "someoneUpdatedIssue": "誰かが Issue を更新 · {{time}}"
+        "issueUpdated": "{{time}}に更新"
       },
       "LinearItemDrawer": {
         "04008e6c46": "ワークスペースを開始",
@@ -20406,7 +20405,6 @@
         "botToolsNeedStatusHooks": "{{agent}} のボットにはAgent 状態フックが必要です。ボットのツールはこれによってボットとして動作します。[設定 → Agent] で {{agent}} のフックをオンにしてから、新しいチャットを開始してください。",
         "botToolsGatewayOutdated": "{{agent}} のゲートウェイがまだ古い Orca プラグインで動作しているため、このボットのツールはボットとして動作できません。`hermes gateway stop` を実行してから、新しいチャットを開始してください。",
         "launchPreparationFailed": "Orca は、このチャットを実行しているコンピューターで {{agent}} の起動を準備できませんでした。",
-        "conversationOpenElsewhere": "Codex がまだこの会話を開いたままにしています。少し待ってからもう一度試すか、ほかの Codex ターミナルを閉じてください。",
         "conversationOpenInTerminal": "{{agent}} は別のターミナルですでにこの会話を実行しています。そちらの {{agent}} を終了するか、そのターミナルを閉じて、ここで続けてください。",
         "chooseClaudeAccount": "Claude アカウントの設定で選択または追加してください。",
         "chooseClaudeAccountThenRunCommand": "Claude アカウントの設定で選択または追加してから、/{{command}} をもう一度実行してください。",
@@ -22298,9 +22296,7 @@
         "stepBlocked": "画像を切り替えるには、メモを閉じるか消去してください",
         "title": "メモ",
         "undo": "元に戻す",
-        "zoom": "ズーム",
         "zoomIn": "拡大",
-        "zoomOut": "縮小",
         "annotateTooLarge": "この画像は大きすぎるためメモを描けません（3,300万画素超）。",
         "imageNotReady": "画像の準備がまだできていません。",
         "closeNoMessageBox": "メッセージ欄がありません。",
@@ -26265,6 +26261,9 @@
     }
   },
   "updates": {
+    "releaseNotReady": {
+      "title": "更新はまだありません"
+    },
     "installOnQuit": {
       "title": "アップデートのインストール準備完了",
       "summary": "Orca を終了し、インストール後に再度開いてください。",

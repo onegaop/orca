@@ -109,12 +109,12 @@ export async function handleRelayHookRequest(
       source === 'antigravity'
         ? await options.providerNormalization.antigravityTranscriptPrefetcher.prefetch(
             options.state,
-            hookBody
+            hookBody,
+            { includeStopReply: true }
           )
         : undefined
     let admittedOpenCodeTuiOwner = false
     let event: AgentHookEventPayload | null = null
-    let skippedAntigravityStopTranscript = false
     try {
       if (!options.isCurrent()) {
         res.writeHead(204)
@@ -138,7 +138,6 @@ export async function handleRelayHookRequest(
           )
         )
         event = result.value ?? null
-        skippedAntigravityStopTranscript = result.skipped.length > 0
       } else {
         event = normalize()
       }
@@ -147,6 +146,12 @@ export async function handleRelayHookRequest(
     }
     if (source === 'muse' && !event) {
       options.retryScheduler.rearmIgnoredMuseHook(hookBody)
+    } else if (source === 'dsh' && !event) {
+      options.retryScheduler.expiryTimers.rearmIgnoredDshHook(
+        hookBody,
+        hookBodyEnv(hookBody),
+        hookBodyVersion(hookBody)
+      )
     }
     if (event) {
       // TODO: once normalizeHookPayload returns validated env/version, drop bodyEnv/bodyVersion and source them from the listener result.
@@ -159,7 +164,8 @@ export async function handleRelayHookRequest(
         if (admittedOpenCodeTuiOwner) {
           bindOpenCodeTuiSession(options.state, source, hookBody, event.providerSession?.id)
         }
-        if (!skippedAntigravityStopTranscript) {
+        // Antigravity Stop reply retries run asynchronously via stopTranscriptReads, never sync normalizeHookPayload.
+        if (source !== 'antigravity') {
           options.retryScheduler.scheduleAssistantMessageRetry(
             source,
             hookBody,
@@ -170,7 +176,7 @@ export async function handleRelayHookRequest(
         }
         options.retryScheduler.stopTranscriptReads.schedule(source, hookBody, stored, env, version)
         options.retryScheduler.scheduleTranscriptPoll(source, hookBody, stored, env, version)
-        options.retryScheduler.armClaudeOwedNotificationExpiry(source, stored.paneKey, env, version)
+        options.retryScheduler.expiryTimers.arm(source, stored.paneKey, env, version)
       }
     }
     res.writeHead(204)

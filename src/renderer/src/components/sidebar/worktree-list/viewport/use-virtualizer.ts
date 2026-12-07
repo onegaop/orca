@@ -9,6 +9,7 @@ import {
   estimateRenderRowSize,
   extractWorktreeVirtualRowIndexes,
   getStickyHeaderIndexes,
+  type ActiveStickyIndexes,
   getVirtualRowIndex,
   WORKTREE_SIDEBAR_VIRTUAL_ROW_GAP
 } from './virtual-rows'
@@ -54,8 +55,12 @@ export function useWorktreeListVirtualizer(args: {
   const hasHostHeaders = stickyHeaderIndexes.some(
     (index) => renderRows[index]?.type === 'host-header'
   )
-  const activeStickyHeaderIndexRef = useRef<number | null>(null)
-  const activeStickyHostIndexRef = useRef<number | null>(null)
+  const activeStickyRef = useRef<ActiveStickyIndexes>({
+    hostIndex: null,
+    groupIndex: null,
+    hostPush: null,
+    groupPush: null
+  })
   const stickyRangeStartIndexRef = useRef(0)
   const projectTree = useAppStore((s) => isProjectTreeOn(s.settings))
   const estimateRowSize = useCallback(
@@ -73,7 +78,7 @@ export function useWorktreeListVirtualizer(args: {
           renderRows,
           index,
           firstHeaderIndex,
-          activeStickyHeaderIndexRef.current
+          activeStickyRef.current.groupIndex
         ) +
         // Tree: a top-level entry after another gets extra room above it.
         (projectTree && isSeparatedTreeHeader(renderRows, index, firstHeaderIndex)
@@ -197,8 +202,7 @@ export function useWorktreeListVirtualizer(args: {
     restoreSignal: args.projection.restoreSignal,
     isCurrentVirtualRowElement,
     stickyHeaderIndexes,
-    activeStickyHeaderIndexRef,
-    activeStickyHostIndexRef,
+    activeStickyRef,
     stickyRangeStartIndexRef
   }
 }

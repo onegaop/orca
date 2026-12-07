@@ -172,6 +172,7 @@ export function MobileWebShellScreen({
     hostId,
     sessionId: readySessionId,
     readWorkspaceKey,
+    reportsSkippedMedia: routeGrants.includes('native.media.skipped'),
     dialogs: pageDialogs
   })
 

@@ -1,10 +1,10 @@
+import type { SectionHeaderArgs } from './section-header-args'
 import {
   getRootProjectHeaderKey,
   getRootProjectHeaderOccurrenceKey
 } from '../drag/root-project-header-drop'
 import React from 'react'
 import { ProjectHeaderHostLabel, ProjectHeaderHostTooltip } from './ProjectHeaderHostLabel'
-import type { VirtualItem } from '@tanstack/react-virtual'
 import { cn } from '@/lib/class-names'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import { RepoMark } from '@/components/repo/RepoMark'
@@ -14,14 +14,13 @@ import '@/store/project-groups/project-group-owner-routing'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
   getHeaderDragRepo,
-  isSingleHostProjectHeader,
-  type GroupHeaderRow
+  isSingleHostProjectHeader
 } from '../../../../../../shared/sidebar-list/row-types'
 import { PINNED_GROUP_KEY } from '../../../../../../shared/sidebar-list/sections/group-keys'
 import '../../workspace-status/presentation/workspace-status'
 import { getWorkspaceStatusFromGroupKey } from '../../../../../../shared/workspace/status/workspace-statuses'
 import { translateWorkspaceStatusHeaderLabel } from '../../workspace-status/presentation/workspace-board-status-label'
-import { getVirtualRowTransform } from '../viewport/virtual-rows'
+import { getStickyHeaderRowProps } from '../viewport/virtual-rows'
 import { getSidebarHeaderVisual } from './header-visuals'
 import { resolveProjectGroupHeaderColor } from './project-header-color'
 import { ProjectHeaderActions } from './ProjectHeaderActions'
@@ -46,22 +45,11 @@ import {
 import { shouldIgnoreRepoHeaderToggle, toggleSectionHeaderCollapse } from './header-event-guards'
 import { SectionHeaderCollapseAffordance } from './SectionHeaderCollapseAffordance'
 import { getWorktreeOptionId } from './option-dom'
-import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { Translate } from '@/i18n/use-translate'
-import { ProjectFrameEdge, type ProjectFramePiece } from './project-frame'
+import { ProjectFrameEdge } from './project-frame'
 
 export function renderWorktreeSectionHeaderRow(
-  args: {
-    ctx: SectionHeaderRowContext
-    row: GroupHeaderRow
-    vItem: VirtualItem
-    isActiveStickyHeader: boolean
-    hasStickyHost: boolean
-    hasHeaderTopSpacing: boolean
-    collapsibleHeaderKeys: ReadonlySet<string>
-    measureVirtualRowElement: (element: HTMLDivElement | null) => void
-    projectFrame?: ProjectFramePiece
-  },
+  args: SectionHeaderArgs,
   t?: Translate
 ): React.JSX.Element {
   const { ctx, row, vItem, isActiveStickyHeader } = args
@@ -205,7 +193,7 @@ export function renderWorktreeSectionHeaderRow(
             )
           : 'absolute top-0'
       )}
-      style={isActiveStickyHeader ? undefined : { transform: getVirtualRowTransform(vItem.start) }}
+      {...getStickyHeaderRowProps(isActiveStickyHeader, vItem.start, args.stickyPush)}
     >
       <ProjectFrameEdge piece={args.projectFrame} />
       <ProjectHeaderHostTooltip label={label} context={hostContext}>

@@ -1,3 +1,4 @@
+import { isSafeBridgeRelativePath } from './bridge-relative-path'
 import * as z from 'zod'
 import { isChatAttachmentStorePath } from '../../../../../src/shared/native-chat/attachments/native-chat-text-attachment-references'
 import {
@@ -16,7 +17,9 @@ import {
   mediaReleaseParamsSchema,
   mediaReleaseResultSchema,
   mediaNameParamsSchema,
-  mediaNameResultSchema
+  mediaNameResultSchema,
+  mediaSkippedParamsSchema,
+  mediaSkippedResultSchema
 } from './bridge-media-verbs'
 import { imageParamsSchema, imageResultSchema } from './bridge-image-verbs'
 import { BRIDGE_SPEECH_VERB, speechParamsSchema, speechResultSchema } from './bridge-speech-verbs'
@@ -51,6 +54,7 @@ export const BRIDGE_NATIVE_VERB_NAMES = [
   'native.media.read',
   'native.media.release',
   'native.media.name',
+  'native.media.skipped',
   'native.audio.start',
   'native.audio.read',
   'native.audio.stop',
@@ -139,21 +143,6 @@ type OpenParams<T> = T extends { action: 'open' } ? Omit<T, 'action'> : never
 
 export type BridgePdfOpenParams = OpenParams<z.infer<typeof pdfViewParamsSchema>>
 
-function isSafeBridgeRelativePath(relativePath: string): boolean {
-  if (
-    !relativePath ||
-    relativePath.includes('\0') ||
-    relativePath.startsWith('/') ||
-    /^[a-zA-Z]:[\\/]/.test(relativePath)
-  ) {
-    return false
-  }
-  return relativePath
-    .replace(/\\/g, '/')
-    .split('/')
-    .every((part) => part !== '' && part !== '.' && part !== '..')
-}
-
 // As native.pdf.view, for Office files. A separate verb, so a shell that only opens PDFs never advertises it and the page asks for an update.
 export const documentViewParamsSchema = z.union([
   z.strictObject({
@@ -226,6 +215,10 @@ export const BRIDGE_NATIVE_VERBS: Readonly<Record<BridgeNativeVerb, BridgeNative
   'native.media.name': {
     params: mediaNameParamsSchema,
     result: mediaNameResultSchema
+  },
+  'native.media.skipped': {
+    params: mediaSkippedParamsSchema,
+    result: mediaSkippedResultSchema
   },
   'native.audio.start': {
     params: audioStartParamsSchema,

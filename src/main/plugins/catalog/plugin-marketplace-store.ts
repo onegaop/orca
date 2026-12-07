@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { PLUGIN_COMMIT_PATTERN } from '../../../shared/plugins/installation/plugin-install-lockfile'
@@ -12,7 +11,7 @@ import {
   type PluginMarketplace,
   type PluginMarketplaceGitSource
 } from '../../../shared/plugins/catalog/plugin-marketplace'
-import { writePluginFileAtomically } from '../installation/plugin-atomic-file-write'
+import { readBoundedText, writeAtomicJson } from './plugin-marketplace-store-io'
 
 export const PLUGIN_MARKETPLACE_SOURCE_LIMIT = 64
 export const PLUGIN_MARKETPLACE_SOURCE_ID_PATTERN = /^[0-9a-f]{32}$/
@@ -191,7 +190,7 @@ export class PluginMarketplaceStore {
       fetchedAt: input.fetchedAt ?? Date.now(),
       marketplace: input.marketplace
     })
-    await writeAtomicJson(this.snapshotPath(input.source.id), snapshot)
+    await writeAtomicJson(this.snapshotPath(input.source.id), snapshot, { compact: true })
     this.snapshots.set(input.source.id, Promise.resolve(snapshot))
     return snapshot
   }
@@ -306,23 +305,4 @@ export class PluginMarketplaceStore {
   private legacySnapshotPath(sourceId: string): string {
     return join(this.snapshotDirectory, `${sourceId}.json`)
   }
-}
-
-async function readBoundedText(path: string, limit: number): Promise<string> {
-  const chunks: Buffer[] = []
-  let totalBytes = 0
-  for await (const chunk of createReadStream(path)) {
-    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-    totalBytes += bytes.byteLength
-    if (totalBytes > limit) {
-      throw new Error(`file exceeds its ${limit}-byte limit`)
-    }
-    chunks.push(bytes)
-  }
-  return Buffer.concat(chunks, totalBytes).toString('utf8')
-}
-
-async function writeAtomicJson(path: string, value: unknown): Promise<void> {
-  await mkdir(dirname(path), { recursive: true })
-  await writePluginFileAtomically(path, `${JSON.stringify(value, null, 2)}\n`)
 }

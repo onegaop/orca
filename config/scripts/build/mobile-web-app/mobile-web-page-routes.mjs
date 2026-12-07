@@ -138,6 +138,7 @@ const DECLARED_PAGE_ROUTES = [
     ],
     optionalGrants: [
       'externalNavigation',
+      'native.media.skipped',
       'native.image.act',
       'native.speech.act',
       'native.a11y.announce',
@@ -171,6 +172,7 @@ const DECLARED_PAGE_ROUTES = [
     ],
     optionalGrants: [
       'externalNavigation',
+      'native.media.skipped',
       'native.image.act',
       'native.speech.act',
       DEVICE_STORE_GRANT
@@ -201,6 +203,7 @@ const DECLARED_PAGE_ROUTES = [
     optionalGrants: [
       'externalNavigation',
       'native.media.name',
+      'native.media.skipped',
       'native.pdf.view',
       'native.document.view',
       'native.file.share',

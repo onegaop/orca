@@ -107,7 +107,7 @@ function editorGrowthLines(
   // Why generic without the installed manifest: nothing to compare against yet.
   const growth = installed
     ? editorGrowth(installed, next)
-    : { files: [], defaults: [], other: true }
+    : { files: [], defaults: [], contentKinds: [], other: true }
   const lines = [
     ...(growth.files.length > 0
       ? [
@@ -126,8 +126,21 @@ function editorGrowthLines(
             { value0: growth.defaults.join(', ') }
           )
         ]
-      : [])
+      : []),
+    // Why its own line: the same file types reach the editor in a new form.
+    ...growth.contentKinds.map((kind) =>
+      kind === 'bytes'
+        ? t(
+            'auto.components.settings.PluginUpdateAllDialog.readsRawBytes',
+            'Can now read and change non-text files it opens, such as images'
+          )
+        : t(
+            'auto.components.settings.PluginUpdateAllDialog.changesContentKind',
+            'Now handles the files it opens differently'
+          )
+    )
   ]
+  // Why the generic line when nothing names it: main still found the editors reach further.
   return growth.other || lines.length === 0
     ? [...lines, contributionGrowthLabel('customEditors', t)]
     : lines

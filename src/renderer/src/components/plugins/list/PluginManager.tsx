@@ -299,6 +299,7 @@ export function PluginManager({
           fetchPreview={catalog.fetchPreview}
           install={install}
           refreshing={catalog.refreshBusy}
+          reloadCatalog={catalog.rereadCachedCatalog}
           onConsent={onConsent}
           updatePanel={
             updateFlow.single?.pluginKey === openedEntry.pluginKey ? updateFlow.panel : null

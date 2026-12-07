@@ -1,3 +1,5 @@
+import { SeverityWord } from './PrCommentSeverityWord'
+export { severityColor } from './PrCommentSeverityWord'
 import { useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -19,7 +21,7 @@ import {
   type PRCommentGroup
 } from '../../../../../../src/shared/source-control/review-comments/pr-comment-groups'
 import { isBotPRComment } from '../../../../../../src/shared/source-control/review-comments/pr-comment-audience'
-import { pressedStyle, spacing, type, type MobilePalette } from '../../../../theme/mobile-theme'
+import { pressedStyle, spacing, type } from '../../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../../theme/themed-styles'
 import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
@@ -34,7 +36,7 @@ import { PrCommentAvatar } from './PrCommentAvatar'
 import { PrTextLink } from '../PrTextLink'
 import { PrMarkdown } from '../PrMarkdown'
 import { commentRelativeTime } from './pr-comment-relative-time'
-import { prCommentSeverity, type PrCommentSeverity } from './pr-comment-severity'
+import { prCommentSeverity } from './pr-comment-severity'
 import { prCommentPreview, type PrCommentPreview } from './pr-comment-preview'
 
 export type PRCommentRepoSlug = { owner: string; repo: string; host?: string }
@@ -127,8 +129,12 @@ export function PrThreadRow({
   const openThread = onOpenThread && !editing ? () => onOpenThread(false) : undefined
   const ask =
     askToFix && bot && group.kind === 'thread' && root.isResolved !== true ? askToFix : null
-  const replyInThread =
-    group.kind === 'thread' && onOpenThread ? () => onOpenThread(true) : undefined
+  const primaryLink =
+    onOpenThread && !editing
+      ? actions !== undefined && group.kind === 'thread'
+        ? { label: t('pullRequest.commentCard.reply', 'Reply'), onPress: () => onOpenThread(true) }
+        : { label: t('common.open', 'Open'), onPress: () => onOpenThread(false) }
+      : null
   // Under its own line in a diff the comment reads in full; the clamp is for the Comments list.
   const rootPreview = useMemo(
     () => (atLine ? NO_PREVIEW : prCommentPreview(root.body, severity !== null)),
@@ -174,7 +180,7 @@ export function PrThreadRow({
         ]
       : []
   ].filter((items) => items.length > 0)
-  const showLinks = actions !== undefined && !editing && (replyInThread || canResolve)
+  const showLinks = !editing && Boolean(primaryLink || canResolve || ask)
   const content = (
     <>
       <PrCommentAvatar login={root.author} size={PR_COMMENT_AVATAR} />
@@ -251,10 +257,10 @@ export function PrThreadRow({
         ) : null}
         {showLinks ? (
           <View style={styles.links}>
-            {replyInThread ? (
+            {primaryLink ? (
               <PrTextLink
-                label={t('pullRequest.commentCard.reply', 'Reply')}
-                onPress={replyInThread}
+                label={primaryLink.label}
+                onPress={primaryLink.onPress}
                 style={styles.linkTarget}
               />
             ) : null}
@@ -287,9 +293,11 @@ export function PrThreadRow({
   )
   return (
     <>
-      {/* Touch only: a button role would hide the links and ⋯ inside from VoiceOver; Reply opens the thread. */}
+      {/* Touch only: accessible={false} keeps links and ⋯ reachable in VoiceOver; Reply or Open drills in. */}
       {openThread ? (
         <Pressable
+          accessible={false}
+          tabIndex={-1}
           style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
           onPress={openThread}
         >
@@ -348,31 +356,6 @@ export function PrCommentFileLink({
   )
 }
 
-export function severityColor(severity: PrCommentSeverity, colors: MobilePalette): string {
-  return severity === 'critical'
-    ? colors.statusRed
-    : severity === 'major'
-      ? colors.statusAmberText
-      : colors.textSecondary
-}
-
-function SeverityWord({ severity }: { severity: PrCommentSeverity }) {
-  const styles = useThemedStyles(stylesSheet)
-  const colors = useMobileColors()
-  const t = useMobileTranslation()
-  const label = {
-    critical: t('pullRequest.screens.severityCritical', 'Critical'),
-    major: t('pullRequest.screens.severityMajor', 'Major'),
-    minor: t('pullRequest.screens.severityMinor', 'Minor'),
-    trivial: t('pullRequest.screens.severityTrivial', 'Trivial')
-  }[severity]
-  return (
-    <Text style={[styles.severity, { color: severityColor(severity, colors) }]} numberOfLines={1}>
-      {label}
-    </Text>
-  )
-}
-
 const stylesSheet = themedStyleSheet((colors) => ({
   row: {
     flexDirection: 'row',
@@ -403,7 +386,6 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   author: { ...type.rowTitle, fontWeight: '500', color: colors.textPrimary, flexShrink: 1 },
   time: { ...type.meta, color: colors.textMuted, flexShrink: 0 },
-  severity: { ...type.badge, flexShrink: 0 },
   // A real 44 pt box whose glyph sits on the content edge; it doesn't add to the line's height.
   more: {
     width: PR_TOUCH_TARGET,

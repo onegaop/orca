@@ -17,10 +17,11 @@ export function useShellNativeVerbServer(args: {
   hostId: string
   sessionId: string | null
   readWorkspaceKey: (key: string) => Promise<string | null>
+  reportsSkippedMedia: boolean
   dialogs: PageDialogQueue
 }): (verb: BridgeNativeVerb, params: unknown) => Promise<unknown> {
-  const { hostId, sessionId, readWorkspaceKey, dialogs } = args
-  const serveDeviceVerb = useNativeDeviceVerbs(sessionId, hostId)
+  const { hostId, sessionId, readWorkspaceKey, reportsSkippedMedia, dialogs } = args
+  const serveDeviceVerb = useNativeDeviceVerbs(sessionId, hostId, reportsSkippedMedia)
   const serveHostFile = useNativeHostFileVerbs(hostId, sessionId)
   const serveImageAction = useNativeImageActions(sessionId)
   return (verb, params) =>
