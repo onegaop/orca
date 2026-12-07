@@ -155,7 +155,7 @@ const replacementLine = (command: string, action: string, t: Translate): string 
 
 /** What main found the update adds over the installed version, as review lines. */
 export function updateChanges(
-  preview: PluginUpdateReviewPreview,
+  preview: Pick<PluginUpdateReviewPreview, 'manifest' | 'accessGrowth'>,
   t: Translate,
   /** The installed manifest, when loaded: names the file types a grown editor reaches. */
   installedManifest?: EditorManifest | null,

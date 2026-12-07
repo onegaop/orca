@@ -185,7 +185,7 @@ export async function installedStructuredChatAgents(
         (entry): entry is StructuredAgentRuntimeMetadata =>
           entry !== null && !options.skipAgents?.has(entry.definition.agent)
       )
-    : STRUCTURED_AGENT_RUNTIME_METADATA.filter(
+    : listStructuredAgentRuntimeMetadata().filter(
         (entry) => !options?.skipAgents?.has(entry.definition.agent)
       )
   if (candidates.length === 0) {
