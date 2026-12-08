@@ -1,7 +1,8 @@
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo } from 'react'
+import { useBotGroupTurnRows } from './use-bot-group-turn-rows'
 import { createNativeChatMessageListProjection } from '../native-chat/conversation/projection/native-chat-message-list-projection'
 import { Reply, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,9 @@ import {
   type NativeChatSubagentView
 } from '../native-chat/subagents/native-chat-open-subagent'
 import {
+  botGroupSavedTurnNoReplyKind,
+  botGroupSavedTurnStatus,
+  botGroupTurnHasSavedEnd,
   type BotGroupMessage,
   type BotGroupTurn as Turn,
   withBotGroupTurnAnswer
@@ -44,6 +48,8 @@ import { BotGroupPeerRequestLine } from './BotGroupPeerRequestLine'
 const noItems: never[] = []
 export const BotGroupTurn = memo(function BotGroupTurn({
   hostId,
+  groupId,
+  threadId,
   turn,
   line,
   detached,
@@ -59,6 +65,8 @@ export const BotGroupTurn = memo(function BotGroupTurn({
 }: {
   /** The group's host, which runs its members. */
   hostId: ExecutionHostId
+  groupId?: string
+  threadId?: string
   turn: Turn
   line?: BotGroupMessage
   detached?: true
@@ -76,7 +84,6 @@ export const BotGroupTurn = memo(function BotGroupTurn({
 }): React.JSX.Element | null {
   const t = useTranslate()
   useUiLanguageRevision()
-  const [expanded, setExpanded] = useState(false)
   const bot = useMemo(
     () => ({
       hostId,
@@ -91,10 +98,18 @@ export const BotGroupTurn = memo(function BotGroupTurn({
   )
   const submissions = session?.submissions ?? noItems
   const readTurn = session?.groupTurnItems
-  const items = useMemo(
+  const journalItems = useMemo(
     () => turn.frozenItems ?? readTurn?.(turn.operationId, turn.workerDispatchIds) ?? noItems,
     [turn.frozenItems, turn.operationId, turn.workerDispatchIds, readTurn]
   )
+  const { items, expanded, toggleExpanded } = useBotGroupTurnRows({
+    hostId,
+    groupId,
+    threadId,
+    operationId: turn.operationId,
+    hasFrozenItems: turn.frozenItems !== undefined,
+    journalItems
+  })
   const canHide = Boolean(line || detached)
   const quiet = useMemo(
     () => canHide && isQuietBotGroupWake(turn, items, detached),
@@ -102,29 +117,46 @@ export const BotGroupTurn = memo(function BotGroupTurn({
   )
   const canonical = items.find((item) => item.body.kind === 'turn')
   const lifecycle = canonical?.body.kind === 'turn' ? canonical.body : null
+  const settledLifecycle = lifecycle && lifecycle.state !== 'running' ? lifecycle : null
   const submission = submissions.find(
     (item) => item.clientMessageId === turn.operationId || item.queuedMessageId === turn.operationId
   )
   const queued = session?.queuedMessages.holds(turn.operationId)
-  const finished = turn.reply != null
+  const finished = botGroupTurnHasSavedEnd(turn)
   const working = !finished && !turn.revoked && lifecycle?.state === 'running'
   const rejection =
     (turn.error === undefined ? null : botCodedText(turn.error, turn.failure, t)) ??
     (submission?.dispatchState === 'rejected' ? submission.reason : null)
+  const savedStatus = !settledLifecycle && !rejection ? botGroupSavedTurnStatus(turn) : null
+  const savedEnded = savedStatus !== null && 'ended' in savedStatus
   const status = useMemo<NativeChatTurnStatus>(
-    () => ({
-      thinking: false,
-      startedAt: lifecycle?.startedAt ?? null,
-      workedSeconds:
-        lifecycle && lifecycle.state !== 'running'
-          ? (lifecycle.durationMs ??
-              (lifecycle.completedAt !== undefined && lifecycle.startedAt !== undefined
-                ? lifecycle.completedAt - lifecycle.startedAt
-                : 0)) / 1000
-          : null,
-      verdict: lifecycle?.outcome
-    }),
-    [lifecycle]
+    () =>
+      settledLifecycle
+        ? {
+            thinking: false,
+            startedAt: settledLifecycle.startedAt ?? null,
+            workedSeconds:
+              (settledLifecycle.durationMs ??
+                (settledLifecycle.completedAt !== undefined &&
+                settledLifecycle.startedAt !== undefined
+                  ? settledLifecycle.completedAt - settledLifecycle.startedAt
+                  : 0)) / 1000,
+            verdict: settledLifecycle.outcome
+          }
+        : savedStatus && 'workedSeconds' in savedStatus
+          ? {
+              thinking: false,
+              startedAt: null,
+              workedSeconds: savedStatus.workedSeconds,
+              verdict: savedStatus.verdict
+            }
+          : {
+              thinking: false,
+              startedAt: lifecycle?.startedAt ?? null,
+              workedSeconds: null,
+              verdict: lifecycle?.outcome
+            },
+    [lifecycle, savedStatus, settledLifecycle]
   )
   const projection = useMemo(() => desktopStructuredTranscript.transcript(items), [items])
   const project = useMemo(() => createNativeChatMessageListProjection(), [])
@@ -228,7 +260,7 @@ export const BotGroupTurn = memo(function BotGroupTurn({
     revealedDiff: null,
     taskListPredecessors: new Map(),
     expandedTurnIds: expandedKeys,
-    onToggleExpandedTurn: () => setExpanded(!expanded),
+    onToggleExpandedTurn: toggleExpanded,
     onOpenSubagent: scope.open,
     onScrollMessageToTop: scrollMessageToTop,
     readerAtEnd: () => true,
@@ -249,7 +281,19 @@ export const BotGroupTurn = memo(function BotGroupTurn({
             : t('bots.groups.starting', 'Starting…')
       : rejection
         ? t('bots.groups.notStarted', 'Not started')
-        : undefined
+        : savedEnded
+          ? t('components.agentChildRow.ended', 'Ended')
+          : undefined
+  const noReplyKind =
+    !settledLifecycle && !rejection && messages.length === 0
+      ? botGroupSavedTurnNoReplyKind(turn)
+      : null
+  const noReplyLabel =
+    noReplyKind === 'stopped'
+      ? t('components.native-chat.subagents.stoppedBeforeReply', 'Stopped before replying')
+      : noReplyKind === 'no-reply'
+        ? t('components.native-chat.subagents.noReply', 'Ended without a reply')
+        : null
   if (quiet) {
     return null
   }
@@ -273,9 +317,11 @@ export const BotGroupTurn = memo(function BotGroupTurn({
             bot={bot}
             {...status}
             pendingLabel={pendingLabel}
-            workedSeconds={membershipEnded || waiting || rejection ? 0 : status.workedSeconds}
+            workedSeconds={
+              membershipEnded || waiting || rejection || savedEnded ? 0 : status.workedSeconds
+            }
             expanded={expanded}
-            onToggleExpanded={lifecycle ? () => setExpanded(!expanded) : undefined}
+            onToggleExpanded={lifecycle || savedStatus ? toggleExpanded : undefined}
             actions={
               <>
                 {!turn.revoked && !rejection && (working || waiting) ? (
@@ -307,6 +353,9 @@ export const BotGroupTurn = memo(function BotGroupTurn({
             <p role="alert" className="text-sm text-chat-warning [overflow-wrap:anywhere]">
               {rejection}
             </p>
+          ) : null}
+          {noReplyLabel ? (
+            <p className="text-sm text-chat-foreground-faint">{noReplyLabel}</p>
           ) : null}
           {scope.bar}
           {scope.lead}

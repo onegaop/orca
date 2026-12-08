@@ -47,7 +47,17 @@ import {
 } from './acp-visuals-instructions'
 import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
 
+import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
 export type { AcpStructuredLaunch } from './acp-structured-launch-contract'
+
+/** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
+export function acpProcessEnvironment(
+  launch: Pick<AcpStructuredLaunch, 'spec' | 'env' | 'envToDelete'>
+): { env: Record<string, string>; envToDelete: string[] } {
+  return launch.spec.sharedToolProcess
+    ? withoutCallerIdentity(launch.env, launch.envToDelete)
+    : { env: launch.env, envToDelete: launch.envToDelete }
+}
 
 export type AcpStructuredLaunchPartDeps = {
   savedSession: SavedProviderTurnReads
@@ -257,6 +267,9 @@ export function acpStructuredLaunchPart(
         // A token this app's tool relay issued for this run ends with it, so the agent does too.
         ...(tools.appBound ? { appBoundGrants: true as const } : {}),
         ...(model ? { launchModel: model } : {}),
+        ...(record.options?.model || record.options?.effort
+          ? { intendedOptions: { model: record.options.model, effort: record.options.effort } }
+          : {}),
         ...(launchedVersion ? { version: launchedVersion } : {}),
         accountHome,
         ...(movedHome ? { launchedAccountHome: movedHome } : {}),

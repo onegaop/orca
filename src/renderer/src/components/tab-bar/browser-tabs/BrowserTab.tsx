@@ -9,6 +9,7 @@ import '../../../../../shared/orca-profiles/constants'
 import { redactKagiSessionToken } from '../../../../../shared/browser/navigation/browser-url'
 import type { BrowserWorkspace } from '../../../../../shared/browser/workspaces/browser-workspace-types'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
+import { keepFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import type { TabDragItemData } from '../../tab-group/drag/tab-drag-data'
 import {
   VERTICAL_ACTIVE_TAB_INDICATOR_CLASSES,
@@ -206,6 +207,7 @@ export default function BrowserTab({
               ? 'text-muted-foreground hover:text-foreground hover:bg-muted'
               : INACTIVE_TAB_CLOSE_BUTTON_CLASSES
           }`}
+          {...keepFocusPressProps}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()

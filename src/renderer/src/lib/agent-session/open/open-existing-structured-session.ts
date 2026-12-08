@@ -1,14 +1,12 @@
 import {
   openStructuredAgentSession,
-  structuredSessionOpenFailure
-} from '../../../../../shared/agent-session/view/open-structured-agent-session'
-import type {
-  StructuredSessionOpenSource,
-  StructuredSessionOpenResult,
-  StructuredSessionOpenDeps,
-  StructuredSessionOpenInventoryRecheck,
-  StructuredSessionOpenTarget,
-  StructuredSessionOpenTab
+  structuredSessionOpenFailure,
+  type StructuredSessionOpenSource,
+  type StructuredSessionOpenResult,
+  type StructuredSessionOpenDeps,
+  type StructuredSessionOpenInventoryRecheck,
+  type StructuredSessionOpenTarget,
+  type StructuredSessionOpenTab
 } from '../../../../../shared/agent-session/view/open-structured-agent-session'
 import {
   findStructuredAgentSessionTab,
@@ -41,6 +39,7 @@ import {
   structuredSessionOpenOutcome,
   type StructuredSessionOpenOutcome
 } from './structured-session-open-outcome'
+import { withChatOpenPickFence } from './chat-open-still-wanted'
 
 export type StructuredSessionOpenAdapterDeps = {
   activate: typeof activateStructuredAgentSessionById
@@ -157,8 +156,7 @@ export async function openDesktopStructuredSessionInteraction(
     options.onError?.()
     throw error
   }
-  const deps = options.deps ?? defaultDeps
-  const key = deps.signal
+  const key = (options.deps ?? defaultDeps).signal
     ? undefined
     : historyChatOpenKey(source, executionHostIdForStructuredTarget(owner))
   const intent = options.current ? undefined : watchChatOpenIntent(key)
@@ -167,6 +165,7 @@ export async function openDesktopStructuredSessionInteraction(
     intent?.stop()
     return pending.result
   }
+  const { deps, stop: stopPickFence } = withChatOpenPickFence(options.deps ?? defaultDeps, source)
   const current = () =>
     options.current?.() !== false && deps.current?.() !== false && !intent?.moved()
   let initialized = true
@@ -201,6 +200,7 @@ export async function openDesktopStructuredSessionInteraction(
       }
     )
     .finally(() => {
+      stopPickFence()
       intent?.stop()
       if (key !== undefined && activationsInFlight.get(key)?.result === activation) {
         activationsInFlight.delete(key)

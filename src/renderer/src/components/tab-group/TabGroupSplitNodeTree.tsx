@@ -14,6 +14,8 @@ import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/pers
 
 import { ResizeHandle } from '../pane-resize/PaneSplitResizeHandle'
 
+// A tab floor, both scroll buttons, + and pane actions.
+
 const MAIN_WINDOW_CHROME: TabGroupHostChrome = { kind: 'main-window' }
 const FLOATING_CONTROLS_STRIP_MIN_WIDTH = 208
 
@@ -59,6 +61,7 @@ function SplitNode({
       hostChrome.kind === 'main-window' && !isPersonWorkspaceKey(worktreeId)
 
     const edges = edgesByGroupId.get(node.groupId) ?? ALL_OUTER_EDGES
+    // A host drawing its own window chrome sits away from the app's sidebars; a teammate's workspace reserves in its viewing row.
     return (
       <TabGroupPanel
         groupId={node.groupId}

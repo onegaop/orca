@@ -30,6 +30,7 @@ type TabGroupHeaderStripProps = {
   hostChrome: TabGroupHostChrome
   touchesTopRight: boolean
   isTopEdge?: boolean
+  /** Overrides the right titlebar reserve for hosts that draw their own window chrome. */
   reserveClosedExplorerToggleSpace: boolean
   reserveCollapsedSidebarHeaderSpace: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
@@ -143,7 +144,6 @@ export function TabGroupHeaderStrip({
       onNewSimulatorTab={commands.newSimulatorTab}
       onOpenEntry={commands.openEntry}
       onNewFileTab={commands.newFileTab}
-      newTabMenuSurface={hostChrome.kind === 'floating-panel' ? 'floating-panel' : undefined}
       onSetCustomTitle={commands.setTabCustomTitle}
       onSetTabColor={commands.setTabColor}
       onTogglePaneExpand={commands.toggleTerminalPaneExpand}

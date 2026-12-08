@@ -35,7 +35,6 @@ export function renderFloatingTerminalPanelSurface(
     createFloatingMarkdownTab,
     openFloatingMarkdownTab,
     toggleMaximized,
-    hasVisibleFloatingTabs,
     managedBrowserCreationEnabled,
     cwd,
     panelViewportSettled,
@@ -56,6 +55,7 @@ export function renderFloatingTerminalPanelSurface(
   t?: Translate,
   needsGuestPaint = false
 ): React.JSX.Element {
+  const hasVisibleFloatingTabs = surface.kind === 'workspace'
   const panelControls = (
     <div
       className={`flex shrink-0 items-stretch ${hasVisibleFloatingTabs ? '' : 'flex-1'}`}
@@ -136,11 +136,11 @@ export function renderFloatingTerminalPanelSurface(
             <div
               className="relative min-h-0 flex-1 overflow-hidden bg-app-canvas"
               data-contextual-tour-target={
-                hasVisibleFloatingTabs ? 'floating-workspace-surface' : undefined
+                surface.kind === 'workspace' ? 'floating-workspace-surface' : undefined
               }
             >
               {/* Unresolvable stale tabs need the empty-state actions instead of a blank body. */}
-              {surface.kind === 'workspace' && hasVisibleFloatingTabs ? (
+              {surface.kind === 'workspace' ? (
                 // The tree needs a flex host owning its rect; reserve a 4px east resize lane when unmaximized so xterm's scrollbar stays uncovered.
                 <div
                   className={`absolute inset-y-0 left-0 flex ${maximized ? 'right-0' : 'right-1'}`}
@@ -178,7 +178,7 @@ export function renderFloatingTerminalPanelSurface(
                 <FloatingTerminalEmptyState
                   onNewTerminal={createFloatingTerminalTab}
                   onNewMarkdown={createFloatingMarkdownTab}
-                  onOpenMarkdown={openFloatingMarkdownTab}
+                  onOpenMarkdown={() => openFloatingMarkdownTab()}
                   onNewBrowser={createFloatingBrowserTab}
                   showNewBrowser={managedBrowserCreationEnabled}
                   onClose={() => onOpenChange(false)}

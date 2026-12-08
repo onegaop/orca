@@ -40,6 +40,7 @@ export type AcpStructuredLaunch = StructuredAgentCommand &
     toolsKey?: string
     /** The saved model the launch line carries. */
     launchModel?: string
+    intendedOptions?: { model?: string; effort?: string }
     /** See `AcpLaunchInvocation.kept`; `only` also when the login couldn't be prepared for it. */
     kept?: AcpKeptLaunch
     /** Set by the account's preparation (`prepareAcpLaunch`). */

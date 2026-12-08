@@ -42,10 +42,7 @@ import {
 } from '../../../../../shared/workspace/status/workspace-statuses'
 import { createHostWorkspaceStatusActions } from './ui-slice-host-workspace-statuses'
 import { createUiBotPreferenceActions } from './ui-slice-bot-preference-actions'
-import { createUiVerticalTabListActions } from './ui-slice-vertical-tab-list'
 import { toggleCollapsedGroupSet } from './collapsed-group-toggle'
-import { clearGroupByModeCollapsedGroups } from '../../../../../shared/sidebar-list/sections/group-keys'
-import { getGroupByChoiceUpdate } from '../../../../../shared/workspace-view/workspace-view-options'
 import { scheduleRemoteAntigravityUsageToggleSync } from './remote-antigravity-usage-toggle-sync'
 
 /** Builds preference defaults and setters for the UI slice, leaving durable writes to the persistence layer. */
@@ -56,20 +53,10 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     setSidebarBody: (body) => set({ sidebarBody: body }),
 
     groupBy: 'repo',
-    groupByHost: false,
-    // Why: drop only stale mode-specific group keys; keep orthogonal folds (Bots, Projects, hosts, pinned, lineage).
+    // Why: group keys are mode-specific, so clear collapsed state on mode switch — stale keys are meaningless and accumulate.
     setGroupBy: (g) => {
-      const { groupBy, collapsedGroups } = get()
-      const choice = getGroupByChoiceUpdate(g)
-      if (groupBy === (choice.groupBy ?? groupBy) && get().groupByHost === choice.groupByHost) {
-        return
-      }
-      const next = clearGroupByModeCollapsedGroups(collapsedGroups)
-      const changed = next !== collapsedGroups
-      window.api.ui
-        .set(changed ? { ...choice, collapsedGroups: [...next] } : choice)
-        .catch(console.error)
-      set(changed ? { ...choice, collapsedGroups: next } : choice)
+      window.api.ui.set({ groupBy: g, collapsedGroups: [] }).catch(console.error)
+      set({ groupBy: g, collapsedGroups: new Set<string>() })
     },
 
     sortBy: 'recent',
@@ -128,7 +115,6 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     alwaysShowDefaultBranchWorkspace: true,
     setAlwaysShowDefaultBranchWorkspace: (v) => set({ alwaysShowDefaultBranchWorkspace: v }),
     ...createUiBotPreferenceActions(set, get),
-    ...createUiVerticalTabListActions(set, get),
 
     explorerDisplayRootByWorktree: {},
     /** Stores an explicit root choice while rejecting empty IDs and prototype-related record keys. */
@@ -299,12 +285,16 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
     setUsagePercentageDisplay: (display) => {
       const normalized = normalizeUsagePercentageDisplay(display)
       // Why: changing the control is the discovery path, so permanently dismiss the one-time change notice.
-      const updates = {
+      window.api.ui
+        .set({
+          usagePercentageDisplay: normalized,
+          usagePercentageDisplayChangeNoticeDismissed: true
+        })
+        .catch(console.error)
+      set({
         usagePercentageDisplay: normalized,
         usagePercentageDisplayChangeNoticeDismissed: true
-      }
-      window.api.ui.set(updates).catch(console.error)
-      set(updates)
+      })
     },
     statusBarUsageFormat: { ...DEFAULT_STATUS_BAR_USAGE_FORMAT },
     setStatusBarUsageFormat: (format) => {

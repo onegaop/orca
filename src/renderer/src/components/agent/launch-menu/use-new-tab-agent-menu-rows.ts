@@ -1,4 +1,5 @@
 import {
+  agentMenuContextKeys,
   createAgentMenuTerminalPendingSelector,
   useAgentMenuLaunchFacts
 } from './agent-menu-launch-facts'
@@ -101,9 +102,8 @@ export function useAgentMenuObservation(
       ? { kind: workspaceKindForWorktreeId(target), worktreeId: target }
       : (target?.workspace ?? { kind: 'floating' as const })
   const facts = useAgentMenuLaunchFacts(workspace)
-  const prospective = typeof target === 'string' ? undefined : target?.workspace
-  const repoId = prospective?.repoId
-  const repoHostId = prospective?.executionHostId
+  const { repoId, executionHostId: repoHostId } =
+    (typeof target === 'string' ? undefined : target?.workspace) ?? {}
   const terminalPendingSelector = useMemo(
     () =>
       createAgentMenuTerminalPendingSelector({ worktreeId, repoId, executionHostId: repoHostId }),
@@ -141,15 +141,7 @@ export function useAgentMenuObservation(
     input.hostCapabilities?.includes(AVAILABILITY) === true &&
     Boolean(structuredAgentSessionTargetForHost(facts.executionHostId))
   const availability = useHostStructuredAgentAvailability(
-    viewActive && published && !plain && !unresolvedTarget
-      ? {
-          executionHostId: facts.executionHostId,
-          runtimeId: facts.runtimeId,
-          pairingRevision: facts.pairingRevision,
-          contact: facts.contact,
-          hold: false
-        }
-      : null
+    viewActive && published && !plain && !unresolvedTarget ? { ...facts, hold: false } : null
   )
   const roster = availability?.state === 'received' ? [...availability.byAgent.keys()] : undefined
   const executionHostId = unresolvedTarget
@@ -227,6 +219,7 @@ export function useAgentMenuObservation(
     offerAgentSetup: options?.offerAgentSetup,
     hostPlatform: facts.hostPlatform
   }).map((row) => ({ ...row, executionHostId }))
+  const { acquisitionKey, contextKey } = agentMenuContextKeys(workspace, launchCwd, facts)
   const model: NewTabAgentMenuModel = loading
     ? {
         state: 'loading',
@@ -246,17 +239,19 @@ export function useAgentMenuObservation(
           pairingRevision: facts.pairingRevision,
           runtimeId: facts.runtimeId,
           settings,
-          key: JSON.stringify([workspace, launchCwd, facts])
+          key: acquisitionKey
         }
       }
   const { defaultTuiAgent, disabledTuiAgents, agentLaunchChoices } = settings ?? {}
   return {
     model,
+    hostCapabilities: input.hostCapabilities,
+    hostOnline: facts.hostOnline,
     preferences: { defaultTuiAgent, disabledTuiAgents, agentLaunchChoices },
     preferencesPending,
     preferencesInherited: hostPreferences.inherited,
     detection,
-    contextKey: JSON.stringify([workspace, launchCwd, facts]),
+    contextKey,
     selectionFor: (
       agent: TuiAgent | null,
       surface?: AgentLaunchSurface,

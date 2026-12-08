@@ -231,6 +231,7 @@ export function MobileBotGroupRoom({
                 key={message.id}
                 message={message}
                 client={client}
+                visible={visible && connected}
                 botFolderById={botFolderById}
                 sessions={sessions}
                 fontScale={fontScale}
