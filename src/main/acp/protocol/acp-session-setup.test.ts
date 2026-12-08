@@ -139,7 +139,7 @@ it('never falls back to session/load when session/resume fails even if loadSessi
   expect(calls).toEqual(['session/resume'])
 })
 
-it('opens a session with only the MCP transports the agent advertises', async () => {
+it('preserves HTTP MCP when a compatible agent omits transport capabilities', async () => {
   const orca: McpServer = {
     type: 'http',
     name: 'orca',
@@ -160,7 +160,12 @@ it('opens a session with only the MCP transports the agent advertises', async ()
     let sent: string[] = []
     await setupAcpSession(
       { ...INITIALIZED, agentCapabilities: { ...INITIALIZED.agentCapabilities, mcpCapabilities } },
-      { cwd: '/workspace', mcpServers: [orca, figma, events], sessionId },
+      {
+        cwd: '/workspace',
+        mcpServers: [orca, figma, events],
+        sessionId,
+        allowUnadvertisedMcpTransports: true
+      },
       async (_method, params, schema) => {
         const { mcpServers } = NewSessionRequestSchema.parse(params)
         sent = mcpServers.map((server) => server.name)

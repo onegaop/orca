@@ -110,6 +110,8 @@ export async function initializeAcpStructuredSession(
     authMethodId,
     ...(spec.authMethodBeforeSession ? { authenticateBeforeSession: true } : {}),
     authMethodUnavailableMessage: spec.authMethodUnavailableMessage,
+    // These agents support HTTP MCP despite omitting transport negotiation.
+    allowUnadvertisedMcpTransports: spec.agent === 'hermes' || spec.agent === 'droid',
     resumePreference: spec.resumePreference
   }
   let started: Awaited<ReturnType<AcpStructuredConnection['start']>> | null = null

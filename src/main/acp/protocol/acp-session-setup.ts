@@ -46,6 +46,7 @@ export type AcpSessionStarted =
 export type AcpSessionStartOptions = NewSessionRequest & {
   sessionId?: string
   resumePreference?: 'load' | 'resume'
+  allowUnadvertisedMcpTransports?: boolean
   authMethodId?: string
   authenticateBeforeSession?: boolean
   authMethodUnavailableMessage?: string
@@ -115,15 +116,17 @@ async function authenticateAcpSession(
   }
 }
 
-// An absent field keeps every server, unlike the spec's stdio-only default:
-// Hermes and Droid omit it yet take http.
-function advertisedMcpServers(servers: McpServer[], initialized: InitializeResponse): McpServer[] {
+function advertisedMcpServers(
+  servers: McpServer[],
+  initialized: InitializeResponse,
+  allowUnadvertised = false
+): McpServer[] {
   const transports = initialized.agentCapabilities?.mcpCapabilities
-  if (!transports) {
+  if (!transports && allowUnadvertised) {
     return servers
   }
   return servers.filter((server) => {
-    if (isStdioMcpServer(server) || transports[server.type] === true) {
+    if (isStdioMcpServer(server) || transports?.[server.type] === true) {
       return true
     }
     console.warn(
@@ -142,13 +145,17 @@ export async function setupAcpSession(
   const {
     sessionId,
     resumePreference,
+    allowUnadvertisedMcpTransports,
     authMethodId: _auth,
     authenticateBeforeSession: _before,
     authMethodUnavailableMessage: _unavailable,
     ...rest
   } = options
   const capabilities = initialized.agentCapabilities
-  const params = { ...rest, mcpServers: advertisedMcpServers(rest.mcpServers, initialized) }
+  const params = {
+    ...rest,
+    mcpServers: advertisedMcpServers(rest.mcpServers, initialized, allowUnadvertisedMcpTransports)
+  }
   const setup = async (): Promise<AcpSessionStarted> => {
     if (sessionId === undefined) {
       const response = await request('session/new', params, newSessionSchema, (response) =>
