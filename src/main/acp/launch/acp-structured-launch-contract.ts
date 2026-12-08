@@ -30,6 +30,8 @@ export type AcpStructuredLaunch = StructuredAgentCommand &
     toolFree?: { cwd: string }
     /** The bot's own tools and `spec.ownMcpServers`, opened with each session; absent: none. */
     mcpServers?: McpServer[]
+    /** Names of Orca-delivered servers, excluding the agent’s own servers. */
+    orcaMcpServerNames?: readonly string[]
     /** Whether this launch runs in a bot home (tracks Antigravity MCP scope even when empty). */
     botScopedMcp?: true
     /** Carries grants that end with this app (a bot's tool-relay token), so it can't outlive it. */

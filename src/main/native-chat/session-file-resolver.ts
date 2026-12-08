@@ -22,7 +22,6 @@ import {
   resolveHookTranscriptPath
 } from './transcript-discovery/codex-transcript-path-resolution'
 import {
-  hostAdditionalCodexHomePaths,
   needsWslHostResolution,
   toHostReadableTranscriptPath,
   wslAgentSessionsDirs
@@ -94,7 +93,9 @@ export async function resolveSessionFilePath(
         jsonlHookPath,
         allowCompressedCodex,
         (candidate) =>
-          (transcriptAgent === 'antigravity' ? resolveAntigravityHookTranscript : toHostReadableTranscriptPath)(candidate, { signal, wslDistro: options.wslDistro }),
+          (transcriptAgent === 'antigravity'
+            ? resolveAntigravityHookTranscript
+            : toHostReadableTranscriptPath)(candidate, { signal, wslDistro: options.wslDistro }),
         signal
       )
       if (hostReadable) {

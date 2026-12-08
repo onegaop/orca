@@ -160,7 +160,7 @@ export function structuredLaunchSeedOptions(
           { ...persisted, [agent]: { ...persisted?.[agent], model: customModel } },
           agent
         )
-      : remembered
+      : undefined
   const permissionMode = newChatPermissionModeForSettings(agent, settings)
   return permissionMode
     ? { ...selection, [AGENT_CHAT_PERMISSION_MODE_OPTION_ID]: permissionMode }

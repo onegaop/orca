@@ -16,6 +16,8 @@ export function readAntigravityToolCall(hookPayload: Record<string, unknown>): {
     toolName: readFirstString(record, ['name', 'toolName', 'tool_name']),
     toolInputSource: record.args
   }
+}
+
 export const ANTIGRAVITY_TUI_CONVERSATION_EVENT = 'TuiConversationChanged'
 const ANTIGRAVITY_CONVERSATION_UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 

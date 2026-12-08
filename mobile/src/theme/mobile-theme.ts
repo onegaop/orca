@@ -10,7 +10,20 @@ export type MobileColorScheme = 'light' | 'dark'
 export const materialSeedColor = '#3276f2'
 
 export type MobilePalette = PlatformPalette &
-  Record<'separator' | 'agentWorking' | 'agentDone' | 'statusAmberText' | 'onAgentQuestion' | 'answerCardSurface' | 'answerCardBorder' | 'answerCardInset' | 'answerCardRow' | 'answerCardTextSecondary' | 'answerCardDestructiveText', string>
+  Record<
+    | 'separator'
+    | 'agentWorking'
+    | 'agentDone'
+    | 'statusAmberText'
+    | 'onAgentQuestion'
+    | 'answerCardSurface'
+    | 'answerCardBorder'
+    | 'answerCardInset'
+    | 'answerCardRow'
+    | 'answerCardTextSecondary'
+    | 'answerCardDestructiveText',
+    string
+  >
 
 const palettes: Record<MobileColorScheme, MobilePalette> = {
   dark: {

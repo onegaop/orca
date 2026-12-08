@@ -106,7 +106,6 @@ export function MobileNativeChatComposer({
 }: MobileNativeChatComposerProps): React.JSX.Element {
   const { inputStyles, styles } = useMobileNativeChatComposerStyles(fitScreenCorners)
   const usage = useMobileNativeChatComposerUsage(agent, !editSession, widthToggle)
-  const colors = useMobileColors()
   const t = useMobileTranslation()
   const fallbackInputRef = useRef<TextInputInstance>(null)
   const fieldRef = inputRef ?? fallbackInputRef
@@ -274,7 +273,13 @@ export function MobileNativeChatComposer({
   const followUp = goal.sendFollowUp(sendFollowUp)
   const headChord = goal.holdsFollowUp ? undefined : steerHead
   const composerPromptSuggestion =
-    composerIdle && !disabled && !offline && !sendDisabled && !delivery.sending && !goal.chip && !stop
+    composerIdle &&
+    !disabled &&
+    !offline &&
+    !sendDisabled &&
+    !delivery.sending &&
+    !goal.chip &&
+    !stop
       ? promptSuggestion
       : null
   return (
@@ -310,16 +315,20 @@ export function MobileNativeChatComposer({
                 onRemoveFile={editSession?.locked ? undefined : structured?.onRemoveFile}
               />
               <Animated.View style={[collapse.field, collapse.fade]}>
-                <MobileNativeChatComposerField
+                <MobileNativeChatComposerPromptSuggestionSurface
                   ref={fieldRef}
+                  collapsed={collapsed}
+                  fieldPlaceholder={fieldPlaceholder}
+                  promptSuggestion={composerPromptSuggestion}
+                  onAcceptSuggestion={menu.acceptSuggestion}
                   value={menu.display.text}
                   skillToken={menu.skillToken}
                   onChangeText={menu.onFieldChange}
                   onKeyboardSubmit={() => {
-                    const first = menu.rows[0]
-                    if (first) {
-                      menu.pick(first)
-                    } else if (editSession || value.trim() !== '' || attachmentCount > 0) {
+                    if (menu.submit()) {
+                      return
+                    }
+                    if (editSession || value.trim() !== '' || attachmentCount > 0) {
                       void handleSend(editSession ? undefined : { alternate: true }, true)
                     } else {
                       // Nothing of its own to send, so the head card goes; the queue decides whether it may.
@@ -335,20 +344,8 @@ export function MobileNativeChatComposer({
                     dictation.readSelection(menu.dictationAnchor(e))
                     menu.onSelectionChange(e.nativeEvent.selection)
                   }}
-                  promptSuggestion={composerPromptSuggestion}
-                  // The pill draws its own one-line placeholder; an empty field sizes to its placeholder.
-                  placeholder={collapsed ? undefined : fieldPlaceholder}
-                  accessibilityLabel={collapsed ? fieldPlaceholder : undefined}
-                  placeholderTextColor={colors.textMuted}
-                  selectionColor={colors.accentBlue}
-                  multiline
                   editable={!editSession?.locked}
-                  // Why: never revoke `editable` — iOS resigns first responder on a focused
-                  // field, so a transient lock would yank the keyboard mid-typing (#10681).
-                  // The lock gates sending; the draft survives and rides the next send.
-                  textAlignVertical="top"
                 />
-                {collapsed && !dictation.preview && <PillPlaceholder text={fieldPlaceholder} />}
               </Animated.View>
               <View
                 style={[inputStyles.actionRow, collapsed && styles.pillActionRow]}

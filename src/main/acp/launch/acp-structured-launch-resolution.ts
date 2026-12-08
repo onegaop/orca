@@ -1,4 +1,3 @@
-import { withoutCallerIdentity } from '../../runtime/agent-session/environment/structured-session-child-env'
 import {
   antigravityChatAuthEnvironment,
   launchAntigravityChatAuth
@@ -49,16 +48,6 @@ import {
 import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
 
 export type { AcpStructuredLaunch } from './acp-structured-launch-contract'
-
-/** The environment a launch's process gets; see `AcpLaunchSpec.sharedToolProcess`. */
-export function acpProcessEnvironment(
-  launch: Pick<AcpStructuredLaunch, 'spec' | 'env' | 'envToDelete'>
-): { env: Record<string, string>; envToDelete: string[] } {
-  return launch.spec.sharedToolProcess
-    ? withoutCallerIdentity(launch.env, launch.envToDelete)
-    : { env: launch.env, envToDelete: launch.envToDelete }
-}
-
 
 export type AcpStructuredLaunchPartDeps = {
   savedSession: SavedProviderTurnReads

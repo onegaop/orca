@@ -5,7 +5,7 @@ import { ForkMarkedName } from '../../native-chat/fork/ForkMarkedName'
 export function ChatTabMarkedName({ name, sideChat }: { name: string; sideChat?: boolean }) {
   const t = useTranslate()
   if (!sideChat) {
-    return <ForkMarkedName name={name} narrowIcon />
+    return <ForkMarkedName name={name} iconMark />
   }
   const mark = t('components.native-chat.currentSideChat.mark', 'btw')
   return (

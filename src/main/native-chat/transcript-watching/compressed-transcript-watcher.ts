@@ -1,6 +1,6 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { basename, dirname } from 'node:path'
-import type { NativeChatMessage } from '../../../shared/native-chat/native-chat-types'
+import type { NativeChatLineDecoder } from '../transcript-decoding/native-chat-line-decoder'
 import { rolloutTwinPath } from '../../codex/history/rollouts/codex-rollout-compressed-twin'
 import { preferredRolloutTwinSwitch } from '../transcript-discovery/codex-transcript-path-resolution'
 import { parseSshTranscriptPath } from '../transcript-filesystem/ssh-transcript-path'
@@ -50,7 +50,7 @@ function observeLocalTwinDirectory(filePath: string, onChange: () => Promise<voi
 /** Watches a `.jsonl.zst` rollout, promoting to `.jsonl` on restore and demoting back on re-compression. */
 export async function installCompressedTranscriptWatcher(
   filePath: string,
-  decode: (line: string, fallbackId: string) => NativeChatMessage | null,
+  decode: NativeChatLineDecoder,
   args: SubscribeNativeChatTranscriptArgs,
   signal?: AbortSignal,
   deps: { observeTwinCheck?: (check: () => Promise<void>) => () => void } = {}

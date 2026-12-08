@@ -2,7 +2,7 @@ import type {
   NativeChatMessage,
   NativeChatTurnLifecycle
 } from '../../../shared/native-chat/native-chat-types'
-import type { NativeChatLineDecoder } from '../transcript-decoding/transcript-line-decoder-for-agent'
+import type { NativeChatLineDecoder } from '../transcript-decoding/native-chat-line-decoder'
 import {
   openTranscriptReadStream,
   readTranscriptSlice,
@@ -10,7 +10,7 @@ import {
 } from '../transcript-filesystem/wsl-transcript-fs-access'
 import { transcriptFallbackId } from './transcript-fallback-id'
 import { inTranscriptFileOrder } from './transcript-file-order'
-import { splitTranscriptStreamLines } from './transcript-stream-lines'
+import { decodedTranscriptMessages, splitTranscriptStreamLines } from './transcript-stream-lines'
 import {
   MAX_ZSTD_TRANSCRIPT_DECOMPRESSED_BYTES,
   zstdTranscriptStream
@@ -163,8 +163,8 @@ export async function readZstdNativeChatTranscriptTailFile<L = NativeChatTurnLif
         lifecycle = nextLc
         lifecycleLine = [line, id]
       }
-      const message = decode(line, id)
-      if (message && (caching || limit > 0)) {
+      const batch = decodedTranscriptMessages(decode(line, id))
+      for (const message of caching || limit > 0 ? batch : []) {
         const ordered = inTranscriptFileOrder(message, latest, sourceOrder ? offset : undefined)
         latest = ordered.latest
         entries.push({ message: ordered.message, offset })
@@ -179,7 +179,9 @@ export async function readZstdNativeChatTranscriptTailFile<L = NativeChatTurnLif
         }
       }
       if (onDecodedLine) {
-        observed.push([line, id, offset, message])
+        for (const message of batch.length > 0 ? batch : [null]) {
+          observed.push([line, id, offset, message])
+        }
       }
     }
   } finally {
