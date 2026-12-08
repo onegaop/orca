@@ -2,7 +2,7 @@
 
 import { stageBesideStreamedText } from '../../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { elementScroll, useVirtualizer } from '@tanstack/react-virtual'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { createProgrammaticScrollMarks } from '@/lib/list-interaction/virtualized-scrolling/programmatic-scroll-marks'
 import {
   NATIVE_CHAT_ROW_GAP_PX,
@@ -28,6 +28,8 @@ import {
 } from './use-native-chat-kept-row-sizes'
 import { useNativeChatFallbackAnchor } from './use-native-chat-fallback-anchor'
 import { nextKeyedTranscriptState } from '../keyed-transcript-state'
+import type { ScrollGeometry } from '../scroll/native-chat-autoscroll'
+import { createNativeChatApplicationScroll } from './native-chat-application-scroll'
 
 /** Overscan by row because chat rows vary widely in height and rendering cost. */
 export const NATIVE_CHAT_WINDOW_OVERSCAN = 6
@@ -56,6 +58,7 @@ export function useNativeChatTranscriptWindow({
   transcriptKey?: string
 }): NativeChatTranscriptWindow {
   const [programmaticScrollMarks] = useState(createProgrammaticScrollMarks)
+  const pendingApplicationGeometryRef = useRef<ScrollGeometry | null>(null)
   const virtualizerScrollOffset = useRef<(() => number | null | undefined) | null>(null)
   const { scrollMargin, sizerRef } = useNativeChatScrollMargin({
     scrollRef,
@@ -117,16 +120,10 @@ export function useNativeChatTranscriptWindow({
     // Distances are nonnegative: disable geometry-only resize pinning, retaining prepend anchoring.
     scrollEndThreshold: -1,
     // Route measurement/prepend writes through one adapter to track scroll provenance.
-    scrollToFn: (offset, options, instance) => {
-      const element = instance.scrollElement
-      const previous = element?.scrollTop
-      elementScroll(offset, options, instance)
-      // Capture actual clamped landing before later content growth changes the height; the scroll event arrives asynchronously.
-      const landing = element?.scrollTop
-      if (previous !== undefined && landing !== undefined && landing !== previous) {
-        programmaticScrollMarks.mark(landing)
-      }
-    }
+    scrollToFn: createNativeChatApplicationScroll(
+      programmaticScrollMarks,
+      pendingApplicationGeometryRef
+    )
   })
   syncVirtualizerKeptRowSizesOnSwap(virtualizer, transcriptKey, kept)
   const virtualItems = virtualizer.getVirtualItems()
@@ -306,6 +303,12 @@ export function useNativeChatTranscriptWindow({
     restoreScrollOffset
   })
 
+  const takePendingApplicationGeometry = useCallback((): ScrollGeometry | null => {
+    const geometry = pendingApplicationGeometryRef.current
+    pendingApplicationGeometryRef.current = null
+    return geometry
+  }, [])
+
   return {
     virtualItems,
     totalSize: virtualizer.getTotalSize(),
@@ -320,6 +323,7 @@ export function useNativeChatTranscriptWindow({
     restoreScrollOffset,
     markProgrammaticScroll: programmaticScrollMarks.mark,
     consumeProgrammaticScroll,
+    takePendingApplicationGeometry,
     reconcileReaderScroll,
     restoreFindAnchor,
     unfoldedForFind

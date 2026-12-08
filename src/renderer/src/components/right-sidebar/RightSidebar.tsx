@@ -337,6 +337,7 @@ function RightSidebarInner(): React.JSX.Element {
         )}
       >
         <div
+          data-right-sidebar-panel-column=""
           className="flex flex-col flex-1 min-w-0 bg-app-canvas overflow-hidden"
           data-glass-surface="sidebar"
           {...seamBand}
@@ -421,5 +422,4 @@ function RightSidebarInner(): React.JSX.Element {
   )
 }
 
-const RightSidebar = React.memo(RightSidebarInner)
-export default RightSidebar
+export default React.memo(RightSidebarInner)

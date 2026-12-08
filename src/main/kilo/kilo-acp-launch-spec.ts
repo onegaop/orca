@@ -7,10 +7,20 @@ import {
   OPENCODE_MODEL_LISTING_ARGS,
   parseOpenCodeModelListing
 } from '../opencode/model-launch/opencode-model-catalog-listing'
+import {
+  openCodeUserConfigFiles,
+  type OpenCodeConfigLayout
+} from '../opencode/model-launch/opencode-model-config-files'
 import { agentSessionSetupFor } from '../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
 import { isSelectableAgentModel } from '../../shared/agent-session/options/model-catalog/agent-model-visibility'
 
 const isKiloFreeModel = (id: string): boolean => isSelectableAgentModel('kilo', id)
+
+const KILO_CONFIG_LAYOUT: OpenCodeConfigLayout = {
+  app: 'kilo',
+  names: ['kilo.jsonc', 'kilo.json', 'opencode.jsonc', 'opencode.json'],
+  homeFolders: ['.kilocode', '.kilo']
+}
 
 // An OpenCode 1.x fork under KILO_* names; sign-in and sessions live in `<XDG_DATA_HOME>/kilo`.
 export const KILO_LAUNCH_SPEC: AcpLaunchSpec = {
@@ -39,6 +49,8 @@ export const KILO_LAUNCH_SPEC: AcpLaunchSpec = {
     parse: (stdout) => parseOpenCodeModelListing(stdout).filter(({ id }) => isKiloFreeModel(id)),
     listingNamesConfiguredModel: false
   },
+  // Project config is left out: one listing serves every folder, so it must not follow any one.
+  modelConfigFiles: (input) => openCodeUserConfigFiles(input, KILO_CONFIG_LAYOUT),
   // Read again at every start, so a reopened conversation takes the current ones.
   instructions: deliverKiloInstructions,
   compaction: true,

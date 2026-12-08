@@ -68,7 +68,10 @@ export async function updateRuntimeManagedWorktreeMetadata(args: {
 }): Promise<Worktree> {
   const worktree = await args.ports.resolveWorktree(args.selector)
   const { lineage, handedOverBotOwner, ...metaUpdates } = args.updates
-  const folderParent = lineage?.parentWorktree ? folderParentKey(lineage.parentWorktree) : undefined
+  // Both folder:<id> and id:folder:<id> name a multi-repo folder workspace.
+  const folderCandidate = lineage?.parentWorktree?.replace(/^id:/, '') ?? ''
+  const folderParent =
+    parseWorkspaceKey(folderCandidate)?.type === 'folder' ? folderCandidate : undefined
   const previousParentRepoId = lineage
     ? splitWorktreeId(args.store.getWorktreeLineage?.(worktree.id)?.parentWorktreeId ?? '')?.repoId
     : undefined
@@ -179,7 +182,10 @@ export async function updateRuntimeManagedWorktreeMetadata(args: {
   }
   const metadataUpdates = stripOrcaProvenanceMetaUpdates(persisted)
   if (handedOverBotOwner) {
-    metadataUpdates.botOwner = { ...handedOverBotOwner, how: 'handed-over' }
+    const { installationId, botId } = handedOverBotOwner
+    metadataUpdates.botOwner = { installationId, botId, how: 'handed-over' }
+  } else if (lineage?.noParent === true) {
+    metadataUpdates.botOwner = undefined
   }
   // Recheck removal: an earlier resolution snapshot may still contain this workspace (#22712).
   if (isRemovedFolderWorkspaceInstance(args.store, worktree.id, executionHostId)) {
@@ -297,12 +303,6 @@ function omitUndefinedProperties<T extends Record<string, unknown>>(value: T): P
   return Object.fromEntries(
     Object.entries(value).filter(([, entry]) => entry !== undefined)
   ) as Partial<T>
-}
-
-/** `folder:<id>` or `id:folder:<id>` names a multi-repo folder workspace parent. */
-function folderParentKey(selector: string): string | undefined {
-  const raw = selector.startsWith('id:') ? selector.slice(3) : selector
-  return parseWorkspaceKey(raw)?.type === 'folder' ? raw : undefined
 }
 
 /** The workspace key of a worktree's parent in this store, by whichever record holds it. */

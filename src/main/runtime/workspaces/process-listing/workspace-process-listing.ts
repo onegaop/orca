@@ -4,7 +4,7 @@ import {
 } from '../../orchestration/addressing/session-lineage/structured-session-lineage'
 import type { StructuredAgentSessionHostRequest } from '../../agent-session/installation/structured-agent-session-runtime'
 import { backfillInstalledBotBackgroundChats } from '../../../bots/bot-background-chat-backfill'
-import { closeFinishedBotChatsOnStart } from '../../../bots/bot-finished-chat-close'
+import { botChatSweepHooks } from '../../../bots/bot-finished-chat-sweeps'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { getRepoHostIdentityForParts } from '../../../../shared/repository/repo-host-identity'
 import { createRepoRowExecutionHostLookup } from '../../../../shared/execution-host/worktree-execution-host-resolution'
@@ -309,13 +309,8 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         // Gives installed bots' older background chats their rows once the chat host is up.
         backfillBotBackgroundChats: () =>
           backfillInstalledBotBackgroundChats(() => this.wiredBots()),
-        closeFinishedBotChatsOnStart: () => {
-          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeService is the concrete subclass of OrcaRuntimeWithGetWorktreePs.
-          void closeFinishedBotChatsOnStart(this as unknown as OrcaRuntimeService).catch(
-            (error: unknown) =>
-              console.warn('[bots] could not close finished task chats at host start', error)
-          )
-        },
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeService is the concrete subclass.
+        ...botChatSweepHooks(this as unknown as OrcaRuntimeService),
         redriveRestoredStructuredMail: () => this.redriveRestoredStructuredMail()
       },
       request
