@@ -28,6 +28,8 @@ import {
   transcriptFileStat
 } from './transcript-filesystem/wsl-transcript-fs-access'
 import { wslTranscriptFsRefusal } from './transcript-filesystem/wsl-transcript-fs-error'
+import { isZstdTranscriptPath } from './transcript-streaming/transcript-zstd-decompression'
+import { readZstdNativeChatTranscriptTailFile } from './transcript-streaming/transcript-zstd-tail-reader'
 
 export const MAX_NATIVE_CHAT_TRANSCRIPT_RECORD_BYTES = 2 * 1024 * 1024
 
@@ -61,6 +63,17 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
   oversizedRecordCount?: number
 }> {
   signal?.throwIfAborted()
+  if (isZstdTranscriptPath(filePath)) {
+    return readZstdNativeChatTranscriptTailFile(filePath, limit, decode, {
+      includeTrailingLine,
+      endOffset,
+      decodeLifecycle,
+      signal,
+      onConsumedBoundary,
+      sourceOrder,
+      onDecodedLine
+    })
+  }
   const end = Math.min(
     (await transcriptFileStat(filePath, 'exact', signal)).size,
     endOffset ?? Number.MAX_SAFE_INTEGER
@@ -267,8 +280,9 @@ export async function readNativeChatTranscriptTail(
   }
   let filePath: string | null
   try {
+    const opts = { ...args, includeCompressedCodex: args.includeCompressedCodex ?? true }
     filePath =
-      args.filePath ?? (await resolveSessionFilePath(args.agent, args.sessionId, args, signal))
+      args.filePath ?? (await resolveSessionFilePath(args.agent, args.sessionId, opts, signal))
   } catch (error) {
     signal?.throwIfAborted()
     // Gate refusal is unavailable, never proof of a missing transcript.

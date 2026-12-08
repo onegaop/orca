@@ -20,6 +20,7 @@ import {
 } from './worker-transcript-local-checkpoint'
 import {
   localWorkerTranscriptSourceIdentity,
+  workerTranscriptForwardCursorInvalid,
   workerTranscriptSourceChanged,
   type WorkerTranscriptSourceIdentity
 } from './worker-transcript-source-identity'
@@ -69,7 +70,7 @@ export async function readInitialLocalWorkerTranscriptPage(
     turnObserver?.observe
   )
   const after = await readLocalTranscriptSourceIdentity(filePath)
-  if (workerTranscriptSourceChanged(before, after, page.consumedTo)) {
+  if (workerTranscriptSourceChanged(before, after, page.consumedTo, filePath)) {
     return sourceChanged()
   }
   const boundaryCheckpoint = await readLocalTranscriptPathBoundaryCheckpoint(
@@ -112,7 +113,7 @@ export async function readForwardLocalWorkerTranscriptPage(
     return { ok: false, reason: 'transcript_unreadable', warnings: [] }
   }
   const fileSize = sourceIdentity.size
-  if (startOffset > fileSize) {
+  if (workerTranscriptForwardCursorInvalid(filePath, startOffset, fileSize)) {
     return sourceChanged()
   }
   const scanEnd = Math.min(fileSize, startOffset + MAX_TRANSCRIPT_SCAN_BYTES)
@@ -151,13 +152,12 @@ export async function readForwardLocalWorkerTranscriptPage(
     )
     const handleAfter = localWorkerTranscriptSourceIdentity(await handle.stat({ bigint: true }))
     const pathAfter = await readLocalTranscriptSourceIdentity(filePath)
-    const minimumSize = page.nextOffset
     return !afterCheckpoint ||
       (expectedBoundaryCheckpoint !== undefined &&
         afterCheckpoint !== expectedBoundaryCheckpoint) ||
       !boundaryCheckpoint ||
-      workerTranscriptSourceChanged(sourceIdentity, handleAfter, minimumSize) ||
-      workerTranscriptSourceChanged(sourceIdentity, pathAfter, minimumSize)
+      workerTranscriptSourceChanged(sourceIdentity, handleAfter, page.nextOffset, filePath) ||
+      workerTranscriptSourceChanged(sourceIdentity, pathAfter, page.nextOffset, filePath)
       ? sourceChanged()
       : { ...page, boundaryCheckpoint }
   } finally {

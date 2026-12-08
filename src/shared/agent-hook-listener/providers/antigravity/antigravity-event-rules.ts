@@ -16,6 +16,24 @@ export function readAntigravityToolCall(hookPayload: Record<string, unknown>): {
     toolName: readFirstString(record, ['name', 'toolName', 'tool_name']),
     toolInputSource: record.args
   }
+export const ANTIGRAVITY_TUI_CONVERSATION_EVENT = 'TuiConversationChanged'
+const ANTIGRAVITY_CONVERSATION_UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
+
+export const isAntigravityConversationUuid = (value: string | undefined): value is string =>
+  value !== undefined && ANTIGRAVITY_CONVERSATION_UUID.test(value)
+
+/** Rejects non-root hooks and strips agy's desktop-shaped TUI transcript_path. */
+export function resolveAntigravityPaneSession<T extends { key: string; id: string }>(
+  eventName: unknown,
+  origin: AntigravityTranscriptOrigin,
+  providerSession: T
+): T | { key: T['key']; id: string } | null {
+  if (eventName === ANTIGRAVITY_TUI_CONVERSATION_EVENT) {
+    return isAntigravityConversationUuid(providerSession.id)
+      ? { key: providerSession.key, id: providerSession.id }
+      : null
+  }
+  return origin === 'root' ? providerSession : null
 }
 
 export function isAntigravityChildConversationHook(

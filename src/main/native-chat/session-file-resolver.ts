@@ -1,5 +1,4 @@
 import { claudeProfileHistoryDirs } from '../claude-accounts/profiles/routing/claude-profile-installed-router'
-import { extname } from 'node:path'
 import type { AgentType } from '../../shared/agent-status/contracts/agent-status-types'
 import {
   resolveNativeChatTranscriptAgent,
@@ -18,6 +17,12 @@ import {
 } from './transcript-discovery/codex-session-lookup-roots'
 import { resolveGrokSessionTiers } from './transcript-discovery/session-file-resolver-grok-tiers'
 import {
+  isAcceptedHookTranscriptPath,
+  resolveCodexSessionTiers,
+  resolveHookTranscriptPath
+} from './transcript-discovery/codex-transcript-path-resolution'
+import {
+  hostAdditionalCodexHomePaths,
   needsWslHostResolution,
   toHostReadableTranscriptPath,
   wslAgentSessionsDirs
@@ -75,18 +80,23 @@ export async function resolveSessionFilePath(
   }
   let unavailable: WslTranscriptFsError | undefined
   const hookPath = options.transcriptPath?.trim()
-  const jsonlHookPath = hookPath && extname(hookPath) === '.jsonl' ? hookPath : undefined
+  const allowCompressedCodex =
+    transcriptAgent === 'codex' && options.includeCompressedCodex === true
+  const jsonlHookPath =
+    hookPath && isAcceptedHookTranscriptPath(hookPath, allowCompressedCodex) ? hookPath : undefined
   // SSH paths are readable only on their attested host; never fall back to this machine.
   if (hookPath && parseSshTranscriptPath(hookPath)) {
     return jsonlHookPath ?? null
   }
   if (jsonlHookPath) {
     try {
-      const resolve =
-        transcriptAgent === 'antigravity'
-          ? resolveAntigravityHookTranscript
-          : toHostReadableTranscriptPath
-      const hostReadable = await resolve(jsonlHookPath, { signal, wslDistro: options.wslDistro })
+      const hostReadable = await resolveHookTranscriptPath(
+        jsonlHookPath,
+        allowCompressedCodex,
+        (candidate) =>
+          (transcriptAgent === 'antigravity' ? resolveAntigravityHookTranscript : toHostReadableTranscriptPath)(candidate, { signal, wslDistro: options.wslDistro }),
+        signal
+      )
       if (hostReadable) {
         return hostReadable
       }
@@ -161,13 +171,19 @@ async function resolveSessionFileById(
   }
   if (transcriptAgent === 'codex') {
     const override = options.codexSessionsDirs
-    return resolveTiered('codex', trimmedId, override ?? codexSessionsDirs(), {
-      wslTier: wslTier && !override,
-      ...(override ? {} : { accountDirs: codexAccountSessionsDirs }),
-      signal,
-      assertCurrent: options.assertCurrent,
-      strictErrors: options.strictErrors,
-      includeCompressed: options.includeCompressedCodex
+    return resolveCodexSessionTiers({
+      primaryDirs: override ?? codexSessionsDirs(),
+      override,
+      includeCompressed: options.includeCompressedCodex,
+      wslTier,
+      accountDirs: codexAccountSessionsDirs,
+      findInDirs: (dirs, lookupOptions, resolveHit) =>
+        findFirstInDirs('codex', trimmedId, dirs, lookupOptions, resolveHit),
+      lookupBase: {
+        signal,
+        assertCurrent: options.assertCurrent,
+        strictErrors: options.strictErrors
+      }
     })
   }
   if (transcriptAgent === 'copilot') {
@@ -231,7 +247,8 @@ async function findFirstInDirs(
   agent: SessionIdLookupAgent,
   sessionId: string,
   dirs: readonly string[],
-  options: HostSessionLookupOptions
+  options: HostSessionLookupOptions,
+  resolveHit?: (hit: string, dir: string) => Promise<string | null>
 ): Promise<string | null> {
   const { signal, strictErrors } = options
   let unavailable: WslTranscriptFsError | undefined
@@ -241,7 +258,10 @@ async function findFirstInDirs(
         ? await findWslSessionPath(agent, dir, sessionId, signal, options.includeCompressed)
         : await findHostSessionFile(agent, dir, sessionId, options)
       if (hit) {
-        return hit
+        const resolved = resolveHit ? await resolveHit(hit, dir) : hit
+        if (resolved) {
+          return resolved
+        }
       }
     } catch (error) {
       signal?.throwIfAborted()

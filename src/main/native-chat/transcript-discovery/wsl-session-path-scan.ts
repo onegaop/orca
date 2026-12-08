@@ -6,6 +6,7 @@ import {
   rolloutTwinPath
 } from '../../codex/history/rollouts/codex-rollout-compressed-twin'
 import { SESSION_FILE_ID_LAYOUTS, type SessionIdLookupAgent } from './session-file-id-layouts'
+import { isZstdTranscriptPath } from '../transcript-streaming/transcript-zstd-decompression'
 import { wslGatedReaddir, wslGatedStat } from '../transcript-filesystem/wsl-transcript-fs-access'
 
 type ScanWaiter = {
@@ -197,14 +198,16 @@ async function findSessionPath(
   includeCompressed: boolean,
   signal?: AbortSignal
 ): Promise<string | null> {
+  const matches = paths.filter((path) =>
+    matchesSessionPath(agent, path, sessionId, includeCompressed)
+  )
   if (agent === 'antigravity') {
-    const matches = paths.filter((path) =>
-      matchesSessionPath(agent, path, sessionId, includeCompressed)
-    )
     return matches.find((path) => /[\\/]transcript_full\.jsonl$/i.test(path)) ?? matches[0] ?? null
   }
   const hit =
-    paths.find((path) => matchesSessionPath(agent, path, sessionId, includeCompressed)) ?? null
+    (includeCompressed ? matches.find((path) => !isZstdTranscriptPath(path)) : undefined) ??
+    matches[0] ??
+    null
   if (!hit || !includeCompressed) {
     return hit
   }

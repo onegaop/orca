@@ -10,11 +10,17 @@ export type MobileColorScheme = 'light' | 'dark'
 export const materialSeedColor = '#3276f2'
 
 export type MobilePalette = PlatformPalette &
-  Record<'separator' | 'agentWorking' | 'agentDone' | 'statusAmberText' | 'onAgentQuestion', string>
+  Record<'separator' | 'agentWorking' | 'agentDone' | 'statusAmberText' | 'onAgentQuestion' | 'answerCardSurface' | 'answerCardBorder' | 'answerCardInset' | 'answerCardRow' | 'answerCardTextSecondary' | 'answerCardDestructiveText', string>
 
 const palettes: Record<MobileColorScheme, MobilePalette> = {
   dark: {
     ...darkPalette,
+    answerCardSurface: '#2e2e2e',
+    answerCardBorder: '#4d4d4d',
+    answerCardInset: '#1f1f1f',
+    answerCardRow: '#3c3c3c',
+    answerCardTextSecondary: '#cdcdcd',
+    answerCardDestructiveText: '#ff8080',
     separator: 'rgba(255, 255, 255, 0.07)',
     agentWorking: '#eab308',
     agentDone: '#10b981',
@@ -23,6 +29,12 @@ const palettes: Record<MobileColorScheme, MobilePalette> = {
   },
   light: {
     ...lightPalette,
+    answerCardSurface: '#ffffff',
+    answerCardBorder: 'rgba(10, 10, 10, 0.22)',
+    answerCardInset: '#f5f5f5',
+    answerCardRow: '#ececec',
+    answerCardTextSecondary: '#404040',
+    answerCardDestructiveText: '#c10012',
     separator: '#d4d4d4',
     agentWorking: '#a16207',
     agentDone: '#147638',

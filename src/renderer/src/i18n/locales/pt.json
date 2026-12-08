@@ -2286,6 +2286,7 @@
       "modelListFallback": "Lista integrada. O Orca não conseguiu obter uma lista de modelos deste host.",
       "chatUnavailableOnWindows": "O {{value0}} Chat ainda não está disponível no Windows, então o {{value0}} abre em um terminal neste host. Chats em um host macOS ou Linux continuam funcionando.",
       "undetectedCommandHint": "Se a CLI do {{agent}} estiver instalada fora do PATH, informe o caminho completo do executável neste host.",
+      "chatCommandTerminalOnly": "A configuração Comando só se aplica quando {{agent}} abre na CLI. Os chats iniciam {{agent}} com {{command}}.",
       "agentActions": "Ações de {{agent}}",
       "showAgentDetails": "Mostrar detalhes de {{agent}}",
       "hideAgentDetails": "Ocultar detalhes de {{agent}}",
@@ -30385,6 +30386,7 @@
         "linkOnce": "(funciona uma vez).",
         "tryIt": "Teste em qualquer canal ou DM",
         "connectAnother": "Conectar outro workspace do Slack",
+        "continue": "Continuar a configuração",
         "connect": "Conectar Slack",
         "openInSlack": "Enviar mensagem no Slack"
       },

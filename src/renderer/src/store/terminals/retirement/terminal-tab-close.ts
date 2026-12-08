@@ -253,6 +253,8 @@ export function createTerminalTabCloseActions(
             tabBarOrderByWorktree: nextTabBarOrderByWorktree,
             pendingSnapshotByPtyId: nextSnapshots,
             pendingColdRestoreByPtyId: nextColdRestores,
+            codexRestartNoticeByPtyId: omitRecordKeys(s.codexRestartNoticeByPtyId, closingPtyIds),
+            pendingPaneAccountRestarts: omitRecordKeys(s.pendingPaneAccountRestarts, closingPtyIds),
             ...(capturedSnapshot && closedWorktreeId
               ? {
                   recentlyClosedTerminalTabsByWorktree: pushClosedTerminalTabSnapshot(

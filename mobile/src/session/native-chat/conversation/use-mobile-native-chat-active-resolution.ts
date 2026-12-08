@@ -13,6 +13,7 @@ export function useMobileNativeChatActiveResolution(args: {
   activeSessionTabId: string | null
   activeHandleRef: MutableRefObject<string | null>
   nativeChatTranscriptIsLocalReadable: boolean
+  onSelectTerminalView?: (tabId: string) => void
 }): {
   sessionViewReady: boolean
   isTabChatView: (tabId: string) => boolean
@@ -40,6 +41,7 @@ export function useMobileNativeChatActiveResolution(args: {
     activeSessionTabId,
     hostId,
     nativeChatTranscriptIsLocalReadable,
+    onSelectTerminalView,
     worktreeId
   } = args
   const {
@@ -48,7 +50,7 @@ export function useMobileNativeChatActiveResolution(args: {
     isTabMapView,
     setTabView,
     toggleTabChatView
-  } = useMobileSessionViewMode({ hostId, worktreeId })
+  } = useMobileSessionViewMode({ hostId, worktreeId, onSelectTerminalView })
   // Map wins over chat: both overlay the terminal, and a map pick hides the transcript.
   const tabWantsMap = activeSessionTabId ? isTabMapView(activeSessionTabId) : false
   const tabWantsChat =

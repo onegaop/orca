@@ -10,11 +10,9 @@ import { MobileNativeChatComposerAllocation } from './field/MobileNativeChatComp
 import { useRef } from 'react'
 import { Keyboard, View, type HostInstance, type TextInputInstance } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { MobileNativeChatComposerSuggestions } from './menus/MobileNativeChatComposerMenu'
-import { MobileNativeChatComposerField } from './field/MobileNativeChatComposerField'
-import { MobileNativeChatComposerPillPlaceholder as PillPlaceholder } from './field/MobileNativeChatComposerPillPlaceholder'
+import { MobileNativeChatComposerPromptSuggestionSurface } from './field/MobileNativeChatComposerPromptSuggestionSurface'
 import { MobileNativeChatComposerModeRow } from './field/MobileNativeChatComposerModeRow'
 import { MobileNativeChatComposerAttachments } from './attachments/MobileNativeChatComposerAttachments'
 import type { PendingNativeChatFile } from './attachments/mobile-native-chat-file-attachment'
@@ -93,6 +91,7 @@ export function MobileNativeChatComposer({
   offline = false,
   sendDisabled = false,
   placeholder,
+  promptSuggestion = null,
   filePaths = NO_FILE_PATHS,
   roomMentions,
   onNeedFiles,
@@ -254,24 +253,30 @@ export function MobileNativeChatComposer({
     />
   ) : null
   const dictationFailed = useMobileNativeChatDictationFailed()
-  // The idle pill's field covers the controls row, so visible quota keeps both rows.
-  const collapsed =
+  const composerIdle =
     !editSession &&
-    usage.gap.usage === null &&
-    !focused &&
     value === '' &&
     attachmentCount === 0 &&
     !isAttaching &&
     !micLive &&
+    menu.rows.length === 0
+  // Idle and empty, the composer is one pill; focus, a draft, an attachment, an open picker or a context warning keeps it whole.
+  const collapsed =
+    composerIdle &&
+    usage.gap.usage === null &&
+    !focused &&
     !dictationFailed &&
     pickerState[0] == null &&
-    menu.rows.length === 0 &&
     !mobileNativeChatContextNearLimit(modes.context.usage)
   const collapse = useMobileNativeChatComposerCollapse(collapsed)
   const fieldPlaceholder =
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
   const followUp = goal.sendFollowUp(sendFollowUp)
   const headChord = goal.holdsFollowUp ? undefined : steerHead
+  const composerPromptSuggestion =
+    composerIdle && !disabled && !offline && !sendDisabled && !delivery.sending && !goal.chip && !stop
+      ? promptSuggestion
+      : null
   return (
     <MobileNativeChatComposerAllocation
       anchorRef={groupRef}
@@ -330,6 +335,7 @@ export function MobileNativeChatComposer({
                     dictation.readSelection(menu.dictationAnchor(e))
                     menu.onSelectionChange(e.nativeEvent.selection)
                   }}
+                  promptSuggestion={composerPromptSuggestion}
                   // The pill draws its own one-line placeholder; an empty field sizes to its placeholder.
                   placeholder={collapsed ? undefined : fieldPlaceholder}
                   accessibilityLabel={collapsed ? fieldPlaceholder : undefined}
