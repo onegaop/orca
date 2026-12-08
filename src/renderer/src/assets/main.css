@@ -1801,12 +1801,12 @@ body[data-modal-overlay-open]
 
 /* Left tabs already start below a top strip. Keep the native macOS titlebar on the frame in this
    mode, and start its left seam at the same row as the tab list, not through the traffic lights. */
-[data-shell-card] [data-workspace-shell-content][data-shell-unified-mac-titlebar] {
+[data-shell-card][data-shell-unified-mac-titlebar] [data-workspace-shell-content] {
   border-left-color: transparent;
   border-top-left-radius: 0;
 }
 
-[data-shell-card] [data-shell-unified-mac-titlebar]::after {
+[data-shell-card][data-shell-unified-mac-titlebar] [data-workspace-shell-content]::after {
   content: '';
   position: absolute;
   inset: var(--app-header-height) auto 0 -1px;
@@ -1816,7 +1816,7 @@ body[data-modal-overlay-open]
   pointer-events: none;
 }
 
-[data-shell-card] [data-shell-unified-mac-titlebar] [data-vertical-top-strip] {
+[data-shell-card][data-shell-unified-mac-titlebar] [data-vertical-top-strip] {
   background-color: var(--shell-frame);
 }
 
@@ -1881,10 +1881,10 @@ body[data-modal-overlay-open]
   background-color: var(--background);
 }
 
-/* A tinted left sidebar differs from --shell-frame; fill behind the card's rounded left corners (both the
-   docked header at top-left and the list at bottom-left) so untinted frame patches don't peek through. */
+/* Fill the gaps behind the card's rounded left corners. The square macOS vertical-tab header
+   has no top corner gap, so an outset shadow would paint past the sidebar seam. */
 [data-shell-card] [data-sidebar-content-shell][data-sidebar-tinted],
-[data-shell-card]
+[data-shell-card]:not([data-shell-unified-mac-titlebar])
   [data-app-left-column][data-sidebar-tinted]
   .titlebar-left:not(.titlebar-left-floating) {
   box-shadow: var(--shell-card-radius) 0 0 0 var(--worktree-sidebar);
