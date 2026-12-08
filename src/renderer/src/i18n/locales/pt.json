@@ -1756,7 +1756,9 @@
         "gitBlameKeywordAuthor": "autor",
         "gitBlameKeywordCommit": "commit",
         "gitBlameToggleDescription": "Mostrar o autor e a idade da linha do cursor. Clique para abrir o commit.",
-        "antigravityToggleDescription": "Mostra o uso da assinatura do Antigravity para o espaço de trabalho ativo."
+        "antigravityToggleDescription": "Mostra o uso da assinatura do Antigravity para o espaço de trabalho ativo.",
+        "copilotToggleDescription": "Mostra os créditos de IA restantes na sua conta do GitHub Copilot CLI.",
+        "deepseekToggleDescription": "Mostra o saldo pré-pago da API DeepSeek."
       },
       "menuBarIcon": {
         "description": "Mantém um atalho do Orca e um indicador de atividade na barra de menus do macOS.",
@@ -3110,7 +3112,9 @@
       "teamDisabled": "“Manter o computador ativo” foi desativado pela sua equipe."
     },
     "artifacts": {
-      "teamDisabled": "O compartilhamento de Artefatos foi desativado pela sua equipe."
+      "teamDisabled": "O compartilhamento de Artefatos foi desativado pela sua equipe.",
+      "hostReadFailed": "Não foi possível carregar as configurações de publicação de artefatos de {{host}}.",
+      "hostUnsupported": "A publicação de artefatos não está disponível em {{host}}."
     },
     "navigation": {
       "accounts": {
@@ -3663,7 +3667,6 @@
           "localBaseRefNotUpdatedDirty": "Alterações não confirmadas em {{value0}}.",
           "localBaseRefNotUpdatedNotFastForward": "Commits apenas locais em {{value0}}.",
           "localBaseRefNotUpdatedError": "Erro do Git.",
-          "0216895fb5": "Falha ao excluir a branch",
           "c6cf133786": "Este espaço de trabalho não está mais disponível.",
           "5366d13eec": "Espaço de trabalho excluído, branch mantida",
           "2e17f825d4": "Worktree excluída, branch mantida",
@@ -4989,7 +4992,6 @@
             "e159fc1fd7": "Redefinir agora",
             "972a1ff497": "Redefinir limites do Codex?",
             "6d1042aa6f": "Isso usa um crédito de redefinição de limite de taxa do Codex para a conta ativa e redefine imediatamente todas as janelas de uso elegíveis.",
-            "confirmHostReset": "Isto usa um crédito de redefinição de limite de taxa do Codex para {{account}} em {{host}} e redefine imediatamente todas as janelas de uso elegíveis.",
             "f077f586db": "Não perguntar novamente",
             "c0e972d726": "Cancelar",
             "3bbf140864": "Uso do MiniMax",
@@ -5012,12 +5014,15 @@
             "rateLimitResetsAvailable_many": "{{count}} redefinições de limite de taxa disponíveis",
             "staleCodexSessions_one": "{{count}} sessão do Codex ainda está na conta antiga.",
             "staleCodexSessions_other": "{{count}} sessões do Codex ainda estão na conta antiga.",
-            "windowWeeks": "{{value0}}sem",
-            "museUsageMenu": "Uso do Muse",
             "staleCodexSessions_many": "{{count}} sessões do Codex ainda estão na conta antiga.",
             "signedOutAccounts": "Desconectado",
             "addAnotherAccount": "Adicionar outra conta…",
-            "antigravityUsageMenu": "Uso do Antigravity"
+            "confirmHostReset": "Isto usa um crédito de redefinição de limite de taxa do Codex para {{account}} em {{host}} e redefine imediatamente todas as janelas de uso elegíveis.",
+            "windowWeeks": "{{value0}}sem",
+            "museUsageMenu": "Uso do Muse",
+            "antigravityUsageMenu": "Uso do Antigravity",
+            "copilotUsageMenu": "Uso do Copilot",
+            "deepseekUsageMenu": "Saldo do DeepSeek"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Conectar uma conta",
@@ -5471,6 +5476,16 @@
           "UsageDisplayToggle": {
             "showRemaining": "Mostrar uso restante",
             "showUsed": "Mostrar uso consumido"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "Saldo",
+            "currencyBalance": "Saldo ({{currency}})",
+            "granted": "Concedido: {{amount}}",
+            "insufficientBalance": "Saldo insuficiente para chamadas de API",
+            "insufficientShort": "Saldo insuficiente",
+            "noBalanceEntries": "Saldo não informado",
+            "splitShort": "(Recarregado: {{toppedUp}} · Concedido: {{granted}})",
+            "toppedUp": "Recarregado: {{amount}}"
           }
         }
       },
@@ -10614,7 +10629,14 @@
           "placeholder": "Detectado automaticamente"
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "Não foi possível ler as informações de login do Copilot CLI"
+          "statusLoadFailed": "Não foi possível ler as informações de login do Copilot CLI",
+          "aicRemaining": "Créditos de IA restantes",
+          "noAllowance": "O Copilot não informou uma cota de créditos de IA para esta conta.",
+          "refreshUsage": "Atualizar uso",
+          "resets": "Redefinição: {{when}}",
+          "usageDescription": "A barra de status mostra os créditos de IA restantes. Chat e Completions aparecem nos detalhes de uso.",
+          "usageLabel": "Uso",
+          "usageTitle": "Créditos de IA"
         },
         "CursorAccountsSection": {
           "source": {
@@ -13833,11 +13855,7 @@
                 "e61d78054f": "Excluindo branches locais: {{value0}}",
                 "1e1a5f6763": "Branches locais excluídas: {{value0}}",
                 "43d9395605": "{{value0}} excluída(s), {{value1}} não excluída(s)",
-                "d42f1f14e0_one": "Tentar Novamente {{count}} Branch",
-                "d42f1f14e0_other": "Tentar Novamente {{count}} Branches",
-                "d42f1f14e0_many": "Tentar Novamente {{count}} Branches",
                 "cea24c2b7d": "{{count}} espaços de trabalho removidos",
-                "d42f1f14e0": "Tentar {{count}} Branches Novamente",
                 "0e0379f24a_one": "{{count}} branch mantida",
                 "0e0379f24a_other": "{{count}} branches mantidas",
                 "0e0379f24a_many": "{{count}} branches mantidas",
@@ -22219,20 +22237,20 @@
         "listLabel": "Agentes",
         "untitled": "Agente sem título",
         "resumedAutomatically": "Retomado automaticamente.",
-        "changeInSettings": "Alterar nas configurações",
+        "changeInSettings": "Configurações",
         "dismissAll": "Descartar tudo",
         "open": "Abrir",
         "dismiss": "Descartar",
-        "retry": "Tentar novamente",
+        "retry": "Tentar de novo",
         "stateResumed": "Retomado",
         "stateNeedsYou": "Precisa de você",
         "stateResuming": "Retomando",
         "stateStopped": "Parado",
         "resumingOne": "Retomando {{name}}…",
         "failedOne": "Não foi possível retomar {{name}}",
-        "failedSome_one": "Não foi possível retomar {{count}} de {{total}}",
-        "failedSome_other": "Não foi possível retomar {{count}} de {{total}}",
-        "failedSome_many": "Não foi possível retomar {{count}} de {{total}}",
+        "failedSome_one": "Falha: {{count}}/{{total}}",
+        "failedSome_other": "Falha: {{count}}/{{total}}",
+        "failedSome_many": "Falha: {{count}}/{{total}}",
         "resumedOne": "Retomado: {{name}}",
         "resumedMany_one": "Retomado: {{count}} agente",
         "resumedMany_other": "Retomados: {{count}} agentes",
@@ -22242,7 +22260,16 @@
         "needYou_many": "{{count}} aguardam você",
         "resumedCount_one": "Retomado: {{count}}",
         "resumedCount_other": "Retomados: {{count}}",
-        "resumedCount_many": "Retomados: {{count}}"
+        "resumedCount_many": "Retomados: {{count}}",
+        "groupNeedsYou_one": "Precisa de você · {{count}}",
+        "groupNeedsYou_many": "Precisam de você · {{count}}",
+        "groupNeedsYou_other": "Precisam de você · {{count}}",
+        "groupResuming_one": "Retomando · {{count}}",
+        "groupResuming_many": "Retomando · {{count}}",
+        "groupResuming_other": "Retomando · {{count}}",
+        "groupStopped_one": "Parado · {{count}}",
+        "groupStopped_many": "Parados · {{count}}",
+        "groupStopped_other": "Parados · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "Nenhuma distribuição WSL encontrada",
@@ -22496,7 +22523,8 @@
         "compactionTokens": "{{before}} → {{after}} tokens",
         "compactionTokensBefore": "de {{before}} tokens",
         "compactionTokensAfter": "agora {{after}} tokens",
-        "idleCompaction": "Contexto compactado enquanto ocioso"
+        "idleCompaction": "Contexto compactado enquanto ocioso",
+        "harnessSwitched": "Mudou de {{from}} para {{to}}"
       },
       "composer": {
         "planMode": "Planejar",
@@ -24046,6 +24074,8 @@
         "signedIn": "Login feito. Envie novamente.",
         "notSent": "Não enviada: o {{agent}} não está conectado à conta.",
         "notSignedIn": "O {{agent}} não está conectado à conta.",
+        "notSignedInOnAccount": "O {{agent}} não está conectado à conta “{{account}}”.",
+        "switchedAccountNotSignedIn": "O Orca mudou a conta deste chat para “{{account}}”, que não está conectada.",
         "opensAntigravitySettings": "Abre Configurações → Contas → Antigravity",
         "signIn": "Entrar",
         "signsInClaudeAccount": "Faz login nesta conta do Claude",
@@ -24546,6 +24576,9 @@
         "open": "Novo chat paralelo",
         "pane": "Agrupar chats paralelos em um painel separado",
         "mark": "btw"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Mudará para {{agent}} na sua próxima mensagem"
       }
     },
     "tab": {
@@ -32405,6 +32438,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Não foi possível verificar com o Git, por isso a limpeza não foi concluída",
       "replacementCheckoutKept": "Esta pasta foi mantida porque um novo checkout passou a usá-la"
     }
   }

@@ -187,7 +187,8 @@
         "gitBlameKeywordAuthor": "autor",
         "gitBlameKeywordCommit": "commit",
         "gitBlameToggleDescription": "Muestra el autor y la antigüedad de la línea del cursor. Haz clic para abrir el commit.",
-        "antigravityToggleDescription": "Muestra el uso de suscripción de Antigravity para el espacio de trabajo activo."
+        "antigravityToggleDescription": "Muestra el uso de suscripción de Antigravity para el espacio de trabajo activo.",
+        "deepseekToggleDescription": "Muestra el saldo prepago de la API de DeepSeek."
       },
       "menuBarIcon": {
         "description": "Mantén un acceso directo de Orca e indicador de actividad en la barra de menús de macOS.",
@@ -1286,7 +1287,9 @@
       "teamDisabled": "Tu equipo desactivó «Mantener la computadora activa»."
     },
     "artifacts": {
-      "teamDisabled": "Tu equipo desactivó el uso compartido de artefactos."
+      "teamDisabled": "Tu equipo desactivó el uso compartido de artefactos.",
+      "hostReadFailed": "No se pudo cargar desde {{host}} la configuración de publicación de artefactos.",
+      "hostUnsupported": "La publicación de artefactos no está disponible en {{host}}."
     },
     "navigation": {
       "accounts": {
@@ -1962,7 +1965,6 @@
           "localBaseRefNotUpdatedDirty": "Cambios sin confirmar en {{value0}}.",
           "localBaseRefNotUpdatedNotFastForward": "Commits solo locales en {{value0}}.",
           "localBaseRefNotUpdatedError": "Error de Git.",
-          "0216895fb5": "No se pudo eliminar la rama",
           "5366d13eec": "Espacio de trabajo eliminado, rama conservada",
           "2e17f825d4": "Worktree eliminado, rama conservada",
           "runtimeScopeForbiddenTitle": "Esta conexión tiene acceso limitado (móvil)",
@@ -5566,7 +5568,8 @@
             "addAnotherAccount": "Agregar otra cuenta…",
             "windowWeeks": "{{value0}} sem",
             "museUsageMenu": "Uso de Muse",
-            "antigravityUsageMenu": "Uso de Antigravity"
+            "antigravityUsageMenu": "Uso de Antigravity",
+            "deepseekUsageMenu": "Saldo de DeepSeek"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Conectar una cuenta",
@@ -6008,6 +6011,16 @@
           "UsageDisplayToggle": {
             "showRemaining": "Mostrar uso restante",
             "showUsed": "Mostrar uso consumido"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "Saldo",
+            "currencyBalance": "Saldo ({{currency}})",
+            "granted": "Concedido: {{amount}}",
+            "insufficientBalance": "Saldo insuficiente para llamadas a la API",
+            "insufficientShort": "Saldo insuficiente",
+            "noBalanceEntries": "No se ha informado del saldo",
+            "splitShort": "(Recargado: {{toppedUp}} · Concedido: {{granted}})",
+            "toppedUp": "Recargado: {{amount}}"
           }
         }
       },
@@ -8191,11 +8204,7 @@
                 "e61d78054f": "Eliminando ramas locales: {{value0}}",
                 "1e1a5f6763": "Ramas locales eliminadas: {{value0}}",
                 "43d9395605": "{{value0}} eliminado, {{value1}} no eliminado",
-                "d42f1f14e0_one": "Reintentar {{count}} rama",
-                "d42f1f14e0_other": "Reintentar {{count}} ramas",
-                "d42f1f14e0_many": "Reintentar {{count}} ramas",
                 "cea24c2b7d": "{{count}} espacios de trabajo eliminados",
-                "d42f1f14e0": "Reintentar {{count}} ramas",
                 "0e0379f24a_one": "{{count}} rama conservada",
                 "0e0379f24a_other": "{{count}} ramas conservadas",
                 "0e0379f24a_many": "{{count}} ramas conservadas",
@@ -13415,7 +13424,14 @@
           "updateServerDefaults": "Actualiza este servidor para configurar los valores predeterminados de visibilidad."
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "No se pudo leer la información de inicio de sesión de Copilot CLI"
+          "statusLoadFailed": "No se pudo leer la información de inicio de sesión de Copilot CLI",
+          "aicRemaining": "Créditos de IA restantes",
+          "noAllowance": "Copilot no informó de ningún cupo de créditos de IA para esta cuenta.",
+          "refreshUsage": "Actualizar uso",
+          "resets": "Se restablece {{when}}",
+          "usageDescription": "La barra de estado muestra los créditos de IA restantes. Chat y Completions aparecen en los detalles de uso.",
+          "usageLabel": "Uso",
+          "usageTitle": "Créditos de IA"
         },
         "CursorAccountsSection": {
           "dashboardLink": "Panel de Cursor",
@@ -20531,9 +20547,9 @@
         "stateStopped": "Detenido",
         "resumingOne": "Reanudando {{name}}…",
         "failedOne": "No se pudo reanudar {{name}}",
-        "failedSome_one": "No se pudo reanudar {{count}} de {{total}}",
-        "failedSome_other": "No se pudieron reanudar {{count}} de {{total}}",
-        "failedSome_many": "No se pudieron reanudar {{count}} de {{total}}",
+        "failedSome_one": "Error: {{count}} de {{total}}",
+        "failedSome_other": "Error: {{count}} de {{total}}",
+        "failedSome_many": "Error: {{count}} de {{total}}",
         "resumedOne": "Se reanudó {{name}}",
         "resumedMany_one": "Reanudado: {{count}} agente",
         "resumedMany_other": "Reanudados: {{count}} agentes",
@@ -20543,7 +20559,16 @@
         "needYou_many": "{{count}} te necesitan",
         "resumedCount_one": "Reanudado: {{count}}",
         "resumedCount_other": "Reanudados: {{count}}",
-        "resumedCount_many": "Reanudados: {{count}}"
+        "resumedCount_many": "Reanudados: {{count}}",
+        "groupNeedsYou_one": "Te necesita · {{count}}",
+        "groupNeedsYou_many": "Te necesitan · {{count}}",
+        "groupNeedsYou_other": "Te necesitan · {{count}}",
+        "groupResuming_one": "Reanudando · {{count}}",
+        "groupResuming_many": "Reanudando · {{count}}",
+        "groupResuming_other": "Reanudando · {{count}}",
+        "groupStopped_one": "Detenido · {{count}}",
+        "groupStopped_many": "Detenidos · {{count}}",
+        "groupStopped_other": "Detenidos · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "No se encontraron distribuciones WSL",
@@ -21690,7 +21715,8 @@
         "compactionTokens": "{{before}} → {{after}} tokens",
         "compactionTokensBefore": "desde {{before}} tokens",
         "compactionTokensAfter": "ahora {{after}} tokens",
-        "idleCompaction": "Contexto compactado en inactividad"
+        "idleCompaction": "Contexto compactado en inactividad",
+        "harnessSwitched": "Se cambió de {{from}} a {{to}}"
       },
       "providerFrame": {
         "byteCount_one": "{{count}} byte",
@@ -22470,6 +22496,8 @@
         "signedIn": "Sesión iniciada. Vuelve a enviarlo.",
         "notSent": "No se envió: {{agent}} no ha iniciado sesión.",
         "notSignedIn": "{{agent}} no ha iniciado sesión.",
+        "notSignedInOnAccount": "{{agent}} no ha iniciado sesión en la cuenta «{{account}}».",
+        "switchedAccountNotSignedIn": "Orca cambió este chat a la cuenta «{{account}}», en la que no se ha iniciado sesión.",
         "opensAntigravitySettings": "Abre Ajustes → Cuentas → Antigravity",
         "signIn": "Iniciar sesión",
         "signsInClaudeAccount": "Inicia sesión en esta cuenta de Claude",
@@ -22850,6 +22878,9 @@
         "open": "Nuevo chat paralelo",
         "pane": "Agrupar chats paralelos en un panel separado",
         "mark": "btw"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Se cambiará a {{agent}} para tu próximo mensaje"
       }
     },
     "tab": {
@@ -31985,6 +32016,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "No se pudo verificar con Git, así que la limpieza quedó sin terminar",
       "replacementCheckoutKept": "Se conservó esta carpeta porque ahora la usa un nuevo checkout"
     }
   }

@@ -966,7 +966,9 @@
         "gitBlameKeywordAuthor": "Autor",
         "gitBlameKeywordCommit": "Commit",
         "gitBlameToggleDescription": "Autor und Alter der Zeile am Cursor anzeigen. Klicke darauf, um den Commit zu öffnen.",
-        "antigravityToggleDescription": "Nutzung des Antigravity-Abonnements für den aktiven Arbeitsbereich anzeigen."
+        "antigravityToggleDescription": "Nutzung des Antigravity-Abonnements für den aktiven Arbeitsbereich anzeigen.",
+        "copilotToggleDescription": "Verbleibendes KI-Guthaben für dein GitHub Copilot CLI-Konto anzeigen.",
+        "deepseekToggleDescription": "DeepSeek-API-Prepaid-Guthaben anzeigen."
       },
       "menuBarIcon": {
         "description": "Eine Orca-Verknüpfung und eine Aktivitätsanzeige in der macOS-Menüleiste anzeigen.",
@@ -2176,7 +2178,9 @@
       "teamDisabled": "„Computer wach halten“ ist vom Team ausgeschaltet."
     },
     "artifacts": {
-      "teamDisabled": "Das Teilen von Artefakten ist vom Team ausgeschaltet."
+      "teamDisabled": "Das Teilen von Artefakten ist vom Team ausgeschaltet.",
+      "hostReadFailed": "Die Einstellungen zur Veröffentlichung von Artefakten konnten von {{host}} nicht geladen werden.",
+      "hostUnsupported": "Auf {{host}} ist das Veröffentlichen von Artefakten nicht verfügbar."
     },
     "navigation": {
       "accounts": {
@@ -2728,7 +2732,6 @@
           "localBaseRefRefreshTurnedOff": "Orca aktualisiert den lokalen Branch {{value0}} nicht mehr",
           "localBaseRefRefreshTurnedOffDescription": "Unter Einstellungen › {{value0}} wieder aktivieren.",
           "localBaseRefRefreshTurnOffFailed": "{{value0}} konnte nicht deaktiviert werden",
-          "0216895fb5": "Branch konnte nicht gelöscht werden",
           "c6cf133786": "Dieser Arbeitsbereich ist nicht mehr verfügbar.",
           "5366d13eec": "Arbeitsbereich gelöscht, Branch beibehalten",
           "2e17f825d4": "Worktree gelöscht, Branch beibehalten",
@@ -6275,7 +6278,9 @@
             "addAnotherAccount": "Weiteres Konto hinzufügen…",
             "windowWeeks": "{{value0}} Wo.",
             "museUsageMenu": "Muse-Nutzung",
-            "antigravityUsageMenu": "Antigravity-Nutzung"
+            "antigravityUsageMenu": "Antigravity-Nutzung",
+            "copilotUsageMenu": "Copilot-Nutzung",
+            "deepseekUsageMenu": "DeepSeek-Guthaben"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "Konto verbinden",
@@ -6709,6 +6714,16 @@
           "UsageDisplayToggle": {
             "showRemaining": "Verbleibende Nutzung anzeigen",
             "showUsed": "Verbrauchte Nutzung anzeigen"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "Guthaben",
+            "currencyBalance": "Guthaben ({{currency}})",
+            "granted": "Gewährt: {{amount}}",
+            "insufficientBalance": "Nicht genügend Guthaben für API-Aufrufe",
+            "insufficientShort": "Guthaben reicht nicht aus",
+            "noBalanceEntries": "Kein Guthaben gemeldet",
+            "splitShort": "(Aufgeladen: {{toppedUp}} · Gewährt: {{granted}})",
+            "toppedUp": "Aufgeladen: {{amount}}"
           }
         }
       },
@@ -8802,10 +8817,7 @@
                 "e61d78054f": "Lokale Branches werden gelöscht: {{value0}}",
                 "1e1a5f6763": "Lokale Branches gelöscht: {{value0}}",
                 "43d9395605": "{{value0}} gelöscht, {{value1}} nicht gelöscht",
-                "d42f1f14e0_one": "Für {{count}} Branch erneut versuchen",
-                "d42f1f14e0_other": "Für {{count}} Branches erneut versuchen",
                 "cea24c2b7d": "{{count}} Arbeitsbereiche entfernt",
-                "d42f1f14e0": "Für {{count}} Branches erneut versuchen",
                 "0e0379f24a_one": "{{count}} Branch beibehalten",
                 "0e0379f24a_other": "{{count}} Branches beibehalten",
                 "0e0379f24a": "{{count}} Branches beibehalten"
@@ -14243,7 +14255,14 @@
           "08db7947d8": "Eingebettete Bilder"
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "Der Anmeldestatus der Copilot CLI konnte nicht gelesen werden"
+          "statusLoadFailed": "Der Anmeldestatus der Copilot CLI konnte nicht gelesen werden",
+          "aicRemaining": "Verbleibendes KI-Guthaben",
+          "noAllowance": "Copilot hat für dieses Konto kein KI-Guthabenkontingent gemeldet.",
+          "refreshUsage": "Nutzung aktualisieren",
+          "resets": "Zurücksetzung: {{when}}",
+          "usageDescription": "Die Statusleiste zeigt dein verbleibendes KI-Guthaben. Chat und Completions findest du in den Nutzungsdetails.",
+          "usageLabel": "Nutzung",
+          "usageTitle": "KI-Guthaben"
         },
         "CursorAccountsSection": {
           "source": {
@@ -21015,7 +21034,7 @@
         "listLabel": "Agenten",
         "untitled": "Agent ohne Titel",
         "resumedAutomatically": "Automatisch fortgesetzt.",
-        "changeInSettings": "In den Einstellungen ändern",
+        "changeInSettings": "Einstellungen",
         "dismissAll": "Alle verwerfen",
         "open": "Öffnen",
         "dismiss": "Verwerfen",
@@ -21034,7 +21053,13 @@
         "needYou_one": "{{count}} braucht dich",
         "needYou_other": "{{count}} brauchen dich",
         "resumedCount_one": "Fortgesetzt: {{count}}",
-        "resumedCount_other": "Fortgesetzt: {{count}}"
+        "resumedCount_other": "Fortgesetzt: {{count}}",
+        "groupNeedsYou_one": "Braucht dich · {{count}}",
+        "groupNeedsYou_other": "Brauchen dich · {{count}}",
+        "groupResuming_one": "Wird fortgesetzt · {{count}}",
+        "groupResuming_other": "Werden fortgesetzt · {{count}}",
+        "groupStopped_one": "Angehalten · {{count}}",
+        "groupStopped_other": "Angehalten · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "Keine WSL-Distributionen gefunden",
@@ -21646,7 +21671,8 @@
         "compactionTokens": "{{before}} → {{after}} Tokens",
         "compactionTokensBefore": "von {{before}} Tokens",
         "compactionTokensAfter": "jetzt {{after}} Tokens",
-        "idleCompaction": "Kontext im Leerlauf komprimiert"
+        "idleCompaction": "Kontext im Leerlauf komprimiert",
+        "harnessSwitched": "Von {{from}} zu {{to}} gewechselt"
       },
       "composer": {
         "send": "Senden",
@@ -22983,6 +23009,8 @@
         "signedIn": "Angemeldet. Erneut senden.",
         "notSent": "Nicht gesendet: {{agent}} ist nicht angemeldet.",
         "notSignedIn": "{{agent}} ist nicht angemeldet.",
+        "notSignedInOnAccount": "{{agent}} ist nicht mit dem Konto „{{account}}“ angemeldet.",
+        "switchedAccountNotSignedIn": "Orca hat diesen Chat auf das Konto „{{account}}“ umgestellt. Das Konto ist nicht angemeldet.",
         "opensAntigravitySettings": "Öffnet Einstellungen → Konten → Antigravity",
         "signIn": "Anmelden",
         "signsInClaudeAccount": "Meldet dieses Claude-Konto an",
@@ -23404,6 +23432,9 @@
         "open": "Neuer Nebenchat",
         "pane": "Nebenchats in einem separaten Bereich gruppieren",
         "mark": "btw"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "Wechsel zu {{agent}} für deine nächste Nachricht"
       }
     },
     "tab": {
@@ -31467,6 +31498,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Die Prüfung mit Git war nicht möglich, daher konnte die Bereinigung nicht abgeschlossen werden",
       "replacementCheckoutKept": "Der Ordner blieb erhalten, da ihn jetzt ein neuer Checkout nutzt"
     }
   }

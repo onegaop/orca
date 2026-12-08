@@ -187,7 +187,8 @@
         "gitBlameKeywordAuthor": "作成者",
         "gitBlameKeywordCommit": "コミット",
         "gitBlameToggleDescription": "カーソル行を最後に変更した人と、その変更からの経過時間を表示します。クリックするとコミットを開きます。",
-        "antigravityToggleDescription": "アクティブなワークスペースの Antigravity サブスクリプション使用量を表示します。"
+        "antigravityToggleDescription": "アクティブなワークスペースの Antigravity サブスクリプション使用量を表示します。",
+        "deepseekToggleDescription": "DeepSeek API のプリペイド残高を表示します。"
       },
       "menuBarIcon": {
         "description": "macOS メニューバーに Orca のショートカットとアクティビティインジケーターを表示します。",
@@ -1392,7 +1393,9 @@
       "teamDisabled": "「コンピュータをスリープさせない」はチームによってオフにされています。"
     },
     "artifacts": {
-      "teamDisabled": "アーティファクトの共有はチームによってオフにされています。"
+      "teamDisabled": "アーティファクトの共有はチームによってオフにされています。",
+      "hostReadFailed": "{{host}} からアーティファクトの公開設定を読み込めませんでした。",
+      "hostUnsupported": "{{host}} ではアーティファクトを公開できません。"
     },
     "navigation": {
       "accounts": {
@@ -1912,7 +1915,6 @@
           "localBaseRefNotUpdatedDirty": "{{value0}} に未コミットの変更があります。",
           "localBaseRefNotUpdatedNotFastForward": "{{value0}} にローカルのみのコミットがあります。",
           "localBaseRefNotUpdatedError": "Git エラー。",
-          "0216895fb5": "ブランチの削除に失敗しました",
           "5366d13eec": "ワークスペースを削除しました、ブランチは保持されました",
           "2e17f825d4": "ワークツリーを削除しました、ブランチは保持されました",
           "runtimeScopeForbiddenTitle": "この接続は制限付き（モバイル）アクセスです",
@@ -5423,7 +5425,6 @@
             "e159fc1fd7": "今すぐリセット",
             "972a1ff497": "Codex の制限をリセットしますか？",
             "6d1042aa6f": "アクティブなアカウントの Codex レート制限リセット枠を 1 回使用し、対象の使用量ウィンドウを直ちにリセットします。",
-            "confirmHostReset": "{{host}} の {{account}} の Codex レート制限リセット枠を 1 回使用し、対象の使用量ウィンドウを直ちにリセットします。",
             "f077f586db": "今後表示しない",
             "c0e972d726": "キャンセル",
             "3bbf140864": "MiniMax 使用量",
@@ -5445,7 +5446,9 @@
             "staleCodexSessions_other": "{{count}} 件の Codex セッションがまだ以前のアカウントを使用しています。",
             "windowWeeks": "{{value0}}週",
             "museUsageMenu": "Muse 使用量",
-            "antigravityUsageMenu": "Antigravity 使用量"
+            "confirmHostReset": "{{host}} の {{account}} の Codex レート制限リセット枠を 1 回使用し、対象の使用量ウィンドウを直ちにリセットします。",
+            "antigravityUsageMenu": "Antigravity 使用量",
+            "deepseekUsageMenu": "DeepSeek の残高"
           },
           "StatusBarUsageEmptyCta": {
             "828c764a79": "アカウントを接続する",
@@ -5848,6 +5851,16 @@
           "UsageDisplayToggle": {
             "showRemaining": "残りの使用量を表示",
             "showUsed": "使用済みの使用量を表示"
+          },
+          "prepaidBalance": {
+            "balanceTitle": "残高",
+            "currencyBalance": "残高（{{currency}}）",
+            "granted": "付与分 {{amount}}",
+            "insufficientBalance": "API 呼び出しに必要な残高が不足しています",
+            "insufficientShort": "残高不足",
+            "noBalanceEntries": "残高が報告されていません",
+            "splitShort": "（チャージ分 {{toppedUp}} · 付与分 {{granted}}）",
+            "toppedUp": "チャージ分 {{amount}}"
           }
         }
       },
@@ -7905,10 +7918,7 @@
                 "e61d78054f": "ローカルブランチの削除: {{value0}}",
                 "1e1a5f6763": "ローカルブランチが削除されました: {{value0}}",
                 "43d9395605": "{{value0}} は削除されましたが、{{value1}} は削除されていません",
-                "d42f1f14e0_one": "{{count}} ブランチを再試行します",
-                "d42f1f14e0_other": "{{count}} ブランチを再試行",
                 "cea24c2b7d": "{{count}} ワークスペースが削除されました",
-                "d42f1f14e0": "{{count}} ブランチを再試行",
                 "0e0379f24a_one": "{{count}} ブランチは保持されました",
                 "0e0379f24a_other": "{{count}} ブランチが保持されました",
                 "0e0379f24a": "{{count}} ブランチが保持されました"
@@ -13373,7 +13383,14 @@
           "08db7947d8": "インライン画像"
         },
         "CopilotAccountsSection": {
-          "statusLoadFailed": "Copilot CLI のサインイン情報を読み取れませんでした"
+          "statusLoadFailed": "Copilot CLI のサインイン情報を読み取れませんでした",
+          "aicRemaining": "残りの AI クレジット",
+          "noAllowance": "Copilot からこのアカウントの AI クレジット枠が報告されていません。",
+          "refreshUsage": "使用量を更新",
+          "resets": "リセット：{{when}}",
+          "usageDescription": "ステータスバーに残りの AI クレジットが表示されます。Chat と Completions は使用量の詳細に表示されます。",
+          "usageLabel": "使用量",
+          "usageTitle": "AI クレジット"
         },
         "CursorAccountsSection": {
           "dashboardLink": "Cursor ダッシュボード",
@@ -20027,11 +20044,14 @@
         "stateStopped": "停止",
         "resumingOne": "再開中：{{name}}…",
         "failedOne": "再開できませんでした：{{name}}",
-        "failedSome_other": "再開できませんでした：{{total}} 件中 {{count}} 件",
+        "failedSome_other": "再開失敗：{{count}}/{{total}}件",
         "resumedOne": "再開済み：{{name}}",
         "resumedMany_other": "再開済み：{{count}} 件の Agent",
         "needYou_other": "{{count}} 件が対応待ち",
-        "resumedCount_other": "再開済み：{{count}} 件"
+        "resumedCount_other": "再開済み：{{count}} 件",
+        "groupNeedsYou_other": "対応が必要 · {{count}}",
+        "groupResuming_other": "再開中 · {{count}}",
+        "groupStopped_other": "停止 · {{count}}"
       },
       "RunTargetCombobox": {
         "noWslDistros": "WSL ディストリビューションが見つかりません",
@@ -21024,7 +21044,8 @@
         "compactionTokens": "{{before}} → {{after}} トークン",
         "compactionTokensBefore": "{{before}} トークンから",
         "compactionTokensAfter": "現在 {{after}} トークン",
-        "idleCompaction": "アイドル中にコンテキストを圧縮しました"
+        "idleCompaction": "アイドル中にコンテキストを圧縮しました",
+        "harnessSwitched": "{{from}} から {{to}} に切り替えました"
       },
       "providerFrame": {
         "byteCount_other": "{{count}} バイト"
@@ -22057,6 +22078,8 @@
         "signedIn": "サインインしました。もう一度送信してください。",
         "notSent": "送信されませんでした: {{agent}} にサインインしていません。",
         "notSignedIn": "{{agent}} にサインインしていません。",
+        "notSignedInOnAccount": "{{agent}} に「{{account}}」アカウントでサインインしていません。",
+        "switchedAccountNotSignedIn": "Orca はこのチャットを「{{account}}」アカウントに切り替えましたが、そのアカウントにはサインインしていません。",
         "opensAntigravitySettings": "設定 → アカウント → Antigravity を開きます",
         "signIn": "サインイン",
         "signsInClaudeAccount": "この Claude アカウントにサインインします",
@@ -22321,6 +22344,9 @@
         "open": "新しいサイドチャット",
         "pane": "サイドチャットを専用ペインにまとめる",
         "mark": "btw"
+      },
+      "harnessSwitch": {
+        "pendingNextTurn": "次のメッセージでは {{agent}} に切り替わります"
       }
     },
     "tab": {
@@ -31048,6 +31074,7 @@
   },
   "workspaceCleanup": {
     "removal": {
+      "gitUnconfirmed": "Git で確認できなかったため、クリーンアップは完了しませんでした",
       "replacementCheckoutKept": "新しいチェックアウトがこのフォルダーを使用しているため、フォルダーを残しました"
     }
   }

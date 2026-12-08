@@ -111,10 +111,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.claudeUsageAbortController.abort()
     this.claudeUsageAbortController = new AbortController()
     this.claudeFetchGeneration += 1
-    this.inactiveClaudeAccountsGeneration += 1
-    this.inactiveClaudeCache.clear()
-    this.inactiveClaudeFetching.clear()
-    this.lastInactiveClaudeFetchAt = 0
+    this.clearInactiveClaudeUsageCache()
     this.lastClaudeCheckCompletedAt = null
     this.activeFailureStreakByProvider.claude = 0
     this.providerUsageGate.clearSuspendedReading('claude')
@@ -275,6 +272,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.clearQueuedFetches()
     this.inactiveClaudeFetching.clear()
     this.inactiveCodexFetching.clear()
+    this.switchAccountChecks.clear()
     this.resolveAndClearFetchIdleWaiters()
     this.stopTimer()
     this.clearDeferredStartupRefresh()

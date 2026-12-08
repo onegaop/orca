@@ -198,7 +198,7 @@ export function AgentLaunchSetupPanel({
       className={`flex w-full flex-col ${frame === unframed ? 'min-h-0' : 'shrink-0'}`}
       data-agent-launch-setup=""
       onKeyDownCapture={(event) => {
-        if (isScreenSubmitShortcut(event)) {
+        if (mode === 'launch' && isScreenSubmitShortcut(event)) {
           event.preventDefault()
           event.stopPropagation()
           const alternate = entry.surfaces.find((surface) => surface !== enterSurface)
@@ -310,14 +310,14 @@ export function AgentLaunchSetupPanel({
                     query={modelQuery}
                     showLegacyTag={isSwitcher}
                     onPick={(setup) => {
-                      const close = isSwitcher && takeEnterPick()
+                      const close = takeEnterPick()
                       if (!close) {
                         updateModelQuery('')
                       }
                       search?.onPick(setup, close)
                     }}
                     onPickAgent={(candidate) => {
-                      const close = isSwitcher && takeEnterPick()
+                      const close = takeEnterPick()
                       if (!close) {
                         updateModelQuery('')
                       }
