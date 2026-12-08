@@ -70,8 +70,6 @@ type WorktreeListProps = {
   projectsCollapseTarget?: HTMLElement | null
 }
 
-const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
-
 // Desktop windows consume main’s sidebar inputs; paired web clients derive their own view.
 const useSidebarListModel =
   ORCA_SIDEBAR_INPUTS_IS_MAIN && !isPairedWebClientWindow()
@@ -116,7 +114,7 @@ const WorktreeList = React.memo(function WorktreeList({
     clearPendingRevealSidebarRow,
     toggleCollapsedGroup: toggleGroup,
     setCollapsedGroups
-  } = getAppStoreState()
+  } = useAppStore.getState()
   const activeView = useAppStore((s) => s.activeView)
   const activeModal = useAppStore((s) => s.activeModal)
   const pendingRevealWorktree = useAppStore((s) => s.pendingRevealWorktree)

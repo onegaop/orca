@@ -121,13 +121,11 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     return false
   }
   // Redirect lost node-mode CLI launches before locking or argv rewriting; direct Linux serve exec preserves PID and only falls back on failure.
-  const cliLaunchRedirect = maybeRedirectCliLaunch({
-    isPackaged: app.isPackaged,
-    resourcesPath: process.resourcesPath,
-    execPath: process.execPath
-  })
-  if (cliLaunchRedirect.redirected) {
-    app.exit(cliLaunchRedirect.status)
+  const { isPackaged } = app
+  const { resourcesPath, execPath } = process
+  const redirect = maybeRedirectCliLaunch({ isPackaged, resourcesPath, execPath })
+  if (redirect.redirected) {
+    app.exit(redirect.status)
   }
   // #12677: extracted binaries can receive CLI-form serve argv without CLI normalization; preserve ordinary GUI argv identity.
   if (argvRequestsServeMode(process.argv)) {

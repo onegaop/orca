@@ -272,16 +272,9 @@ export function MobileNativeChatComposer({
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
   const followUp = goal.sendFollowUp(sendFollowUp)
   const headChord = goal.holdsFollowUp ? undefined : steerHead
-  const composerPromptSuggestion =
-    composerIdle &&
-    !disabled &&
-    !offline &&
-    !sendDisabled &&
-    !delivery.sending &&
-    !goal.chip &&
-    !stop
-      ? promptSuggestion
-      : null
+  const suggestionBlocked =
+    disabled || offline || sendDisabled || delivery.sending || goal.chip || stop
+  const composerPromptSuggestion = composerIdle && !suggestionBlocked ? promptSuggestion : null
   return (
     <MobileNativeChatComposerAllocation
       anchorRef={groupRef}

@@ -372,7 +372,5 @@ export function isPersistedAgentSessionRecord(
     return false
   }
   const floor = value.lease.minimumNextFence
-  return (
-    floor === undefined || (typeof floor === 'number' && Number.isSafeInteger(floor) && floor >= 0)
-  )
+  return floor === undefined || (Number.isSafeInteger(floor) && floor >= 0)
 }

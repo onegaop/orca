@@ -1,3 +1,8 @@
+import {
+  normalizeAgentStatusPayload,
+  type ParsedAgentStatusPayload
+} from '../../../agent-status/contracts/agent-status-types'
+import type { HookListenerState } from '../../listener-state'
 // Antigravity lifecycle predicates shared by normalization, prefetch and result discovery.
 import { readFirstString } from '../../interactive-tool'
 import type { AntigravityChildWork } from '../../listener-event'
@@ -186,4 +191,29 @@ export function updateAntigravityChildActivity(
     open.add(conversationId)
     delete work.helpersIdleAt
   }
+}
+
+export function normalizeAntigravityTuiConversation(
+  state: HookListenerState,
+  paneKey: string,
+  hookPayload: Record<string, unknown>,
+  conversationId: string | undefined
+): ParsedAgentStatusPayload | null {
+  const lastStatus = state.lastStatusByPaneKey.get(paneKey)
+  const agentState = readFirstString(hookPayload, ['agent_state', 'agentState'])
+  if (
+    agentState !== 'idle' ||
+    !isAntigravityConversationUuid(conversationId) ||
+    (lastStatus?.source === 'antigravity' && lastStatus.providerSession?.id === conversationId)
+  ) {
+    return null
+  }
+  state.antigravityChildWorkByPaneKey.delete(paneKey)
+  state.lastPromptByPaneKey.delete(paneKey)
+  return normalizeAgentStatusPayload({
+    agentType: 'antigravity',
+    state: 'done',
+    prompt: '',
+    sessionBoundary: true
+  })
 }

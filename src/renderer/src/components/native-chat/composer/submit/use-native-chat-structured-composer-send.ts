@@ -155,10 +155,8 @@ export function useNativeChatStructuredComposerSend({
       const notedIds = hostCommand ? [] : attachments.map((attachment) => attachment.id)
       text = withNativeChatAttachmentNotes(text, draftScopeKey, notedIds)
       // A reply is part of the message, quoted once here; commands never carry one.
-      const reply =
-        !hostCommand && !pickedModeSkill && classification !== 'command'
-          ? readNativeChatReplyTarget(draftScopeKey)
-          : null
+      const canReply = !hostCommand && !pickedModeSkill && classification !== 'command'
+      const reply = canReply ? readNativeChatReplyTarget(draftScopeKey) : null
       if (reply) {
         text = withNativeChatReplyContext(text, reply, formatAgentTypeLabel(agent))
       }

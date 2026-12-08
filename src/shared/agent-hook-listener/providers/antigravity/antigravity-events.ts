@@ -24,7 +24,7 @@ import { readAntigravityToolCall } from './antigravity-tool-fields'
 import {
   ANTIGRAVITY_TUI_CONVERSATION_EVENT,
   isAntigravityChildConversationHook,
-  isAntigravityConversationUuid,
+  normalizeAntigravityTuiConversation,
   isAntigravityStopCanceled,
   isAntigravityStopFailed,
   isAntigravityStopStillBusy,
@@ -33,10 +33,6 @@ import {
   recoverAntigravityChildSubagentParent,
   updateAntigravityChildActivity
 } from './antigravity-event-rules'
-
-export function isAntigravityFeedbackTool(toolName: string | undefined): boolean {
-  return toolName === 'ask_question' || toolName === 'ask_permission'
-}
 
 /** agy sends a backgrounded run_command's PostToolUse only when the command ends; daemons are never expected to. */
 function trackAntigravityBackgroundCommand(
@@ -90,25 +86,10 @@ export function normalizeAntigravityEvent(
   const transcriptPath = readFirstString(hookPayload, ['transcriptPath', 'transcript_path'])
   const conversationId = readFirstString(hookPayload, ['conversationId', 'conversation_id'])
   const existingWork = state.antigravityChildWorkByPaneKey.get(paneKey)
-  const lastStatus = state.lastStatusByPaneKey.get(paneKey)
   if (eventName === ANTIGRAVITY_TUI_CONVERSATION_EVENT) {
-    const agentState = readFirstString(hookPayload, ['agent_state', 'agentState'])
-    if (
-      agentState !== 'idle' ||
-      !isAntigravityConversationUuid(conversationId) ||
-      (lastStatus?.source === 'antigravity' && lastStatus.providerSession?.id === conversationId)
-    ) {
-      return null
-    }
-    state.antigravityChildWorkByPaneKey.delete(paneKey)
-    state.lastPromptByPaneKey.delete(paneKey)
-    return normalizeAgentStatusPayload({
-      agentType: 'antigravity',
-      state: 'done',
-      prompt: '',
-      sessionBoundary: true
-    })
+    return normalizeAntigravityTuiConversation(state, paneKey, hookPayload, conversationId)
   }
+  const lastStatus = state.lastStatusByPaneKey.get(paneKey)
   const rosterReads = prefetchedAntigravityTerminalRoster(paneKey)
   const knownRootId =
     (!existingWork?.subagentParentProvisional ? existingWork?.subagentParent : undefined) ??
@@ -269,7 +250,7 @@ export function normalizeAntigravityEvent(
       ? lastStatus.payload.mainAgent
       : undefined
   const stateName =
-    eventName === 'PreToolUse' && isAntigravityFeedbackTool(toolName)
+    eventName === 'PreToolUse' && (toolName === 'ask_question' || toolName === 'ask_permission')
       ? 'waiting'
       : eventName === 'Stop'
         ? stopContinuesRun

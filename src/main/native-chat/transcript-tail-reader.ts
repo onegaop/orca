@@ -1,3 +1,7 @@
+import type {
+  TranscriptTailLineObserver,
+  TranscriptTailResult
+} from './transcript-streaming/transcript-tail-result'
 import { readOpenCodeNativeChatTranscriptTail } from './transcript-history/opencode/transcript-opencode'
 import { isENOENT } from '../filesystem/local-file-io/filesystem-path-containment'
 import type { AgentType } from '../../shared/agent-status/contracts/agent-status-types'
@@ -45,23 +49,8 @@ export async function readNativeChatTranscriptTailFile<L = NativeChatTurnLifecyc
   signal?: AbortSignal,
   onConsumedBoundary?: (boundary: Buffer) => void,
   sourceOrder = false,
-  onDecodedLine?: (
-    line: string,
-    fallbackId: string,
-    offset: number,
-    message: NativeChatMessage | null
-  ) => void
-): Promise<{
-  messages: NativeChatMessage[]
-  lifecycle?: L
-  messageOffsets?: number[]
-  consumedTo: number
-  hasMore: boolean
-  beforeOffset: number
-  latestTimestamp?: number
-  malformedRecordCount?: number
-  oversizedRecordCount?: number
-}> {
+  onDecodedLine?: TranscriptTailLineObserver
+): Promise<TranscriptTailResult<L>> {
   signal?.throwIfAborted()
   if (isZstdTranscriptPath(filePath)) {
     return readZstdNativeChatTranscriptTailFile(filePath, limit, decode, {
