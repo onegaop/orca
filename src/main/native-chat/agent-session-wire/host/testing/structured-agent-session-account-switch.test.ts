@@ -357,6 +357,8 @@ it('keeps the agent when the journal moves under its work read, without holding 
   const chat = await idleClaudeChat()
   const idle = chat.child()
   const journal = chat.journal()
+  // Drain the prior turn's activity read so it cannot consume this account-switch race.
+  await chat.rig.host.collaboratorsForTests().sessions.get(SESSION)?.activityRead
   // Every early child-work read sees the journal move under it, as provider output streaming in does.
   let moving = 20
   const work = journal.reads.work

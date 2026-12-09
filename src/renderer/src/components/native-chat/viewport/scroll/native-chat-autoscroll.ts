@@ -4,7 +4,7 @@ export type ScrollGeometry = {
   clientHeight: number
 }
 
-export function geometryOf(element: HTMLElement): ScrollGeometry {
+export function geometryOf(element: Element): ScrollGeometry {
   return {
     scrollTop: element.scrollTop,
     scrollHeight: element.scrollHeight,

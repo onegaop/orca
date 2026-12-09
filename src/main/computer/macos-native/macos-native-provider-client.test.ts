@@ -45,7 +45,7 @@ async function connectToClosedPeer(): Promise<StartedMacOSProviderSocket> {
     socket.destroy()
     rmSync(socketDirectory, { recursive: true, force: true })
   })
-  return { socket, socketDirectory, socketPath, socketToken: 'token' }
+  return { socket, socketToken: 'token' }
 }
 
 // Unix domain socket paths are POSIX-only; the client itself is macOS-only.
