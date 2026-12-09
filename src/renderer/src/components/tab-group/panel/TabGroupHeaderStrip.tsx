@@ -30,6 +30,7 @@ type TabGroupHeaderStripProps = {
   hostChrome: TabGroupHostChrome
   touchesTopRight: boolean
   isTopEdge?: boolean
+  isShellTopStrip?: boolean
   /** Overrides the right titlebar reserve for hosts that draw their own window chrome. */
   reserveClosedExplorerToggleSpace: boolean
   reserveCollapsedSidebarHeaderSpace: boolean
@@ -52,6 +53,7 @@ export function TabGroupHeaderStrip({
   hostChrome,
   touchesTopRight,
   isTopEdge = true,
+  isShellTopStrip = false,
   reserveClosedExplorerToggleSpace,
   reserveCollapsedSidebarHeaderSpace,
   hoveredTabInsertion
@@ -206,6 +208,7 @@ export function TabGroupHeaderStrip({
       className={`flex shrink-0 items-stretch border-b border-sidebar-border ${isTopEdge ? 'h-(--app-header-height)' : 'h-(--split-tab-strip-height)'}${hostChrome.kind === 'floating-panel' ? ' cursor-grab select-none active:cursor-grabbing' : ''}`}
       data-tab-group-strip-id={groupId}
       data-vertical-top-strip={orientation === 'vertical' && isTopEdge ? '' : undefined}
+      data-shell-top-strip={isShellTopStrip ? '' : undefined}
       data-worktree-id={worktreeId}
       onPointerDownCapture={holdTabStripPointerGesture}
     >

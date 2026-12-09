@@ -1,3 +1,5 @@
+import { isUnfocusedGridViewMember as isUnfocusedGridMember } from '@/lib/workspace/grid-view/workspace-grid-view-membership'
+import { useAppStore } from '@/store/index'
 import type { MutableRefObject } from 'react'
 import type { editor } from 'monaco-editor'
 import {
@@ -6,6 +8,24 @@ import {
   scrollTopCache,
   setWithLRU
 } from '@/components/editor/model-lifetime/retention/editor-view-state-cache'
+
+export function restoredMonacoFocusGuard(
+  hasExplicitReveal: boolean,
+  worktreeId: string | undefined
+): () => boolean {
+  return () => {
+    if (hasExplicitReveal) {
+      return false
+    }
+    // Restoring an unfocused, interactive grid cell must not steal focus.
+    const state = useAppStore.getState()
+    return !isUnfocusedGridMember(
+      state.workspaceGridViewMemberIds,
+      state.activeWorktreeId,
+      worktreeId
+    )
+  }
+}
 
 type MonacoViewStateTrackingParams = {
   editorInstance: editor.IStandaloneCodeEditor

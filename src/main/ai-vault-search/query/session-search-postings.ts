@@ -67,10 +67,12 @@ export class SessionSearchPostings {
         return
       }
 
-      const statement = this.db.prepare(`SELECT rowid ${from} ORDER BY rowid DESC`)
-      const message = this.db.prepare(
-        `SELECT m.id AS rowid, m.session_row_id, m.role, m.ts FROM messages m
-         JOIN sessions s ON s.id = m.session_row_id WHERE m.id = ? AND m.role != 'tool'`
+      const statement = this.db.prepare(
+        `SELECT messages_fts.rowid, s.id AS session_row_id, m.role, m.ts FROM messages_fts
+         LEFT JOIN messages m ON m.id = messages_fts.rowid AND m.role != 'tool'
+         LEFT JOIN sessions s ON s.id = m.session_row_id
+         WHERE messages_fts MATCH ?${bound.length ? ' AND messages_fts.rowid < CAST(? AS INTEGER)' : ''}
+         ORDER BY messages_fts.rowid DESC`
       )
       for (const posting of statement.iterate(expression, ...bound)) {
         if (!this.examinePosting()) {
@@ -85,8 +87,8 @@ export class SessionSearchPostings {
           continue
         }
         scopedPosting = scoped?.next()
-        const row = message.get(window.after)
-        if (!row || !this.acceptsSession(Number(row.session_row_id))) {
+        const row = posting
+        if (row.session_row_id == null || !this.acceptsSession(Number(row.session_row_id))) {
           continue
         }
         const match: MessageRow = {

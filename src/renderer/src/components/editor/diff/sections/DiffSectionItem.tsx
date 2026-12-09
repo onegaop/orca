@@ -17,6 +17,7 @@ import { useDiffSectionLayoutMetrics } from './useDiffSectionLayoutMetrics'
 import { getLiveDiffSectionRenderLimit } from './diff-section-live-render-limit'
 import { useDiffSectionFallbackCleanup } from './useDiffSectionFallbackCleanup'
 import { submitDiffSectionComment } from './diff-section-comment-submit'
+import { isEditableDiffSection } from './diff-section-types'
 import type { DiffSectionItemProps } from './diff-section-item-props'
 import { PierreDiffSurface } from '@/components/editor/pierre-diff/PierreDiffSurface'
 import type { PierreDiffInput } from '@/components/editor/pierre-diff/pierre-diff-metadata'
@@ -74,7 +75,7 @@ export function DiffSectionItem({
     () => (allDiffComments ?? []).filter((c) => c.filePath === section.path && isDiffComment(c)),
     [allDiffComments, section.path]
   )
-  const isEditable = section.area === 'unstaged'
+  const isEditable = isEditableDiffSection(section)
   const language = detectLanguage(section.path)
   const lang = usePierreDiffLanguage(section.path, language)
   const hasLineCommentAction = Boolean(commentOwner || onAddLineComment)

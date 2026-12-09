@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { OnMount } from '@monaco-editor/react'
 import { useAppStore } from '@/store/index'
 import { registerFileSearchSelectedTextProvider } from '@/lib/files/search/file-search-selection'
-import { isUnfocusedGridViewMember as isUnfocusedGridMember } from '@/lib/workspace/grid-view/workspace-grid-view-membership'
 import { syncContentOnMount } from '../model-lifetime/buffer-text/monaco-content-sync'
 import { toEditorModelUri } from '../model-lifetime/identity/editor-model-uri'
 import { withProgrammaticContentSync } from '../model-lifetime/buffer-text/monaco-programmatic-sync'
@@ -17,10 +16,12 @@ import { installMonacoEditorInputBindings } from './monaco-editor-input-bindings
 import type { MonacoEditorMountParams } from './monaco-editor-mount-params'
 import {
   installMonacoViewStateTracking,
-  restoreMonacoViewState
+  restoreMonacoViewState,
+  restoredMonacoFocusGuard
 } from './monaco-view-state-persistence'
 import {
   isStaleCachedEditorText,
+  isTabShowingDiskText,
   mayPushTabTextIntoModel,
   requestStaleCacheReload,
   settleStaleCacheReload
@@ -136,7 +137,12 @@ export function useMonacoEditorMount(params: MonacoEditorMountParams): OnMount {
               editorInstance,
               contentRef.current,
               contentSyncModeRef.current,
-              currentContentSnapshot
+              currentContentSnapshot,
+              {
+                diskText:
+                  contentSyncModeRef.current === 'undoable' &&
+                  isTabShowingDiskText(fileIdRef.current)
+              }
             )
           ) {
             lastSyncedContentRef.current = contentRef.current
@@ -259,14 +265,7 @@ export function useMonacoEditorMount(params: MonacoEditorMountParams): OnMount {
         restoreMonacoViewState(
           editorInstance,
           viewStateKey,
-          reveal?.viewStateId && revealMatchesEditor
-            ? () => false
-            : () => {
-                // An unfocused grid cell stays interactive, so restoring its editor must not steal focus.
-                const state = useAppStore.getState()
-                const memberIds = state.workspaceGridViewMemberIds
-                return !isUnfocusedGridMember(memberIds, state.activeWorktreeId, worktreeId)
-              }
+          restoredMonacoFocusGuard(Boolean(reveal?.viewStateId && revealMatchesEditor), worktreeId)
         )
       }
 

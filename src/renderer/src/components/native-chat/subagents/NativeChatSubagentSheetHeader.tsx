@@ -15,9 +15,14 @@ import {
   normalizeSubagentState,
   subagentElapsedTiming
 } from '../../../../../shared/native-chat/transcript/subagents/native-chat-subagent-summary'
-import { subagentRoleLabel } from '../../../../../shared/native-chat/transcript/subagents/native-chat-subagent-entry-detail'
+import {
+  subagentEntryRunsOn,
+  subagentRoleLabel
+} from '../../../../../shared/native-chat/transcript/subagents/native-chat-subagent-entry-detail'
 import type { NativeChatSubagentEntry } from '../../../../../shared/native-chat/native-chat-types'
 import type { NativeChatSubagentRow } from '../../../../../shared/native-chat/transcript/native-chat-transcript-projection'
+import { sayNativeChatSessionOptionTranslated as sayOption } from '../session/options/controls/native-chat-session-option-labels-text'
+import { NativeChatSubagentChip } from './NativeChatSubagentChip'
 import { SubagentElapsed } from './NativeChatSubagentRun'
 import { NativeChatSubagentStatusIcon } from './NativeChatSubagentStatusIcon'
 import {
@@ -62,6 +67,7 @@ export function NativeChatSubagentSheetHeader({
   const state = entry ? normalizeSubagentState(entry.state) : null
   const role = subagentRoleLabel(entry?.agentType)
   const [mountedAt] = useState(() => Date.now())
+  const runsOn = entry ? subagentEntryRunsOn(entry, sayOption) : null
   const { waiting } = controls
   const counting = state === 'working'
   const elapsed = entry ? subagentElapsedTiming(entry, mountedAt) : null
@@ -139,9 +145,9 @@ export function NativeChatSubagentSheetHeader({
               </DropdownMenuContent>
             </DropdownMenu>
             {role ? (
-              <span className="min-w-0 shrink truncate rounded-full border border-border px-1.5 font-sans text-3xs text-chat-foreground-faint @max-[421px]/subagent-sheet:hidden">
+              <NativeChatSubagentChip className="@max-[421px]/subagent-sheet:hidden">
                 {role}
-              </span>
+              </NativeChatSubagentChip>
             ) : null}
             {waiting === agentId ? (
               <span className="shrink-0 rounded-full bg-status-warning px-1.5 text-3xs leading-4 font-medium whitespace-nowrap text-black">
@@ -168,6 +174,9 @@ export function NativeChatSubagentSheetHeader({
                   counting={elapsed.counting}
                 />
               </span>
+            ) : null}
+            {runsOn ? (
+              <span className="@max-[421px]/subagent-sheet:hidden">{` · ${runsOn}`}</span>
             ) : null}
             {typeof entry?.tokens === 'number' ? (
               <span

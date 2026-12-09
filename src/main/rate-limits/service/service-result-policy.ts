@@ -88,9 +88,10 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
       }
     }
 
-    // Unavailability and a rejected or usage-less Codex login clear the prior reading and its provenance.
+    // Unavailability, a signed-out Claude login, and a rejected or usage-less Codex login clear prior windows.
     if (
       fresh.status === 'unavailable' ||
+      (fresh.provider === 'claude' && fresh.usageMetadata?.failureKind === 'missing-credentials') ||
       isCodexUsageSignInRequired(fresh) ||
       isCodexUsageUnavailable(fresh)
     ) {
@@ -105,6 +106,7 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
     // Only these lapsed tokens renew themselves when their CLI next runs; others may be a real expiry.
     const staleThresholdMs =
       failureKind === 'rate-limited' ||
+      (fresh.provider === 'kimi' && failureKind === 'delegated-refresh-required') ||
       isClaudeUsageWaitingForClaude(fresh) ||
       isCodexUsageWaitingForCodex(fresh)
         ? LONG_STALE_THRESHOLD_MS

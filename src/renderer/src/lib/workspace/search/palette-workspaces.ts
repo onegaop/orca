@@ -1,4 +1,6 @@
 import { resolveQualifiedIndexedFolderWorkspace } from '@/store/folder-workspaces/folder-workspace-record-index'
+import { withoutUnlistedSessionWorkspaces } from '@/store/terminals/hydration/unlisted-session-workspaces'
+import { getIndexedReposById } from '@/store/repos/repository-catalog-index'
 import type { AppState } from '@/store/types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import { getFolderWorkspaceWorktree } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
@@ -14,7 +16,9 @@ export function buildPaletteWorkspaces({
   worktreesByRepo: Record<string, Worktree[]>
 }): Worktree[] {
   return dedupePaletteWorktrees([
-    ...Object.values(worktreesByRepo).flat(),
+    ...withoutUnlistedSessionWorkspaces(Object.values(worktreesByRepo).flat(), (repoId) =>
+      getIndexedReposById(repos, repoId)
+    ),
     ...folderWorkspaces.map((folder) => {
       const result = resolveQualifiedIndexedFolderWorkspace(
         { folderWorkspaces, repos, projectGroups },

@@ -25,8 +25,8 @@ export function trackNativeChatStructuredStoredText(
   let prepared: Promise<string | null> | undefined
   return {
     prepareAttachments: stagedInput
-      ? (input, isCurrent) => {
-          const preparing = stagedInput.prepare(input, transport)
+      ? (input, isCurrent, controls) => {
+          const preparing = stagedInput.prepare(input, transport, controls)
           // Checked as the upload settles, just before the sender installs this body under the
           // same check: a reservation stopped or dropped meanwhile never sends it.
           prepared = preparing.then(

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type MutableRefObject } from 'react'
 import type { editor } from 'monaco-editor'
 import { syncContentUpdate, type MonacoContentSyncMode } from './monaco-content-sync'
-import { mayPushTabTextIntoModel } from './editor-stale-mount-guard'
+import { isTabShowingDiskText, mayPushTabTextIntoModel } from './editor-stale-mount-guard'
 import {
   shouldIgnoreMonacoContentChange,
   withProgrammaticContentSync
@@ -80,7 +80,10 @@ export function useMonacoContentSyncBridge(params: {
       return
     }
     withProgrammaticContentSync(modelKey, isApplyingProgrammaticContentRef, () => {
-      syncContentUpdate(ed, content, contentSyncModeRef.current)
+      const mode = contentSyncModeRef.current
+      syncContentUpdate(ed, content, mode, {
+        diskText: mode === 'undoable' && fileId !== undefined && isTabShowingDiskText(fileId)
+      })
       lastSyncedContentRef.current = content
     })
   }, [content, contentSyncModeRef, editorRef, fileId, modelKey])

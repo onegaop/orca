@@ -73,6 +73,8 @@ function SplitNode({
         hostChrome={hostChrome}
         isTopEdge={touchesTopEdge && edges.top}
         tabStrip={tabStrip}
+        isShellTopStrip={touchesTopEdge && edges.top && reserveSidebarHeaderSpace}
+        outerEdges={edges}
         markdownAnnotationsEnabled={markdownAnnotationsEnabled}
         touchesTopRight={touchesTopEdge && edges.right}
         reserveClosedExplorerToggleSpace={
