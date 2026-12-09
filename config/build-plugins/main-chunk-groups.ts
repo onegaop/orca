@@ -209,7 +209,11 @@ export function createMainChunkGrouping(): MainChunkGrouping {
             zodLightWorkerIds.has(id) ||
             zodIsolatedWorkerIds.has(id))
         ) {
-          chunkNameByModuleId.set(id, `${UNPACKED_CHUNK_PREFIX}worker-shared`)
+          // YAML is needed by the theme parser, not by other workers that share filesystem helpers.
+          const sharedWorkerChunk = normalizedId.includes('/node_modules/yaml/')
+            ? 'worker-shared'
+            : 'worker-daemon'
+          chunkNameByModuleId.set(id, `${UNPACKED_CHUNK_PREFIX}${sharedWorkerChunk}`)
         } else if (sessionScannerIds.has(id)) {
           chunkNameByModuleId.set(
             id,
