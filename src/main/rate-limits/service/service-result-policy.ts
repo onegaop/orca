@@ -10,6 +10,7 @@ import {
   isCodexUsageWaitingForCodex
 } from '../../../shared/agent-usage/status-copy/usage-waiting-for-cli'
 import { RateLimitServiceFetchControl } from './service-fetch-control'
+import { isClaudeNonSubscriptionUsage } from '../providers/claude/claude-usage-result'
 import type { CopilotUsageHost } from './service-copilot-usage-fetch'
 import { hasUsageWindows, withoutResetWindows } from './service-usage-windows'
 import {
@@ -88,12 +89,13 @@ export abstract class RateLimitServiceResultPolicy extends RateLimitServiceFetch
       }
     }
 
-    // Unavailability, a signed-out Claude login, and a rejected or usage-less Codex login clear prior windows.
+    // Unavailability, a signed-out or API-key Claude setup, and a rejected or usage-less Codex login clear prior windows.
     if (
       fresh.status === 'unavailable' ||
       (fresh.provider === 'claude' && fresh.usageMetadata?.failureKind === 'missing-credentials') ||
       isCodexUsageSignInRequired(fresh) ||
-      isCodexUsageUnavailable(fresh)
+      isCodexUsageUnavailable(fresh) ||
+      isClaudeNonSubscriptionUsage(fresh)
     ) {
       return fresh
     }

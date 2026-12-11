@@ -7,6 +7,7 @@ import type {
   MobileBotChatLineFacts,
   MobileBotChatPagingFacts,
   MobileBotChatRowFacts,
+  MobileBotAvatarSource,
   MobileBotGroupRowFacts,
   MobileBotRowFacts,
   MobileBotSquadRowFacts
@@ -73,6 +74,14 @@ export type WorktreeRowView = WorktreeHostContextView & {
   botsShowMore?: { hidden: number }
   /** Collapsible Squad header row in the Bots list. */
   botSquad?: MobileBotSquadRowFacts
+  /** The Bots list's one Paused header after its active bots, drawn over the first paused bot's home row. */
+  botsPaused?: {
+    count: number
+    open: boolean
+    faces: readonly { id: string; avatar: MobileBotAvatarSource }[]
+    /** Each paused bot's Needs you facts, which the folded header adds up. */
+    needs: readonly NonNullable<Section['botPreview']>[number]['needs'][]
+  }
   /** A bot worker's workspace under its chat, drawn as one line. */
   botChatLine?: MobileBotChatLineFacts
   /** Drawn faded, as a paused bot and its workspaces are. */

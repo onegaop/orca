@@ -25,6 +25,7 @@
   "dependencies": {
     "@expo/ui": "~58.0.29",
     "@formatjs/intl-pluralrules": "6.3.16",
+    "@hugeicons/core-free-icons": "4.4.0",
     "@noble/hashes": "1.8.0",
     "@orca/expo-two-way-audio": "file:./packages/expo-two-way-audio",
     "@react-native-async-storage/async-storage": "^2.2.0",
@@ -64,6 +65,7 @@
     "i18next": "26.7.2",
     "katex": "0.18.10",
     "lowlight": "^3.3.0",
+    "lucide-react-native": "^1.14.0",
     "markdown-it": "^14.3.3",
     "markdown-it-cjk-friendly": "^2.0.3",
     "markdown-it-footnote": "^4.0.0",

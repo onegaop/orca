@@ -26,7 +26,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { TAB_LABEL_WIDTH_CLASSES } from '../strip/tab-width-rules'
 import { useTabStripSlotProps } from '../strip/use-tab-strip-slot-props'
 import { useTabStripOrientation } from '../strip/tab-strip-orientation'
-import { useTabStripPointerActivation } from '../strip/tab-strip-pointer-activation'
+import { useTabStripActivation } from '../strip/tab-strip-activation'
 import { useTabContextMenuOpening } from '../strip/tab-context-menu-opening'
 import { AgentStateAccent } from '@/components/agent/status/AgentStateAccent'
 import { TabLeadingIcon, type TabLeadingIconSpec } from '../strip/TabLeadingIcon'
@@ -183,8 +183,8 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
   const handleActivate = useCallback(() => {
     onActivate(tab.id)
   }, [onActivate, tab.id])
-  // Why: defer activation to pointer-up so a drag doesn't switch tabs or steal focus mid-gesture (tab-strip-pointer-activation).
-  const { onPointerDown, retirePendingActivation } = useTabStripPointerActivation({
+  // Why: defer activation to pointer-up so a drag doesn't switch tabs or steal focus mid-gesture (tab-strip-activation).
+  const { onPointerDown, retirePendingActivation, onKeyDown } = useTabStripActivation({
     onActivate: handleActivate,
     disabled: isEditing
   })
@@ -218,6 +218,7 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
         e.stopPropagation()
         handleRenameOpen()
       }}
+      onKeyDown={onKeyDown}
       onPointerDown={(e) => {
         onPointerDown(
           e,

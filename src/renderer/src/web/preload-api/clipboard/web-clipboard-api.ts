@@ -151,7 +151,12 @@ export async function writeWebClipboardImage(dataUrl: string): Promise<void> {
 
 export async function saveClipboardImageAsTempFileInRuntime(
   contentBase64: string,
-  args?: { connectionId?: string | null; runtimeEnvironmentId?: string | null }
+  args?: {
+    connectionId?: string | null
+    runtimeEnvironmentId?: string | null
+    /** The name the server saves it under; a server that predates names names it itself. */
+    fileName?: string
+  }
 ): Promise<string> {
   if (contentBase64.length > CLIPBOARD_IMAGE_MAX_BASE64_CHARS) {
     throw new Error(CLIPBOARD_IMAGE_TOO_LARGE_ERROR)
@@ -159,7 +164,11 @@ export async function saveClipboardImageAsTempFileInRuntime(
   const connectionId = args?.connectionId ?? null
   const startResponse = await callRuntimeEnvelope<ClipboardImageUploadSlot>(
     'clipboard.startImageUpload',
-    { expectedBase64Length: contentBase64.length, connectionId },
+    {
+      expectedBase64Length: contentBase64.length,
+      connectionId,
+      ...(args?.fileName ? { fileName: args.fileName } : {})
+    },
     CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS
   )
   if (!startResponse.ok) {
@@ -216,6 +225,8 @@ export async function saveWebClipboardImageAsTempFile(args?: {
   forStructuredChat?: boolean
   eventImage?: Blob
   png?: Uint8Array
+  /** The name `png` (an image Orca drew) is saved under, as on desktop. */
+  fileName?: string
 }) {
   if (!requireActiveEnvironmentOrNull()) {
     return null
@@ -231,13 +242,16 @@ export async function saveWebClipboardImageAsTempFile(args?: {
   if (!rawPngBlob) {
     return null
   }
+  // Only an image Orca drew keeps a name; a clipboard picture is named like any paste.
+  const named =
+    args?.png && args.fileName && /\.png$/i.test(args.fileName) ? args.fileName : undefined
   const pngBlob =
     rawPngBlob instanceof File
       ? new Blob([await rawPngBlob.arrayBuffer()], { type: 'image/png' })
       : rawPngBlob
   if (args?.forNativeChatDraft && args.forStructuredChat && !args.agentSessionAttachment) {
     return holdBrowserAttachmentFiles([
-      new File([pngBlob], agentSessionPastedImageName(Date.now(), createBrowserUuid()), {
+      new File([pngBlob], named ?? agentSessionPastedImageName(Date.now(), createBrowserUuid()), {
         type: 'image/png'
       })
     ])[0]
@@ -251,11 +265,15 @@ export async function saveWebClipboardImageAsTempFile(args?: {
       args.runtimeEnvironmentId,
       args.agentSessionAttachment.expectedEnvironmentPairingRevision
     )
-    const storedPath = await saveClipboardImageAsWebAgentSessionAttachment(contentBase64, {
-      ...args.agentSessionAttachment,
-      expectedEnvironmentPairingRevision: pairingRevision,
-      environmentId: args.runtimeEnvironmentId
-    })
+    const storedPath = await saveClipboardImageAsWebAgentSessionAttachment(
+      contentBase64,
+      {
+        ...args.agentSessionAttachment,
+        expectedEnvironmentPairingRevision: pairingRevision,
+        environmentId: args.runtimeEnvironmentId
+      },
+      named
+    )
     if (pairingRevision !== undefined) {
       seedCommittedAttachmentImageBlob({
         storedPath,
@@ -266,5 +284,5 @@ export async function saveWebClipboardImageAsTempFile(args?: {
     }
     return storedPath
   }
-  return saveClipboardImageAsTempFileInRuntime(contentBase64, args)
+  return saveClipboardImageAsTempFileInRuntime(contentBase64, { ...args, fileName: named })
 }

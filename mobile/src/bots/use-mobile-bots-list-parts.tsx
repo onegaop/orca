@@ -1,16 +1,19 @@
-import type { ReactElement, RefObject } from 'react'
+import { useCallback, type ReactElement, type RefObject } from 'react'
 import type { HostInstance } from 'react-native'
 import type { HostScreenController } from '../host-screen/use-host-screen-controller'
 import type {
   Section,
+  WorkspaceListItem,
   Worktree,
   WorktreeRowView
 } from '../worktree/workspace-list/workspace-list-types'
 import {
   MobileBotsListEnd,
+  MobileBotsPausedHeader,
   MobileBotsSectionHeader,
   MobileBotsShowMore
 } from './MobileBotsSectionHeader'
+import { HOST_BOTS_PAUSED_OPEN_KEY, toggleHostBotListOpen } from './host-bot-list-opens-store'
 import { setHostBotsShownAll } from './host-bots-shown-all-store'
 import { MobileBotGroupRow } from './MobileBotHomeRow'
 import { MobileBotSquadRow } from './MobileBotSquadRow'
@@ -29,7 +32,8 @@ export function isBotsListRow(view: WorktreeRowView | undefined): boolean {
       view.botChat ||
       view.botChatPaging ||
       view.botsShowMore ||
-      view.botSquad)
+      view.botSquad ||
+      view.botsPaused)
   )
 }
 
@@ -37,6 +41,15 @@ export function isBotsListRow(view: WorktreeRowView | undefined): boolean {
 export function useMobileBotsListParts(controller: HostScreenController) {
   const groupEditor = useMobileBotGroupEditor(controller)
   const { newBot, hostId } = controller
+  /** Opens or folds a bot's chats on this phone alone. */
+  const toggleBot = useCallback(
+    ({ view }: WorkspaceListItem) => {
+      if (hostId && view.lineageGroupKey) {
+        toggleHostBotListOpen(hostId, view.lineageGroupKey)
+      }
+    },
+    [hostId]
+  )
   /** The Bots header for its section; null for every other section. */
   const header = (
     section: Section,
@@ -100,6 +113,14 @@ export function useMobileBotsListParts(controller: HostScreenController) {
         />
       )
     }
+    if (view.botsPaused) {
+      return (
+        <MobileBotsPausedHeader
+          facts={view.botsPaused}
+          onToggle={() => hostId && toggleHostBotListOpen(hostId, HOST_BOTS_PAUSED_OPEN_KEY)}
+        />
+      )
+    }
     if (view.botChatPaging) {
       return <MobileBotChatPaging facts={view.botChatPaging} dimmed={view.dimmed === true} />
     }
@@ -125,5 +146,5 @@ export function useMobileBotsListParts(controller: HostScreenController) {
       />
     ) : null
   }
-  return { header, footer, groupRow, sheets: groupEditor.sheets }
+  return { header, footer, groupRow, toggleBot, sheets: groupEditor.sheets }
 }

@@ -4,6 +4,7 @@ import { WorkspacePaneOverlayLayers } from '@/components/terminal/workbench/Work
 import { isTerminalImeInputContextRefreshing } from '@/components/terminal-pane/input/ime/terminal-ime-input-context-refresh'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import { FloatingTerminalEmptyState } from './FloatingTerminalEmptyState'
+import { FloatingTerminalEmptyTabBar } from './FloatingTerminalEmptyTabBar'
 import { renderFloatingTerminalOrchestrationCard } from './orchestration/FloatingTerminalOrchestrationCard'
 import { FloatingTerminalOrchestrationDialog } from './orchestration/FloatingTerminalOrchestrationDialog'
 import { FloatingTerminalResizeHandles } from './geometry/FloatingTerminalResizeHandles'
@@ -126,9 +127,14 @@ export function renderFloatingTerminalPanelSurface(
           >
             {!hasVisibleFloatingTabs && (
               <div
-                className="flex h-(--app-header-height) shrink-0 justify-end bg-app-canvas"
+                className="flex h-(--app-header-height) shrink-0 cursor-grab items-stretch bg-app-canvas active:cursor-grabbing"
+                data-floating-terminal-drag-handle
                 data-floating-terminal-shortcut-surface
               >
+                {/* Like the group strips, mount the strip only while the panel shows. */}
+                <div className="min-w-0 flex-1">
+                  {open ? <FloatingTerminalEmptyTabBar /> : null}
+                </div>
                 {panelControls}
               </div>
             )}

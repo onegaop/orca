@@ -36,6 +36,8 @@ export type AcpStructuredLaunch = StructuredAgentCommand &
     orcaMcpServerNames?: readonly string[]
     /** Whether this launch runs in a bot home (tracks Antigravity MCP scope even when empty). */
     botScopedMcp?: true
+    /** Non-bot host MCP config and its directory are confirmed absent. */
+    hostMcpConfigAbsent?: true
     /** Carries grants that end with this app (a bot's tool-relay token), so it can't outlive it. */
     appBoundGrants?: true
     /** `mcpServerSetKey` of the servers Orca delivered, not the agent's own (its config's). */
@@ -57,6 +59,8 @@ export type AcpStructuredLaunch = StructuredAgentCommand &
       sessionId: string
       key: string
       cursor?: string
+      /** The provider handle was adopted from external history. */
+      adopted?: true
       /** True when the chat journal durably recorded this provider session as poisoned. */
       poisoned?: boolean
       /** A chat-created session with no exchanged turn may never have been saved. */

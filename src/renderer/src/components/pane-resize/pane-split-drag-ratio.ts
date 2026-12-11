@@ -61,3 +61,8 @@ export function getDraggedSplitRatio({
   const max = Math.max(startRatio, Math.min(MAX_SPLIT_RATIO, 1 - secondPaneMinPx / availablePx))
   return Math.min(max, Math.max(min, ratio))
 }
+
+/** Highest first-pane share that paints when the second pane keeps `secondPaneMinWidth` px of `availablePx`. */
+export function getSecondPaneMinRatioCap(secondPaneMinWidth: number, availablePx: number): number {
+  return Math.max(MIN_SPLIT_RATIO, 1 - secondPaneMinWidth / availablePx)
+}

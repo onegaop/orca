@@ -22,16 +22,14 @@ import {
 } from '../../../shared/agent-session/failures/agent-session-failure'
 import { agentJournalSubmissionKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { codexBrowserCompletionTitle } from '../../../shared/agent-session/journal/codex-browser-completion'
+import { antigravityUserDisplayText } from '../../../shared/agent-session/view/messages/antigravity-orca-context-prefix'
 import type { JournalSqlStatusContext } from './journal-sql-status-context'
 import {
   compareJournalStatusPositions,
   type JournalStatusItem,
   type JournalStatusPosition
 } from './journal-status-items'
-import {
-  extendTaskTeardown,
-  type TaskTeardownSuffix
-} from '../../../shared/agent-session/requests/turn-reply-task-teardown'
+import { markerFollowsWork } from './journal-sql-status-task-teardown'
 
 export type JournalRequestStatus = {
   hasRequest: boolean
@@ -83,7 +81,17 @@ export function readJournalSqlRequestStatus(
   if (!hasRequest) {
     return { hasRequest: false, latestPrompt: '', latestRequest: null }
   }
-  const prompt = selects({ kind: 'prompt' })[Symbol.iterator]().next().value?.item
+  const firstPrompt = selects({ kind: 'prompt' })[Symbol.iterator]().next().value
+  let prompt = firstPrompt?.item
+  if (prompt && antigravityUserDisplayText(prompt) === null) {
+    prompt = undefined
+    for (const row of selects({ kind: 'users', before: firstPrompt.position })) {
+      if (antigravityUserDisplayText(row.item) !== null) {
+        prompt = row.item
+        break
+      }
+    }
+  }
   const floor = selects({ kind: 'clear' })[Symbol.iterator]().next().value?.item.sequence ?? 0
   const bodyOf = (id: string) => {
     const item = state.displayed(id)
@@ -138,7 +146,14 @@ export function readJournalSqlRequestStatus(
     ) {
       continue
     }
-    assistant = latestStructuredAgentSessionAssistantMessage([item], bodyOf)
+    if (item.body.kind === 'message' && item.body.role === 'user') {
+      break
+    }
+    const prose = latestStructuredAgentSessionAssistantMessage([item], bodyOf)
+    if (!prose.trim()) {
+      continue
+    }
+    assistant = prose
     assistantRow = row
     break
   }
@@ -253,18 +268,6 @@ export function readJournalSqlRequestStatus(
     ...(lastAssistantMessagePreview !== undefined ? { lastAssistantMessagePreview } : {}),
     ...(quietAnswer ? { quietAnswer: true as const } : {})
   }
-}
-
-/** Completed task teardown can follow an answer without turning it into commentary. */
-function markerFollowsWork(tools: Iterable<JournalStatusItem>): boolean {
-  let suffix: TaskTeardownSuffix | undefined
-  for (const { item } of tools) {
-    suffix = item.body.kind === 'tool-call' ? extendTaskTeardown(suffix, item.body) : undefined
-    if (!suffix) {
-      return true
-    }
-  }
-  return suffix?.kind === 'lookup'
 }
 
 /** Why the settled latest request failed: a refused send's rejection, else the newest failure status

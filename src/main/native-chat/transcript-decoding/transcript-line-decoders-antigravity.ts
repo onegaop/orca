@@ -1,3 +1,14 @@
+import {
+  SYSTEM_MESSAGE_SUFFIX,
+  USER_REQUEST_OPENER,
+  unwrapAntigravityUserText
+} from './antigravity-transcript-user-text'
+export {
+  extractFirstCloserAntigravityUserRequest,
+  oversizedRawAntigravityUserMessage,
+  rawAntigravityTranscriptText,
+  unwrapAntigravityUserText
+} from './antigravity-transcript-user-text'
 import { fileURLToPath } from 'node:url'
 import type { AgentSessionTokenUsage } from '../../../shared/agent-session/conversation-context/agent-session-context-usage'
 import { NATIVE_CHAT_NOTICE_COPY } from '../../../shared/native-chat/transcript/notices/native-chat-notice'
@@ -12,11 +23,6 @@ import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 import { toolResultOutput } from './transcript-record-blocks'
-
-const USER_REQUEST_OPENER = '<USER_REQUEST>'
-const USER_REQUEST_CLOSER = '</USER_REQUEST>'
-const SYSTEM_MESSAGE_SUFFIX =
-  /\n*The following is a <SYSTEM_MESSAGE> not actually sent by the user[\s\S]*$/
 
 export function decodeAntigravityTranscriptLine(
   line: string,
@@ -243,25 +249,6 @@ export function isAntigravityCompactionSummary(content: string): boolean {
   return (
     (content.includes('<CONTEXT_SUMMARY>') || content.includes('# Resuming from a compaction')) &&
     !content.includes(USER_REQUEST_OPENER)
-  )
-}
-
-export function unwrapAntigravityUserText(content: string): string | null {
-  if (!content.trim()) {
-    return null
-  }
-  const start = content.indexOf(USER_REQUEST_OPENER)
-  const bodyStart = start + USER_REQUEST_OPENER.length
-  const end = start === -1 ? -1 : content.indexOf(USER_REQUEST_CLOSER, bodyStart)
-  const body = start === -1 ? content : content.slice(bodyStart, end === -1 ? undefined : end)
-  return (
-    body
-      .replace(SYSTEM_MESSAGE_SUFFIX, '')
-      .replace(
-        /<(?:ADDITIONAL_METADATA|USER_SETTINGS_CHANGE|SYSTEM_MESSAGE)>[\s\S]*?(?:<\/(?:ADDITIONAL_METADATA|USER_SETTINGS_CHANGE|SYSTEM_MESSAGE)>|$)/g,
-        ''
-      )
-      .trim() || null
   )
 }
 

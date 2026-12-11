@@ -24,4 +24,6 @@ export type NativeChatMediaViewerProps = {
   onPrevious?: (() => void) | null
   position?: { index: number; count: number }
   onNext?: (() => void) | null
+  kind?: 'image' | 'video'
+  onOpenInEditor?: () => void
 }

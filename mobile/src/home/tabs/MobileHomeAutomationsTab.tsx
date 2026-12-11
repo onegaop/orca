@@ -1,5 +1,5 @@
 import { CalendarClock } from '../../components/icons/app-icons'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Animated as ScrollAnimated, View } from 'react-native'
 import Animated, { FadeIn } from 'react-native-reanimated'
 import { toAutomationOwnerPrecondition } from '../../../../src/shared/automations/ownership/automation-owner-precondition'
@@ -19,6 +19,7 @@ import type { ScreenHeaderAction } from '../../components/nav-bar/ScreenHeader'
 import { hostPickerOptions } from '../../host-catalog/selection/use-connected-host-picker'
 import { useNow } from '../../hooks/use-now'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { useResponsiveLayout } from '../../layout/responsive-layout'
 import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { spacing } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
@@ -55,12 +56,17 @@ export function MobileHomeAutomationsTab(props: {
 }) {
   const t = useMobileTranslation()
   const styles = useThemedStyles(stylesSheet)
+  const { isWideLayout, contentMaxWidth } = useResponsiveLayout()
   const { host, pick } = useHomeTabHost(props.hosts, props.connectedHosts)
   const hostId = host?.id ?? null
-  const { onHostChange } = props
+  const { onHostChange, onOpenAutomations } = props
   useEffect(() => {
     onHostChange(hostId)
   }, [hostId, onHostChange])
+  const openAutomations = useCallback(
+    () => (hostId ? onOpenAutomations(hostId) : undefined),
+    [hostId, onOpenAutomations]
+  )
   const tabTitle = useMobileHomeTabTitle()
   const title = t('home.tabs.automations', 'Automations')
   const hostTitle = useHostDisplay(host).title
@@ -86,7 +92,10 @@ export function MobileHomeAutomationsTab(props: {
       />
       <ScrollAnimated.ScrollView
         {...tabTitle.scrollProps}
-        contentContainerStyle={{ paddingBottom: props.bottomInset }}
+        contentContainerStyle={[
+          { paddingBottom: props.bottomInset },
+          isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <MobileHomeTabTitle title={title} tabTitle={tabTitle} computer={host ? computer : null} />
@@ -97,7 +106,7 @@ export function MobileHomeAutomationsTab(props: {
               active={props.active !== false}
               host={host}
               state={props.hostStates[host.id]}
-              onOpen={() => props.onOpenAutomations(host.id)}
+              onOpen={openAutomations}
             />
           ) : (
             <AutomationsEmpty
@@ -194,7 +203,7 @@ function HostAutomations(props: {
               project={projectName(row.automation)}
               enabled={enabled.valueOf(row)}
               disabled={!catalog.connected}
-              onToggle={(value) => void enabled.toggle(row, value)}
+              onToggle={enabled.toggle}
               onOpen={props.onOpen}
             />
           </Fragment>
@@ -277,10 +286,17 @@ function useOptimisticEnabled(catalog: AutomationCatalog) {
       )
     }
   }
+  const toggleRef = useRef(toggle)
+  useLayoutEffect(() => {
+    toggleRef.current = toggle
+  })
+  const stableToggle = useCallback((row: MobileAutomationRow, value: boolean) => {
+    void toggleRef.current(row, value)
+  }, [])
   return {
     valueOf: (row: MobileAutomationRow) =>
       requested.get(row.automation.id) ?? row.automation.enabled,
-    toggle
+    toggle: stableToggle
   }
 }
 

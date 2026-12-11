@@ -31,7 +31,7 @@ import { TAB_LABEL_WIDTH_CLASSES } from '../strip/tab-width-rules'
 import { useTabStripSlotProps } from '../strip/use-tab-strip-slot-props'
 import { useTabStripDragAttributes, useTabStripOrientation } from '../strip/tab-strip-orientation'
 import { EditorFileTabStatusSlot } from './EditorFileTabCloseButton'
-import { useTabStripPointerActivation } from '../strip/tab-strip-pointer-activation'
+import { useTabStripActivation } from '../strip/tab-strip-activation'
 import { useTabContextMenuOpening } from '../strip/tab-context-menu-opening'
 import { editorTabDocumentFolderAccess } from '@/lib/files/access/local-file-access'
 import { useTabCustomEditor } from '@/store/plugins/file-editors/plugin-custom-editors'
@@ -200,7 +200,7 @@ export default function EditorFileTab(props: EditorFileTabProps): React.JSX.Elem
   }, [menuOpen])
 
   const dragListeners = isRenaming ? undefined : listeners
-  const { onPointerDown, retirePendingActivation } = useTabStripPointerActivation({
+  const { onPointerDown, retirePendingActivation, onKeyDown } = useTabStripActivation({
     onActivate,
     disabled: isRenaming
   })
@@ -219,6 +219,7 @@ export default function EditorFileTab(props: EditorFileTabProps): React.JSX.Elem
       {...dragListeners}
       className={`w-full group relative flex items-center text-xs cursor-pointer select-none ${getDropIndicatorClasses(dropIndicator ?? null, orientation)} ${getTabRootStateClasses(isActive, orientation)}`}
       style={tabStatusVariables}
+      onKeyDown={onKeyDown}
       onPointerDown={(e) => {
         onPointerDown(
           e,

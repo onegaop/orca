@@ -32,7 +32,10 @@ const SCOPE = 'agent-session:approval'
 const NOTES: NativeChatMediaNote[] = [
   { id: 'n1', number: 1, text: 'look here', mark: { kind: 'pin', x: 0.5, y: 0.5 } }
 ]
-const LOADED = { size: { width: 10, height: 10 }, image: new Image() }
+const LOADED = {
+  size: { width: 10, height: 10 },
+  frame: async () => ({ image: new Image(), width: 10, height: 10 })
+}
 const SOURCE = { path: '/a.png' }
 const noop = (): void => {}
 

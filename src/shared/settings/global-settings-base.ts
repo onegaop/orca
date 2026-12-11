@@ -65,6 +65,8 @@ import type {
   WslDriveLegacyGitSetting
 } from '../remote-runtime/wsl-hosts/wsl-hosts-setting'
 import type { WslDriveRuntimeAskSetting } from '../wsl-move/wsl-drive-runtime-ask'
+import type { DefaultWorktreeHostSettings } from '../execution-host/default-worktree-host'
+import type { PairingInterfaceSettings } from '../remote-runtime/pairing/pairing-interface-settings'
 
 type DesktopWindowSettings = {
   /** Windows-only: close (X) hides to tray instead of quitting; the tray icon is always present regardless. */
@@ -93,6 +95,8 @@ type TabAppearanceSettings = {
 /** Settings groups owned by their feature modules and composed into GlobalSettings. */
 export type GlobalSettingsBase = AgentStateAppearanceSettings &
   AntigravityChatAuthSettings &
+  PairingInterfaceSettings &
+  DefaultWorktreeHostSettings &
   UncHostGlobalSettings &
   TerminalDividerSettings &
   GeminiUsageSettings &
@@ -150,8 +154,10 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   ProjectTreeSettings &
   FloatingWorkspaceRolloutSettings &
   WorkspaceBoardRolloutSettings &
-  WslDriveLegacyGitSetting &
-  WslDriveRuntimeAskSetting &
+  WslDriveLegacyGitSetting & {
+    /** Experimental: download and run Desktop helper processes via the compiled Bun AOT runtime. */
+    experimentalBunAotRuntime?: boolean
+  } & WslDriveRuntimeAskSetting &
   WslBridgeRemovalNoticeSetting & {
     /** On by default: compact a long idle Claude chat before its prompt cache expires. */
     nativeChatIdleCompaction?: boolean

@@ -33,12 +33,15 @@ export function installFirstWorkRenameHookSubscription(
       assistantMessage: event.payload.lastAssistantMessage,
       isReplay: event.isReplay
     }
-    void getModule()
-      .then(({ maybeAutoRenameBranchOnFirstWork }) =>
-        maybeAutoRenameBranchOnFirstWork(renameEvent, deps)
-      )
-      .catch((error: unknown) => {
-        console.warn('[first-work-rename] failed to load branch rename handler:', error)
-      })
+    const renameIfEnabled = async (): Promise<void> => {
+      if (!deps.getSettings().autoRenameBranchFromWork) {
+        return
+      }
+      const { maybeAutoRenameBranchOnFirstWork } = await getModule()
+      await maybeAutoRenameBranchOnFirstWork(renameEvent, deps)
+    }
+    void renameIfEnabled().catch((error: unknown) => {
+      console.warn('[first-work-rename] failed to load branch rename handler:', error)
+    })
   })
 }

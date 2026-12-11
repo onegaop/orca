@@ -1,5 +1,6 @@
 import type { NativeChatMessage } from '../../../shared/native-chat/native-chat-types'
 import { extractAntigravityUserRequest } from '../../../shared/agent-hook-listener/transcript-lines'
+import { stripAntigravityOrcaContextPrefix } from '../../../shared/agent-session/view/messages/antigravity-orca-context-prefix'
 import { extractString } from '../../../shared/text/trimmed-string'
 import { timestampMs } from '../../ai-vault/parsing/session-record-time'
 
@@ -24,7 +25,9 @@ export function decodeAntigravityJournalTextStep(
     (source === 'USER_EXPLICIT' || source === 'USER') &&
     (type === 'USER_INPUT' || type === 'REQUEST')
   ) {
-    const text = extractAntigravityUserRequest(content)
+    const raw = extractAntigravityUserRequest(content)
+    // Pure context stays available for turn alignment; display projection hides those rows.
+    const text = raw ? stripAntigravityOrcaContextPrefix(raw) || raw : ''
     return text
       ? {
           recordId,

@@ -2,10 +2,10 @@ import {
   normalizeAgentStatusPayload,
   type ParsedAgentStatusPayload
 } from '../../../agent-status/contracts/agent-status-types'
-import type { HookListenerState } from '../../listener-state'
 // Antigravity lifecycle predicates shared by normalization, prefetch and result discovery.
 import { readFirstString } from '../../interactive-tool'
 import type { AntigravityChildWork } from '../../listener-event'
+import type { HookListenerState } from '../../listener-state'
 import type { AntigravityTranscriptOrigin } from './antigravity-transcript-prefetch-scope'
 
 export function readAntigravityToolCall(hookPayload: Record<string, unknown>): {
@@ -41,6 +41,18 @@ export function resolveAntigravityPaneSession<T extends { key: string; id: strin
       : null
   }
   return origin === 'root' ? providerSession : null
+}
+
+export function resolveAntigravityKnownRootId(
+  state: HookListenerState,
+  paneKey: string
+): string | undefined {
+  const existingWork = state.antigravityChildWorkByPaneKey.get(paneKey)
+  const lastStatus = state.lastStatusByPaneKey.get(paneKey)
+  return (
+    (!existingWork?.subagentParentProvisional ? existingWork?.subagentParent : undefined) ??
+    (lastStatus?.payload.agentType === 'antigravity' ? lastStatus.providerSession?.id : undefined)
+  )
 }
 
 export function isAntigravityChildConversationHook(

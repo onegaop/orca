@@ -3,11 +3,7 @@
 // localStorage keeps them across reloads beside the draft that holds the image.
 
 import { useSyncExternalStore } from 'react'
-import {
-  nativeChatNotesText,
-  nativeChatNoteTimesNeedTenths,
-  type NativeChatMediaNote
-} from './native-chat-media-notes'
+import { nativeChatNotesText, type NativeChatMediaNote } from './native-chat-media-notes'
 import { dismissNativeChatNotesNotice } from './native-chat-notes-notice'
 import { releaseHeldNativeChatNotesHandedTo } from './native-chat-held-notes'
 import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
@@ -309,9 +305,7 @@ export function withNativeChatAttachmentNotes(
     if (!entry || entry.notes.length === 0) {
       return []
     }
-    return [
-      nativeChatNotesText(entry.mediaName, entry.notes, nativeChatNoteTimesNeedTenths(entry.notes))
-    ]
+    return [nativeChatNotesText(entry.mediaName, entry.notes)]
   })
   if (blocks.length === 0) {
     return text

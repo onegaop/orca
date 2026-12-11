@@ -1,3 +1,4 @@
+import { BOT_LOOK_AROUND_SET_SPEC } from './bot-look-around'
 import { BOT_SQUAD_COMMAND_SPECS } from './bot-squad'
 import {
   CONNECTOR_REPLY_CHOICE_MAX_CHARS,
@@ -28,7 +29,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     summary:
       'Propose a new bot to your owner as a card in your chat; it is created only when they accept',
     usage:
-      'orca bot create --offer --name <name> --purpose <one sentence> [--on <saved Orca server>] [--template <id>] [--agent <agent>] [--squad <name|id>] [--watches <text>] [--does <text>] [--reports <text>] [--worktree <selector>]... [--json]',
+      'orca bot create --offer --name <name> --purpose <one sentence> [--on <saved Orca server>] [--template <id>] [--agent <agent>] [--model <id>] [--effort <level>] [--squad <name|id>] [--watches <text>] [--does <text>] [--reports <text>] [--worktree <selector>]... [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'name',
@@ -38,6 +39,8 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'template',
       'agent',
       'squad',
+      'model',
+      'effort',
       'watches',
       'does',
       'reports',
@@ -50,7 +53,8 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       '--purpose becomes the first line of its SOUL.md, written before its first turn; it starts by reading and reporting only. --template takes a built-in template id (pr-review, release, support…; a wrong id lists them all) and fills --name, --purpose, --watches, --does and --reports when you leave them out.',
       "--worktree takes id:<id> or name:<workspace name>, as `orca worktree ps` shows them; the new bot's first turn takes each over. Repeat it for several.",
       '--agent: the agent the new bot runs on (claude, codex…; a wrong id lists them all). Your owner sees it on the card and can change it. Default: the agent you run on.',
-      '--squad: an existing Squad name or id (`orca bot squad list`) to place the new bot into once your owner accepts the card.'
+      '--squad: an existing Squad name or id (`orca bot squad list`) to place the new bot into once your owner accepts the card.',
+      '--model and --effort propose a model id and reasoning effort for that agent.'
     ]
   },
   {
@@ -66,6 +70,16 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
   },
   ...BOT_SQUAD_COMMAND_SPECS,
   {
+    path: ['bot', 'set'],
+    summary: 'Set the model or reasoning effort an existing bot uses',
+    usage: 'orca bot set --bot <name> [--model <id>] [--effort <level>] [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'model', 'effort'],
+    notes: [
+      'Pass --model, --effort or both. A choice you leave out keeps its current value.',
+      'On hosts that sync bot settings to open chats, chats using the bot’s defaults pick up the change on their next turn.'
+    ]
+  },
+  {
     path: ['bot', 'chats'],
     summary:
       "List a bot's chats: each one's id, title, last activity, and what it was last asked and said",
@@ -75,7 +89,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       ...BOT_NOTES,
       "Run from a bot's chat it lists that bot's own chats, this one marked; --bot lists another bot's. Each row starts with the chat's id, the only thing --chat takes; the title only helps match your owner's words.",
       "A chat waiting on a person's approval carries `pendingApproval` ({ tool, summary, requestedAt }) in JSON and a `needs approval:` line in text; the summary gives the approval category and keeps parameters in the approval card.",
-      'Earlier Home Chats, closed when a new one started, take no mail and are hidden; --all shows them too, without approval details.',
+      'Closed chats, such as earlier Home Chats and chats Orca closed once finished or quiet, take no mail and are hidden; --all shows them too.',
       '`orca orchestration send --to bot:<name> --chat <id> --type question|handoff` mails that chat instead of the Home Chat, and its answer comes back to you the same way. Your own other chats take mail too, --chat new starts a new one titled from --subject, and with no --chat it lands in the Home Chat; only the chat you send from is refused.'
     ]
   },
@@ -87,8 +101,8 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
     positionalArgs: ['chat'],
     notes: [
       ...BOT_NOTES,
-      "Gives the chat its tab in the bot's home again, for a chat that is still running but not shown (an Orca restart can drop its tab). --focus also makes it the active tab in the host's Orca window.",
-      'The id may carry its chat: prefix. Closed chats (orca bot chats --all) are not reopened.'
+      "Gives a chat its tab in the bot's home again, with its history. That works for a running chat that is not shown (an Orca restart can drop its tab) and for most closed chats, such as a task chat Orca closed once its task finished. --focus also makes it the active tab in the host's Orca window.",
+      'The id may carry its chat: prefix. `orca bot chats --all` lists closed chats with their ids.'
     ],
     examples: ['orca bot chats open chat:orca_session_id:2f9e... --bot ranger --focus']
   },
@@ -264,28 +278,5 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'Run it from the conversation, only when its owner says to forget the work or start fresh.'
     ]
   },
-  {
-    path: ['bot', 'look-around', 'set'],
-    hidden: true,
-    summary: 'Change what a bot looks for, how often, or turn Look around on or off',
-    usage:
-      'orca bot look-around set [--bot <name>] [--on|--off] [--every every-4h|every-2h|twice-daily|mornings] [--weekdays-only|--every-day] [--focus <text>] [--json]',
-    allowedFlags: [
-      ...GLOBAL_FLAGS,
-      'bot',
-      'on',
-      'off',
-      'every',
-      'weekdays-only',
-      'every-day',
-      'focus'
-    ],
-    booleanFlags: ['on', 'off', 'weekdays-only', 'every-day'],
-    // Global --focus is a boolean; here it takes text, so `--focus "a b"` and `--focus ""` work.
-    valueFlags: ['focus'],
-    notes: [
-      'Run from a bot’s chat it changes that bot; the chat shows what changed.',
-      '--focus "" clears it, so the bot looks for anything waiting on its owner.'
-    ]
-  }
+  BOT_LOOK_AROUND_SET_SPEC
 ]

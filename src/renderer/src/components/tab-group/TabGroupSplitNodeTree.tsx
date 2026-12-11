@@ -124,6 +124,8 @@ function SplitNode({
       </div>
       <ResizeHandle
         direction={node.direction}
+        ratio={ratio}
+        // Groups resize from a 1px seam whose grab area reaches past the line.
         gutter
         secondPaneMinWidth={secondPaneMinWidth}
         // Hidden attached strips unmount; re-arm tab-row measurement when the workspace reveals.

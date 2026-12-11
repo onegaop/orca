@@ -8,6 +8,7 @@ import type {
   UsageReadingAccount
 } from '../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { AntigravityAccountUsageRecorder } from '../providers/antigravity/antigravity-account-usage'
+import type { InactiveAntigravityQueueHost } from './service-inactive-antigravity'
 import {
   type ActiveRateLimitProvider,
   type InactiveCodexAccountInfo,
@@ -116,6 +117,7 @@ export abstract class RateLimitServiceState {
   protected zcodeOnlyFetchQueued = false
   protected deepseekOnlyFetchQueued = false
   protected isAntigravityFetching = false
+  protected isAntigravityCycleRunning = false
   protected antigravityFetchQueued: { force: boolean; allowDisabled?: boolean } | null = null
   protected antigravityFetchStartedAt = 0
   protected antigravityFetchIdleResolvers: (() => void)[] = []
@@ -211,6 +213,12 @@ export abstract class RateLimitServiceState {
   protected inactiveClaudeAccountsGeneration = 0
   protected lastInactiveCodexFetchAt = 0
   protected inactiveCodexAccountsGeneration = 0
+  protected inactiveAntigravityQueue: InactiveAntigravityQueueHost['state'] = {
+    inFlight: null,
+    forceQueued: false,
+    signInHolds: new Map(),
+    lastReadAt: new Map()
+  }
   protected switchAccountChecks = new Map<string, SwitchAccountCheckEntry>()
   protected abstract getState(): Promise<RateLimitState>
   protected abstract pushToRenderer(): void
@@ -293,24 +301,6 @@ export abstract class RateLimitServiceState {
       }
       this.updateState(seeded)
     })
-  }
-
-  protected pruneInactiveMap(
-    ids: readonly { id: string }[] | undefined,
-    cache: Map<string, ProviderRateLimits>,
-    fetching: Set<string>
-  ): void {
-    const currentIds = new Set((ids ?? []).map((account) => account.id))
-    for (const accountId of cache.keys()) {
-      if (!currentIds.has(accountId)) {
-        cache.delete(accountId)
-      }
-    }
-    for (const accountId of fetching) {
-      if (!currentIds.has(accountId)) {
-        fetching.delete(accountId)
-      }
-    }
   }
 
   getAccountRefreshGenerations(): readonly [claude: number, codex: number] {

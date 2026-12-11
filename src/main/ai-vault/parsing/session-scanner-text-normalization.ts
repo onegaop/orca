@@ -1,3 +1,10 @@
+import {
+  startsWithIgnoreCase,
+  isTagBoundary,
+  isWordBoundary,
+  isWhitespaceCode,
+  codePointLength
+} from './session-scanner-text-characters'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
 import { markdownPreviewText } from '../../../shared/markdown/markdown-plain-line'
 import { isClaudeToolResultContent } from '../../../shared/agent-hook-listener/providers/claude/transcripts/claude-tool-content'
@@ -198,38 +205,44 @@ function appendVisibleText(builder: TextBuilder, value: string): void {
   builder.truncated = builder.text.length > builder.limit
 }
 
-function hiddenTextBlockEnd(value: string, index: number): number | null {
+function hiddenTextBlockAt(
+  value: string,
+  index: number
+): (typeof HIDDEN_TEXT_BLOCKS)[number] | null {
   if (value.charCodeAt(index) !== 60) {
     return null
   }
-
+  const nameStart = index + 1
   for (const block of HIDDEN_TEXT_BLOCKS) {
-    const nameStart = index + 1
-    if (!startsWithIgnoreCase(value, block.name, nameStart)) {
-      continue
+    if (
+      startsWithIgnoreCase(value, block.name, nameStart) &&
+      isTagBoundary(value.charCodeAt(nameStart + block.name.length))
+    ) {
+      return block
     }
+  }
+  return null
+}
 
-    const afterName = nameStart + block.name.length
-    if (!isTagBoundary(value.charCodeAt(afterName))) {
-      continue
-    }
-
-    const openEnd = tagEndIndex(value, afterName)
-    if (openEnd === null) {
-      // Suppress malformed hidden context rather than leaking it into titles or previews.
-      return value.length
-    }
-
-    const closeStart = indexOfIgnoreCase(
-      value,
-      block.closeTag,
-      openEnd + 1,
-      openEnd + 1 + HIDDEN_BLOCK_CLOSE_SCAN_LIMIT
-    )
-    return closeStart === -1 ? value.length : closeStart + block.closeTag.length
+function hiddenTextBlockEnd(value: string, index: number): number | null {
+  const block = hiddenTextBlockAt(value, index)
+  if (!block) {
+    return null
   }
 
-  return null
+  const openEnd = tagEndIndex(value, index + 1 + block.name.length)
+  if (openEnd === null) {
+    // Suppress malformed hidden context rather than leaking it into titles or previews.
+    return value.length
+  }
+
+  const closeStart = indexOfIgnoreCase(
+    value,
+    block.closeTag,
+    openEnd + 1,
+    openEnd + 1 + HIDDEN_BLOCK_CLOSE_SCAN_LIMIT
+  )
+  return closeStart === -1 ? value.length : closeStart + block.closeTag.length
 }
 
 function tagEndIndex(value: string, fromIndex: number): number | null {
@@ -267,12 +280,17 @@ function finalizeNormalizedText(builder: TextBuilder): string | null {
   return builder.truncated ? truncateWithEllipsis(builder.text, builder.limit) : builder.text
 }
 
-function isSuppressedContextPrefix(value: string): boolean {
+function isSuppressedContextPrefix(value: string, fromIndex = 0): boolean {
   return (
-    (startsWithIgnoreCase(value, AGENTS_INSTRUCTIONS_PREFIX, 0) &&
-      isWordBoundary(value.charCodeAt(AGENTS_INSTRUCTIONS_PREFIX.length))) ||
-    startsWithIgnoreCase(value, XML_INSTRUCTIONS_PREFIX, 0)
+    (startsWithIgnoreCase(value, AGENTS_INSTRUCTIONS_PREFIX, fromIndex) &&
+      isWordBoundary(value.charCodeAt(fromIndex + AGENTS_INSTRUCTIONS_PREFIX.length))) ||
+    startsWithIgnoreCase(value, XML_INSTRUCTIONS_PREFIX, fromIndex)
   )
+}
+
+/** Context that opens at fromIndex and is never shown: AGENTS.md, <INSTRUCTIONS>, hidden blocks. */
+export function isHiddenContextOpening(value: string, fromIndex: number): boolean {
+  return isSuppressedContextPrefix(value, fromIndex) || hiddenTextBlockAt(value, fromIndex) !== null
 }
 
 function truncateWithEllipsis(value: string, limit: number): string {
@@ -283,68 +301,4 @@ function objectRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
-}
-
-function startsWithIgnoreCase(value: string, search: string, fromIndex: number): boolean {
-  if (fromIndex + search.length > value.length) {
-    return false
-  }
-  for (let index = 0; index < search.length; index += 1) {
-    if (
-      toLowerAscii(value.charCodeAt(fromIndex + index)) !== toLowerAscii(search.charCodeAt(index))
-    ) {
-      return false
-    }
-  }
-  return true
-}
-
-function toLowerAscii(code: number): number {
-  return code >= 65 && code <= 90 ? code + 32 : code
-}
-
-function isTagBoundary(code: number): boolean {
-  return Number.isNaN(code) || code === 62 || isWhitespaceCode(code)
-}
-
-function isWordBoundary(code: number): boolean {
-  return Number.isNaN(code) || !isWordCode(code)
-}
-
-function isWordCode(code: number): boolean {
-  return (
-    (code >= 48 && code <= 57) ||
-    (code >= 65 && code <= 90) ||
-    (code >= 97 && code <= 122) ||
-    code === 95
-  )
-}
-
-function isWhitespaceCode(code: number): boolean {
-  return (
-    code === 32 ||
-    (code >= 9 && code <= 13) ||
-    code === 160 ||
-    code === 5760 ||
-    (code >= 8192 && code <= 8202) ||
-    code === 8232 ||
-    code === 8233 ||
-    code === 8239 ||
-    code === 8287 ||
-    code === 12288 ||
-    code === 65279
-  )
-}
-
-function codePointLength(value: string, index: number): number {
-  const code = value.charCodeAt(index)
-  return isHighSurrogate(code) && isLowSurrogate(value.charCodeAt(index + 1)) ? 2 : 1
-}
-
-function isHighSurrogate(code: number): boolean {
-  return code >= 0xd800 && code <= 0xdbff
-}
-
-function isLowSurrogate(code: number): boolean {
-  return code >= 0xdc00 && code <= 0xdfff
 }

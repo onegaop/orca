@@ -1,3 +1,4 @@
+import type { NativeChatMediaLoaded } from './native-chat-notes-handoff'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useNativeChatAnnotationViewHold } from '../../pane/routing/native-chat-view-retention'
 import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
@@ -12,7 +13,6 @@ import {
 } from './native-chat-notes-reasons'
 import { NATIVE_CHAT_NOTES_ERROR_ID } from './NativeChatMediaNotesPanel'
 import { useTranslate } from '@/i18n/use-translate'
-import type { PanZoomSize } from '../../../../../../shared/document-preview/pan-zoom-view'
 import type { NativeChatMediaNote } from './native-chat-media-notes'
 import type { NativeChatNotesSource } from './native-chat-attachment-notes'
 import type { useNativeChatNotesEditor } from './use-native-chat-notes-editor'
@@ -64,7 +64,7 @@ export function useNativeChatSavedNotesDelivery({
 }: {
   opener: React.RefObject<Element | null>
   enabled?: boolean
-  loaded: { size: PanZoomSize; image: HTMLImageElement } | null
+  loaded: NativeChatMediaLoaded | null
   editor: Editor
   title: string
   source: NativeChatNotesSource
@@ -188,7 +188,7 @@ export function useNativeChatSavedNotesDelivery({
           source,
           notes,
           offset,
-          frame: async () => ({ image: loaded.image, ...loaded.size })
+          frame: loaded.frame
         })
         // Another viewer may have opened the chip while the image was prepared.
         assertNativeChatNotesSoleEditor(composer.scopeKey, replacesAttachmentId, ids)
@@ -259,11 +259,21 @@ export function useNativeChatSavedNotesDelivery({
     ]
   )
 
+  const afterClose = useRef<(() => void) | null>(null)
   const finish = (): void => {
     kept.settle()
     onOpenChange(false)
+    const then = afterClose.current
+    afterClose.current = null
+    then?.()
   }
-  const close = async (): Promise<void> => {
+  const close = (then: (() => void) | null = null): Promise<void> => {
+    if (!busyRef.current) {
+      afterClose.current = then
+    }
+    return resumeClose()
+  }
+  const resumeClose = async (): Promise<void> => {
     if (busyRef.current) {
       return
     }
@@ -324,5 +334,5 @@ export function useNativeChatSavedNotesDelivery({
       finish()
     }
   }
-  return { busy, canSend, sendReason, close, send }
+  return { busy, canSend, sendReason, close, resumeClose, send }
 }
