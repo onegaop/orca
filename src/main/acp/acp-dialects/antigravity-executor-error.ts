@@ -31,8 +31,8 @@ const EXECUTOR_OR_REQUEST_ERROR =
 const NETWORK_ISSUE_NOTICE =
   '\u26a0 There was a network issue connecting to the server, please try again.'
 
-export const ANTIGRAVITY_POISONED_MODEL_MESSAGE =
-  'Antigravity lost its model configuration and reset this session. Send your message again to continue.'
+export const ANTIGRAVITY_LOST_MODELS_MESSAGE =
+  'Antigravity lost track of its models. Send your message again to restart it and continue this chat.'
 
 export const isAntigravityPlaceholderModel = (value: string): boolean =>
   PLACEHOLDER_MODEL_ENUM.test(value.trim())
@@ -133,7 +133,7 @@ export function antigravityExecutorErrorWords(
   notice: string
 ): Pick<AcpTurnEnding, 'failureDetail' | 'failureFrame'> | undefined {
   if (isAntigravityUnknownPlaceholderModelError(notice)) {
-    return { failureDetail: ANTIGRAVITY_POISONED_MODEL_MESSAGE, failureFrame: notice }
+    return { failureDetail: ANTIGRAVITY_LOST_MODELS_MESSAGE, failureFrame: notice }
   }
   if (notice.length > MAX_PARSED_LENGTH) {
     return undefined

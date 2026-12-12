@@ -20,6 +20,12 @@ import type {
 import type { PluginImageCache } from '../media/plugin-image-cache'
 import { resolvePluginGitRefCommit } from '../installation/plugin-git-ref-resolution'
 import { readCachedCatalogImages } from './plugin-catalog-cached-images'
+import { pluginGitFetchesBlobsOnDemand } from './plugin-catalog-fetch-round'
+import {
+  catalogReads,
+  catalogLoadsImagesOnDemand,
+  catalogsWithoutSingleImages
+} from './plugin-catalog-read-state'
 
 // Why its own cap: a catalog repository may hold far more than one plugin, and only its index is read.
 const MARKETPLACE_DOWNLOAD_MAX_BYTES = 512 * 1024 * 1024
@@ -32,19 +38,42 @@ export type PluginMarketplaceFetchResult = {
   previewsDeferred?: boolean
 }
 
+type MarketplaceFetchOptions = {
+  cachedSnapshot?: PluginMarketplaceCachedSnapshot | null
+  imageCache?: PluginImageCache | null
+}
+
 /** System Git retains private-repo SSH agent and credential-helper support. */
 export async function fetchPluginMarketplace(
   source: PluginMarketplaceRegisteredSource,
-  snapshot: PluginMarketplaceCachedSnapshot | null = null,
-  cache: PluginImageCache | null = null,
+  snapshotOrOptions: PluginMarketplaceCachedSnapshot | MarketplaceFetchOptions | null = null,
+  imageCache: PluginImageCache | null = null,
   mode: 'eager' | 'listing' = 'eager'
 ): Promise<PluginMarketplaceFetchResult> {
+  const optionsForm = snapshotOrOptions !== null && !('schemaVersion' in snapshotOrOptions)
+  const snapshot = optionsForm ? (snapshotOrOptions.cachedSnapshot ?? null) : snapshotOrOptions
+  const cache = optionsForm ? (snapshotOrOptions.imageCache ?? null) : imageCache
   const previous =
     snapshot?.sourceId === source.id &&
     snapshot.source.url === source.source.url &&
     snapshot.source.ref === source.source.ref
       ? snapshot
       : null
+  const url = source.source.url
+  // Old snapshots can be reused only if their exact source/ref still resolves to that commit.
+  if (previous?.schemaVersion === 2 && optionsForm) {
+    const resolved = await resolvePluginGitRefCommit(source.source)
+    if (resolved === previous.marketplaceCommit) {
+      const canLoad = catalogLoadsImagesOnDemand(url, resolved)
+      if (
+        canLoad === true ||
+        (await readCachedCatalogImages(previous.marketplace, cache)).complete ||
+        (canLoad === undefined && (await pluginGitFetchesBlobsOnDemand(url)))
+      ) {
+        return { marketplaceCommit: resolved, marketplace: previous.marketplace }
+      }
+    }
+  }
   let reusable: { snapshot: PluginMarketplaceCachedSnapshot; blobs: Map<string, Buffer> } | null =
     null
   if (
@@ -73,10 +102,15 @@ export async function fetchPluginMarketplace(
     }
   }
 
+  let readBlobless = false
+  const blobless =
+    !catalogsWithoutSingleImages.has(url) &&
+    (mode === 'listing' || (await pluginGitFetchesBlobsOnDemand(url)))
   const { commit, value } = await readMarketplaceGit(
     source.source,
     source.source.ref,
     async (git) => {
+      readBlobless = git.fetchBlobs !== undefined
       const repair = reusable?.snapshot.marketplaceCommit === git.commit ? reusable : null
       if (mode === 'listing') {
         return { marketplace: await readMarketplaceIndex(git), previewsDeferred: true }
@@ -88,15 +122,18 @@ export async function fetchPluginMarketplace(
       return readMarketplaceImages(git, source.source.url, marketplace, blobs, {
         repair: repair !== null
       })
-    }
+    },
+    blobless
   )
+  catalogReads.set(url, { commit, blobless: readBlobless })
   return { marketplaceCommit: commit, ...value }
 }
 
 export async function readMarketplaceGit<T>(
   source: PluginMarketplaceRegisteredSource['source'],
   ref: string,
-  run: (git: CatalogGit) => Promise<T>
+  run: (git: CatalogGit) => Promise<T>,
+  blobless = true
 ): Promise<{ commit: string; value: T }> {
   return readPluginGitCommit(
     {
@@ -105,7 +142,7 @@ export async function readMarketplaceGit<T>(
       workingDirectory: tmpdir(),
       maxDownloadBytes: MARKETPLACE_DOWNLOAD_MAX_BYTES,
       // Large private catalogs also need partial reads when listing only the index.
-      blobless: true
+      blobless
     },
     (repository, commit, blobFetcher) =>
       run({ repository, commit, fetchBlobs: blobFetcher?.fetchObjects })

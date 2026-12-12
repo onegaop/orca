@@ -277,6 +277,7 @@ export class MacOSNativeProviderClient {
     this.rejectPending(error)
   }
   private releaseHelperGeneration(): void {
+    this.providerCapabilities = null
     this.providerLaunch?.abort()
     this.providerLaunch = null
   }

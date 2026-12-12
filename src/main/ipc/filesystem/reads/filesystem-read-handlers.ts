@@ -1,3 +1,4 @@
+import { registerFilesystemPreviewReadHandlers } from './filesystem-preview-read-handlers'
 import { classifyFilesystemDirectoryEntries } from '../../../filesystem/local-file-io/filesystem-symlink-directory-entries'
 import { findSymlinkBelowRoot } from '../../../filesystem/local-file-io/filesystem-symlink-ancestor'
 import { markdownDocumentsFromRelativePaths } from '../../../../shared/file-listing/markdown-document-paths'
@@ -30,15 +31,13 @@ import { recordCrashBreadcrumb } from '../../../crash-reporting/breadcrumbs/cras
 import { buildReadDirErrorBreadcrumb, type ReadDirThrowSite } from './readdir-error-diagnostics'
 import type { FilesystemHandlerContext } from '../filesystem-handler-context'
 import { registerFilesystemChunkReadHandler } from './filesystem-chunk-read-handler'
-import { grantRemoteFilePreview, readLocalFilePreview } from '../../../media/media-preview-protocol'
-import { readPreviewGrantRange } from '../../../media/preview-grant-range-read'
+import { readLocalFilePreview } from '../../../media/media-preview-protocol'
 import { windowsFsPath } from '../../../wsl/filesystem/wsl-unc-drive-fs-path'
 import { explainRefusedReadDir } from './refused-read-dir-error'
 import {
   assertWslUncPathRunning,
   guardWslUncPathAccess
 } from '../../../wsl/filesystem/wsl-unc-access-gate'
-import { parseRemoteFilePreviewAddress } from '../../../../shared/file-preview/remote-file-preview-address'
 import { getAgentSessionAttachmentStore } from '../../../native-chat/agent-session-attachments/agent-session-attachment-store-registry'
 import {
   readLocalFileContent,
@@ -117,6 +116,7 @@ export function registerFilesystemReadHandlers(
         wakeWslDistro?: boolean
         /** A viewer that reads images and PDFs by URL; other readers keep their base64. */
         rangePreview?: boolean
+        notebookLimit?: boolean
       }
     ): Promise<LocalFileContent> => {
       if (args.connectionId) {
@@ -139,7 +139,10 @@ export function registerFilesystemReadHandlers(
           return args.includeLocalLogMetadata === true
             ? readLocalLogSnapshot(filePath)
             : readLocalFileContent(filePath, {
-                imageBySignature: args.access?.kind === 'chat-image'
+                imageBySignature: args.access?.kind === 'chat-image',
+                // Why: the editor picks its view from the requested name, so a link to a
+                // notebook under another name opens as raw text and keeps the text limit.
+                notebookLimit: args.notebookLimit === true && /\.ipynb$/i.test(args.filePath)
               })
         },
         { wake: args.wakeWslDistro === true }
@@ -147,19 +150,7 @@ export function registerFilesystemReadHandlers(
     }
   )
 
-  ipc.handle(
-    'fs:readPreviewRange',
-    (event, args: { url: string; offset: number; length: number }) =>
-      readPreviewGrantRange(event.sender, String(args?.url), args?.offset, args?.length)
-  )
-
-  ipc.handle('fs:grantRuntimeFilePreview', (event, args: unknown) => {
-    const remote = parseRemoteFilePreviewAddress(args)
-    if (!remote) {
-      throw new Error('Invalid preview path')
-    }
-    return grantRemoteFilePreview(event, remote, store)
-  })
+  registerFilesystemPreviewReadHandlers(context, ipc)
 
   ipc.handle(
     'fs:listMarkdownDocuments',

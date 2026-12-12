@@ -97,7 +97,6 @@ function Conversation({ bot = true, streamingText }: { bot?: boolean; streamingT
           expandedTurnIds: new Set(),
           onToggleExpandedTurn: () => {},
           onScrollMessageToTop: () => {},
-          readerAtEnd: () => true,
           onRevealDiff: () => {}
         }}
       />

@@ -64,6 +64,9 @@ export function MobileHomeTabContent(props: {
         <MobileHomeUsageTab
           hosts={home.data.sortedHosts}
           connectedHosts={home.data.connectedHosts}
+          hostCatalog={home.data.hostCatalog}
+          hostCatalogLoaded={home.data.hostCatalogLoaded}
+          hostCatalogAuthoritative={home.data.hostCatalogAuthoritative}
           hostStates={home.data.hostStates}
           accountsByHost={home.data.accountsByHost}
           stats={home.data.stats}
@@ -76,6 +79,9 @@ export function MobileHomeTabContent(props: {
         <MobileHomeAutomationsTab
           hosts={home.data.sortedHosts}
           connectedHosts={home.data.connectedHosts}
+          hostCatalog={home.data.hostCatalog}
+          hostCatalogLoaded={home.data.hostCatalogLoaded}
+          hostCatalogAuthoritative={home.data.hostCatalogAuthoritative}
           hostStates={home.data.hostStates}
           bottomInset={bottomInset}
           active={props.active ?? true}

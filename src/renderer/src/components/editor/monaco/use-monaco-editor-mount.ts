@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { OnMount } from '@monaco-editor/react'
 import { useAppStore } from '@/store/index'
-import { registerFileSearchSelectedTextProvider } from '@/lib/files/search/file-search-selection'
+import { registerMonacoSearchSelection } from './monaco-search-selection'
 import { syncContentOnMount } from '../model-lifetime/buffer-text/monaco-content-sync'
 import { toEditorModelUri } from '../model-lifetime/identity/editor-model-uri'
 import { withProgrammaticContentSync } from '../model-lifetime/buffer-text/monaco-programmatic-sync'
@@ -152,22 +152,12 @@ export function useMonacoEditorMount(params: MonacoEditorMountParams): OnMount {
 
       setupCopy(editorInstance, monaco, filePath, propsRef)
       unregisterFileSearchSelectionRef.current?.()
-      unregisterFileSearchSelectionRef.current = registerFileSearchSelectedTextProvider(() => {
-        if (!editorInstance.hasTextFocus()) {
-          return null
-        }
-        const model = editorInstance.getModel()
-        const selection = editorInstance.getSelection()
-        if (!model || !selection || selection.isEmpty()) {
-          return null
-        }
-        // Why: Monaco selections live in its text model, not the DOM selection API that app shortcuts read.
-        return model.getValueInRange(selection)
-      })
+      unregisterFileSearchSelectionRef.current = registerMonacoSearchSelection(editorInstance)
 
       const { disposeInputBindings } = installMonacoEditorInputBindings({
         editorInstance,
         worktreeId,
+        passiveMirror,
         editorContainerRef,
         propsRef,
         readOnlyRef,

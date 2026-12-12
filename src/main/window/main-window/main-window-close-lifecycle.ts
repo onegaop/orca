@@ -1,13 +1,14 @@
-import { ipcMain, Menu, Notification, type BrowserWindow } from 'electron'
-import { browserSiteDisplayController } from '../../browser/site-settings/display/browser-site-display-controller'
+import { ipcMain, Notification, type BrowserWindow } from 'electron'
 import { QUIT_RENDERER_ACK_TIMEOUT_MS } from '../../../shared/app-lifecycle/shutdown/quit-teardown-deadline'
 import { translateMain } from '../../i18n/main-i18n'
+import { canHideToSystemTray } from '../../tray/system-tray'
+import { cancelPendingTrayClose, requestTrayClose } from './pending-tray-close'
 import type { NativeSettingsProjection } from '../../core-desktop/native-settings-projection'
 import { resolveWindowCloseAction } from './window-close-decision'
 import type { CreateMainWindowOptions } from './main-window-contracts'
 import type { MainWindowFocusLifecycle } from './main-window-focus-lifecycle'
 import type { MainWindowStateLifecycle } from './main-window-state-lifecycle'
-import { syncTrafficLightPosition } from './main-window-visual-lifecycle'
+import { installMainWindowChromeIpc } from './main-window-chrome-ipc'
 import { consumeUserQuitWindowClose } from './user-quit-window-close'
 import {
   confirmCloseAfterMenuBarRestore,
@@ -105,21 +106,38 @@ export function installMainWindowCloseLifecycle(args: {
     })
   }
 
-  // Windows tray minimization owns close when enabled; callers must skip their normal close path.
+  const canMinimizeOnClose = (): boolean =>
+    !mainWindow.isDestroyed() &&
+    !focus.isRendererProcessGone() &&
+    !(mainWindow.webContents.isCrashed?.() ?? false) &&
+    opts?.getIsQuitting?.() !== true &&
+    nativeSettings?.getSettings().minimizeToTrayOnClose === true
+
   const hideToTrayIfEnabled = (): boolean => {
-    const isRendererCrashed = mainWindow.webContents.isCrashed?.() ?? false
-    if (
-      process.platform !== 'win32' ||
-      focus.isRendererProcessGone() ||
-      isRendererCrashed ||
-      opts?.getIsQuitting?.() === true ||
-      nativeSettings?.getSettings().minimizeToTrayOnClose !== true
-    ) {
+    if (!['win32', 'linux'].includes(process.platform) || !canMinimizeOnClose()) {
+      cancelPendingTrayClose(mainWindow)
       return false
     }
+    if (process.platform === 'linux') {
+      requestTrayClose({
+        window: mainWindow,
+        probe: canHideToSystemTray,
+        isDestroyed: () => mainWindow.isDestroyed(),
+        isEligible: canMinimizeOnClose,
+        close: () => mainWindow.close(),
+        hide: hideWindowToTray,
+        minimize: () => mainWindow.minimize()
+      })
+      return true
+    }
+    hideWindowToTray()
+    return true
+  }
+
+  const hideWindowToTray = (): void => {
     mainWindow.hide()
     // Persist the one-time tray notice so later minimize actions stay quiet.
-    if (nativeSettings.getUI().trayMinimizeNoticeShown !== true) {
+    if (nativeSettings && nativeSettings.getUI().trayMinimizeNoticeShown !== true) {
       try {
         new Notification({
           title: 'Orca',
@@ -136,7 +154,6 @@ export function installMainWindowCloseLifecycle(args: {
         updates: { trayMinimizeNoticeShown: true }
       })
     }
-    return true
   }
 
   const macClose =
@@ -149,9 +166,16 @@ export function installMainWindowCloseLifecycle(args: {
         })
       : undefined
 
+  const onReactivate = (): void => cancelPendingTrayClose(mainWindow)
+  mainWindow.on('restore', onReactivate)
+  mainWindow.on('focus', onReactivate)
+
   mainWindow.on('close', (e) => {
     const userQuitClose = consumeUserQuitWindowClose(mainWindow)
     const isQuitting = opts?.getIsQuitting?.() ?? false
+    if (userQuitClose || windowCloseConfirmed || isQuitting) {
+      cancelPendingTrayClose(mainWindow)
+    }
     if (!windowCloseConfirmed && !isQuitting && !userQuitClose && macClose?.handleClose()) {
       e.preventDefault()
       return
@@ -236,6 +260,7 @@ export function installMainWindowCloseLifecycle(args: {
   }
 
   const onConfirmClose = (): void => {
+    cancelPendingTrayClose(mainWindow)
     setWindowCloseInFlight(rendererWebContents, null)
     clearQuitRendererAckTimer()
     windowCloseConfirmed = true
@@ -243,33 +268,7 @@ export function installMainWindowCloseLifecycle(args: {
       mainWindow.close()
     }
   }
-  const panelZoomChannel = 'ui:sync-panel-zoom'
-  const onPanelZoom = (event: Electron.IpcMainEvent): void => {
-    if (event.sender === rendererWebContents && !mainWindow.isDestroyed()) {
-      syncTrafficLightPosition(mainWindow, rendererWebContents.getZoomFactor())
-      browserSiteDisplayController.reapplyZoom()
-    }
-  }
-  ipcMain.on(panelZoomChannel, onPanelZoom)
-
-  // Custom Windows/Linux controls replace hidden native titlebar buttons.
-  const minimizeChannel = 'window:minimize'
-  const onMinimize = (): void => {
-    if (!mainWindow.isDestroyed()) {
-      mainWindow.minimize()
-    }
-  }
-  const maximizeChannel = 'window:maximize'
-  const onMaximize = (): void => {
-    if (mainWindow.isDestroyed()) {
-      return
-    }
-    if (mainWindow.isMaximized()) {
-      mainWindow.unmaximize()
-    } else {
-      mainWindow.maximize()
-    }
-  }
+  const disposeChromeIpc = installMainWindowChromeIpc(mainWindow, rendererWebContents)
   // Windows close from IPC can misfire; send the renderer close request directly.
   const requestCloseChannel = 'window:request-close'
   const onRequestClose = (): void => {
@@ -285,34 +284,19 @@ export function installMainWindowCloseLifecycle(args: {
       mainWindow.webContents.send('window:close-requested', { isQuitting: false, requestId })
     })
   }
-  // Custom titlebar menu replaces Alt reveal of the hidden Windows/Linux menu.
-  const popupMenuChannel = 'menu:popup'
-  const onPopupMenu = (): void => {
-    Menu.getApplicationMenu()?.popup({ window: mainWindow })
-  }
-  // Controls mount after the first maximize event; expose current state for their initial icon.
-  const isMaximizedChannel = 'window:isMaximized'
-  const onIsMaximized = (): boolean => {
-    return !mainWindow.isDestroyed() && mainWindow.isMaximized()
-  }
-  ipcMain.on(minimizeChannel, onMinimize)
-  ipcMain.on(maximizeChannel, onMaximize)
   ipcMain.on(requestCloseChannel, onRequestClose)
-  ipcMain.on(popupMenuChannel, onPopupMenu)
-  ipcMain.handle(isMaximizedChannel, onIsMaximized)
 
   ipcMain.on(confirmCloseChannel, onConfirmClose)
   ipcMain.on(closeRequestReceivedChannel, onCloseRequestReceived)
   ipcMain.on(closeCancelledChannel, onCloseCancelled)
 
   const dispose = (): void => {
+    cancelPendingTrayClose(mainWindow)
+    mainWindow.removeListener('restore', onReactivate)
+    mainWindow.removeListener('focus', onReactivate)
     clearQuitRendererAckTimer()
-    ipcMain.removeListener(panelZoomChannel, onPanelZoom)
-    ipcMain.removeListener(minimizeChannel, onMinimize)
-    ipcMain.removeListener(maximizeChannel, onMaximize)
     ipcMain.removeListener(requestCloseChannel, onRequestClose)
-    ipcMain.removeListener(popupMenuChannel, onPopupMenu)
-    ipcMain.removeHandler(isMaximizedChannel)
+    disposeChromeIpc()
     ipcMain.removeListener(confirmCloseChannel, onConfirmClose)
     ipcMain.removeListener(closeRequestReceivedChannel, onCloseRequestReceived)
     ipcMain.removeListener(closeCancelledChannel, onCloseCancelled)

@@ -133,6 +133,14 @@ async function setupRuntimeApprovalWorker(options: {
     writes,
     pushScreen,
     cleanup: async () => {
+      await pushScreen('')
+      runtime.terminalWorkerApprovals.observePaneChange({
+        kind: 'observed',
+        paneKey,
+        workspace: null,
+        phase: 'rest',
+        at: FIXED_TIME
+      })
       detach()
       await runtime.onPtyExit(ptyId, 0)
     }

@@ -82,8 +82,8 @@ export function AppearancePane({
     (state) => state.clearAppearanceAccordionDeepLink
   )
   const isWebClient = isWebClientLocation()
-  // Windows web clients have no local system tray; require desktop Electron.
-  const isDesktopWindows = getRendererAppPlatform() === 'win32' && !isWebClient
+  // Web clients have no local system tray; require desktop Electron.
+  const supportsSystemTray = ['win32', 'linux'].includes(getRendererAppPlatform()) && !isWebClient
   const isDesktopMac = getRendererAppPlatform() === 'darwin' && !isWebClient
   const tilingWindowModeEntry =
     getRendererAppPlatform() === 'linux' && !isWebClient ? getTilingWindowModeEntry(t) : undefined
@@ -129,7 +129,7 @@ export function AppearancePane({
     ...getTitlebarEntries(),
     ...getReduceVisualEffectsEntries(),
     ...getSmoothSpinnersEntries(),
-    ...getSystemTrayEntries({ showSystemTray: isDesktopWindows }),
+    ...getSystemTrayEntries({ showSystemTray: supportsSystemTray }),
     ...getMenuBarIconEntries({ showMenuBarIcon: isDesktopMac })
   ]
   const terminalSearchEntries = [
@@ -174,7 +174,7 @@ export function AppearancePane({
             fontSuggestions={fontSuggestions}
             onRequestFontSuggestions={onRequestFontSuggestions}
             isDesktopMac={isDesktopMac}
-            isDesktopWindows={isDesktopWindows}
+            supportsSystemTray={supportsSystemTray}
             forceVisiblePrimary={interfaceLabelMatches}
           />
         </SettingsGroup>

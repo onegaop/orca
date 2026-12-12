@@ -1,8 +1,9 @@
 import { Menu, Tray, nativeTheme, type NativeImage } from 'electron'
+import { isLinuxTrayHostRegistered } from './linux-tray-host'
 import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-scene-mutation'
 import { createAppIconImage } from '../window/desktop-integration/app-icon'
-import { translateMain } from '../i18n/main-i18n'
-import { composeTrayAttentionIcon, tintTrayTemplateForAttention } from './tray-attention-icon'
+import { composeTrayAttentionIcon } from './tray-attention-icon'
+import { createMacTrayAttentionIcon, macTrayAttentionTooltip } from './mac-tray-attention-image'
 import { createMacMenuBarImage, stampMacDevBadge } from './mac-menu-bar-image'
 import { MacMenuBarTray, waitForMacMenuBarRetirement } from './mac-menu-bar-tray'
 
@@ -78,27 +79,12 @@ function applyTrayImage(): void {
     if (attentionActive) {
       try {
         // Disabling template tint enables amber attention but requires theme-appropriate literal glyph pixels.
-        const useLightGlyph = nativeTheme.shouldUseDarkColors
-        const attentionImage = composeTrayAttentionIcon(
-          tintTrayTemplateForAttention(baseTrayImage, useLightGlyph)
+        const attentionImage = createMacTrayAttentionIcon(
+          baseTrayImage,
+          nativeTheme.shouldUseDarkColors
         )
-        if (baseTrayImage.getScaleFactors().includes(2)) {
-          // toBitmap reads 1x only; explicitly rebuild the 2x representation for Retina.
-          const retinaAttentionImage = composeTrayAttentionIcon(
-            tintTrayTemplateForAttention(baseTrayImage, useLightGlyph, 2)
-          )
-          attentionImage.addRepresentation({
-            scaleFactor: 2,
-            dataURL: retinaAttentionImage.toDataURL()
-          })
-        }
-        attentionImage.setTemplateImage(false)
         tray.setImage(attentionImage)
-        tray.setToolTip(
-          devIndicator
-            ? `${baseTooltip()} - ${translateMain('tray.activityWaitingSuffix', 'activity waiting')}`
-            : translateMain('tray.activityWaiting', 'Orca - activity waiting')
-        )
+        tray.setToolTip(macTrayAttentionTooltip(devIndicator ? baseTooltip() : null))
         return
       } catch (error) {
         // Native theme/bell callbacks are not guarded; image failures must fall back rather than escape into main.
@@ -155,9 +141,22 @@ export function hasSystemTray(): boolean {
   return tray !== null && !tray.isDestroyed()
 }
 
-/** Create at most one Windows/macOS tray; Linux has none. */
+/** Create at most one tray per desktop process. */
 export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
-  if (process.platform !== 'win32' && process.platform !== 'darwin') {
+  try {
+    return createSystemTrayForPlatform(opts)
+  } catch (error) {
+    if (process.platform !== 'linux') {
+      throw error
+    }
+    console.warn('[system-tray] Linux tray creation failed', error)
+    void destroySystemTray()
+    return null
+  }
+}
+
+function createSystemTrayForPlatform(opts: SystemTrayOptions): SystemTray | null {
+  if (!['win32', 'darwin', 'linux'].includes(process.platform)) {
     return null
   }
   if (process.platform === 'darwin') {
@@ -182,8 +181,8 @@ export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
     }
   } else {
     baseTrayImage = createAppIconImage(opts.appIcon).resize({
-      width: TRAY_ICON_SIZE,
-      height: TRAY_ICON_SIZE
+      width: process.platform === 'linux' ? 32 : TRAY_ICON_SIZE,
+      height: process.platform === 'linux' ? 32 : TRAY_ICON_SIZE
     })
   }
 
@@ -209,7 +208,7 @@ export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
   applyTrayImage()
   trayOptions = opts
   setTrayMenu(opts)
-  if (process.platform === 'win32') {
+  if (process.platform !== 'darwin') {
     tray.setToolTip(baseTooltip())
   } else {
     watchMacAppearance()
@@ -218,13 +217,13 @@ export function createSystemTray(opts: SystemTrayOptions): SystemTray | null {
 }
 
 function createNativeTray(image: NativeImage, opts: SystemTrayOptions): Tray {
-  if (process.platform !== 'win32') {
+  if (process.platform === 'darwin') {
     // Tagged before creation, which can itself hit the AppKit deadlock.
     reportMenuBarHost(inProcessMenuBarHost())
   }
   const nativeTray = new Tray(image)
-  if (process.platform === 'win32') {
-    // Windows left-click restores the app; macOS uses its attached menu.
+  if (process.platform !== 'darwin') {
+    // Left-click restores on Windows; on Linux, activation depends on the desktop environment.
     nativeTray.on(
       'click',
       safeMenuAction(() => opts.onOpen())
@@ -340,7 +339,7 @@ export function setTrayAttention(active: boolean): void {
 
 export function destroySystemTray(): Promise<void> {
   stopWatchingMacAppearance()
-  if (tray) {
+  if (tray && process.platform === 'darwin') {
     reportMenuBarHost(null)
     markMacIconShown(false)
   }
@@ -351,11 +350,20 @@ export function destroySystemTray(): Promise<void> {
   trayOptions = null
   baseTrayImage = null
   // Notification/visibility flow owns attention; preserve its dot across menu-bar icon hide/show.
-  return waitForMacMenuBarRetirement()
+  return process.platform === 'darwin' ? waitForMacMenuBarRetirement() : Promise.resolve()
 }
 
 export function inspectSystemTrayForQA(command: MenuBarQACommand): Promise<unknown> {
   return tray instanceof MacMenuBarTray
     ? tray.inspectForQA(command)
     : Promise.reject(new Error('Native menu bar helper unavailable'))
+}
+
+export async function canHideToSystemTray(): Promise<boolean> {
+  const currentTray = tray
+  if (!currentTray || currentTray.isDestroyed()) {
+    return false
+  }
+  const available = process.platform !== 'linux' || (await isLinuxTrayHostRegistered())
+  return available && tray === currentTray && !currentTray.isDestroyed()
 }

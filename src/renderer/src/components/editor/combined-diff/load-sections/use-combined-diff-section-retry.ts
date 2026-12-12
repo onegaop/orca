@@ -10,7 +10,7 @@ import {
 
 export type CombinedDiffSectionRetryActions = {
   ensureSectionLoaded: (index: number) => void
-  requestSectionReload: (index: number) => void
+  requestSectionReload: (index: number, pinnedIndexOid?: string) => void
   retryDeferredSectionReload: (index: number) => void
   retrySection: (index: number) => void
 }
@@ -32,6 +32,7 @@ export function useCombinedDiffSectionRetry({
     loadSchedulerRef,
     loadedIndicesRef,
     loadingIndicesRef,
+    pendingIndexOidReloadsRef,
     reloadTimersRef,
     renderedIndicesRef,
     requestSectionReloadRef,
@@ -43,13 +44,14 @@ export function useCombinedDiffSectionRetry({
     sectionsRef
   } = registry
 
-  const deferredIndices = useRef(new Map<string, number>())
+  const deferredIndices = useRef(new Map<string, { index: number; pinnedIndexOid?: string }>())
 
   const retrySection = useCallback(
     (index: number) => {
       const collapsed = sectionsRef.current[index]?.collapsed ?? false
       loadedIndicesRef.current.delete(index)
       loadingIndicesRef.current.delete(index)
+      pendingIndexOidReloadsRef.current.delete(index)
       invalidateViewStateCache()
       // Use per-section tokens: global generation is in virtualizer keys and would remount every visible Monaco editor.
       sectionLoadTokensRef.current.set(index, (sectionLoadTokensRef.current.get(index) ?? 0) + 1)
@@ -88,6 +90,7 @@ export function useCombinedDiffSectionRetry({
       loadSchedulerRef,
       loadedIndicesRef,
       loadingIndicesRef,
+      pendingIndexOidReloadsRef,
       reloadTimersRef,
       sectionLoadTokensRef,
       sectionsRef,
@@ -98,7 +101,7 @@ export function useCombinedDiffSectionRetry({
 
   // Revalidate in place; clearing content first rebuilds Monaco even for identical refetches and stalls rebases.
   const requestSectionReload = useCallback(
-    (index: number): void => {
+    (index: number, pinnedIndexOid?: string): void => {
       const section = sectionsRef.current[index]
       if (!section || !registryLiveRef.current) {
         return
@@ -107,11 +110,16 @@ export function useCombinedDiffSectionRetry({
         // Why: the git-status signature does not change for an edit inside an already-modified
         // line, so without this record nothing would ever re-drive the refused reload.
         deferredReloadKeysRef.current.add(section.key)
-        deferredIndices.current.set(section.key, index)
+        deferredIndices.current.set(section.key, { index, pinnedIndexOid })
         return
       }
       deferredReloadKeysRef.current.delete(section.key)
       deferredIndices.current.delete(section.key)
+      if (pinnedIndexOid === undefined) {
+        pendingIndexOidReloadsRef.current.delete(index)
+      } else {
+        pendingIndexOidReloadsRef.current.set(index, pinnedIndexOid)
+      }
       loadedIndicesRef.current.delete(index)
       invalidateViewStateCache()
       sectionLoadTokensRef.current.set(index, (sectionLoadTokensRef.current.get(index) ?? 0) + 1)
@@ -140,6 +148,7 @@ export function useCombinedDiffSectionRetry({
       loadSchedulerRef,
       loadedIndicesRef,
       loadingIndicesRef,
+      pendingIndexOidReloadsRef,
       reloadTimersRef,
       renderedIndicesRef,
       sectionLoadTokensRef,
@@ -161,7 +170,7 @@ export function useCombinedDiffSectionRetry({
       ) {
         return
       }
-      requestSectionReload(index)
+      requestSectionReload(index, deferredIndices.current.get(section.key)?.pinnedIndexOid)
     },
     [deferredReloadKeysRef, requestSectionReload, sectionsRef]
   )
@@ -184,7 +193,8 @@ export function useCombinedDiffSectionRetry({
     if (deferred.size === 0) {
       return
     }
-    for (const [key, index] of deferredIndices.current) {
+    for (const entry of deferredIndices.current) {
+      const [key, { index }] = entry
       if (!deferred.has(key) || sections[index]?.key !== key) {
         deferredIndices.current.delete(key)
       } else if (!sections[index].dirty) {

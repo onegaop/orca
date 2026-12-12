@@ -42,6 +42,11 @@ import { folderWorkspaceKey } from '../../../../shared/workspace/identity/worksp
 import { personWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 import { withTeamSharingOn } from '../../../bots/team-share/team-sharing-switch.test-fixture'
 
+vi.mock('../../../runtime/hosts/platform-probe/runtime-host-machine', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readHostMachineWithin: async () => null
+}))
+
 withTeamSharingOn()
 
 type WindowContentsRef = Pick<WebContents, 'id'>

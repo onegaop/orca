@@ -4,7 +4,6 @@ import {
 } from '../../orchestration/addressing/session-lineage/structured-session-lineage'
 import type { StructuredAgentSessionHostRequest } from '../../agent-session/installation/structured-agent-session-runtime'
 import { backfillInstalledBotBackgroundChats } from '../../../bots/bot-background-chat-backfill'
-import { botChatSweepHooks } from '../../../bots/bot-finished-chat-sweeps'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { getRepoHostIdentityForParts } from '../../../../shared/repository/repo-host-identity'
 import { createRepoRowExecutionHostLookup } from '../../../../shared/execution-host/worktree-execution-host-resolution'
@@ -30,6 +29,7 @@ import { isWorkspaceNotificationMuted } from '../../push/notifications/workspace
 import { WorkerAutoReleaseActivity } from '../../orchestration/terminal-authority/release/worker-auto-release-activity'
 import type { TabPerson } from '../../../bots/team-share/teammate-rules'
 import { worktreePsView } from './worktree-ps-viewer'
+import { structuredHostBotChatSweeps } from './structured-host-bot-chat-sweeps'
 
 export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEvents {
   protected readonly workerAutoReleaseActivity = new WorkerAutoReleaseActivity(
@@ -128,7 +128,8 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
       mirroredWorktreeIdByTabId,
       connectedPtyEvidence,
       hookSnapshots: this.paneAgentStatuses(undefined, savedAgentRecords),
-      readStructuredSummary
+      readStructuredSummary,
+      screenMayHoldDialog: (ptyId) => this.screenMayHoldAgentDialog(ptyId)
     })
     attachRuntimeWorktreeAgentRows({
       summaries,
@@ -143,7 +144,8 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         return running.kind === 'here'
           ? agentPendingApproval(chatHost?.publishedWork(running.sessionId)?.actionablePrompts)
           : null
-      }
+      },
+      agentListFallbacks: this.readAgentListFallbacks()
     })
 
     // Apply per-host pagination so hosts sorting last cannot disappear behind a global cap (#18104).
@@ -281,6 +283,7 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
           }),
         prepareStructuredAgentLaunchAccountHome: (record, launchDirectory) =>
           this.prepareStructuredAgentLaunchAccountHome(record, launchDirectory),
+        prepareSelectedCodexHomeForChat: () => this.prepareSelectedCodexHomeForChat(),
         codexSystemDefaultHomeSelected: () => this.codexSystemDefaultHomeSelected(),
         onStructuredRequestFailureForErrorMail: (failure) =>
           this.onStructuredRequestFailureForErrorMail(failure),
@@ -309,8 +312,8 @@ export abstract class OrcaRuntimeWithGetWorktreePs extends RuntimeChatWorkerEven
         // Gives installed bots' older background chats their rows once the chat host is up.
         backfillBotBackgroundChats: () =>
           backfillInstalledBotBackgroundChats(() => this.wiredBots()),
-        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeService is the concrete subclass.
-        ...botChatSweepHooks(this as unknown as OrcaRuntimeService),
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: OrcaRuntimeService is the concrete subclass of OrcaRuntimeWithGetWorktreePs.
+        ...structuredHostBotChatSweeps(this as unknown as OrcaRuntimeService),
         redriveRestoredStructuredMail: () => this.redriveRestoredStructuredMail()
       },
       request

@@ -1,3 +1,4 @@
+import { mainProcessGitBytes } from './plugin-git-tree-byte-runner'
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,10 +14,9 @@ import {
   pluginGitFetchObjectsArgs
 } from '../../../shared/plugins/installation/plugin-git-arguments'
 import { isSafePluginGitRef } from '../../../shared/plugins/installation/plugin-git-install-input'
-import { gitExecFileAsyncBuffer } from '../../git/command-runner/git-exec-file'
 import { readGitCommandFailureText } from '../../../shared/git/commands/git-command-failure-text'
 import { MAX_PLUGIN_TOTAL_BYTES } from '../artifacts/plugin-content-hash'
-import { materializePluginGitTree, type PluginGitBytesRunner } from './plugin-git-tree'
+import { materializePluginGitTree } from './plugin-git-tree'
 import { PLUGIN_GIT_CLONE_TEMP_PREFIX } from './plugin-git-temp-sweep'
 import {
   directoryBytes,
@@ -29,6 +29,8 @@ export {
   abortPluginGitForShutdown,
   pluginGitAllowedProtocols,
   pluginGitUrlResolvesToHttps,
+  gitSupportsBlobFetch,
+  PLUGIN_GIT_DOWNLOAD_TOO_LARGE,
   PluginGitDownloadLimitError,
   runPluginGit
 } from './plugin-git-process'
@@ -37,16 +39,6 @@ export {
 export const PLUGIN_GIT_DOWNLOAD_MAX_BYTES = MAX_PLUGIN_TOTAL_BYTES + 16 * 1024 * 1024
 const DOWNLOAD_POLL_MS = 200
 const SHA1_COMMIT_PATTERN = /^[0-9a-f]{40}$/
-
-const mainProcessGitBytes: PluginGitBytesRunner = async (args, options) =>
-  (
-    await gitExecFileAsyncBuffer(args, {
-      cwd: options.cwd,
-      timeout: options.timeoutMs,
-      maxBuffer: options.maxBytes,
-      ...(options.stdin !== undefined ? { stdin: options.stdin } : {})
-    })
-  ).stdout
 
 /** Git has no client-side fetch size limit, so poll the pack landing on disk and stop it.
  *  The cap is approximate: a fast link can overshoot by one poll interval of transfer. */
@@ -92,7 +84,8 @@ async function runBoundedDownload(
 }
 
 export type PluginGitObjectFetcher = {
-  fetchObjects: (objects: readonly string[], maxAdditionalBytes?: number) => Promise<void>
+  /** Count distinct already-local objects without spending the additional download budget. */
+  fetchObjects: (objects: readonly string[], maxAdditionalBytes?: number) => Promise<number>
   /** Fetches every blob of the commit up to `maxBytes` and returns which of `objects` are now present;
    *  one still missing is known to be larger. */
   fetchBlobsUpTo: (objects: readonly string[], maxBytes: number) => Promise<ReadonlySet<string>>
@@ -293,6 +286,7 @@ function createBlobFetcher(
           present.add(object)
         }
       }
+      return new Set(objects).size - missing.length
     },
     fetchBlobsUpTo: async (objects, maxBytes) => {
       const { present, missing } = await readMissing(objects)

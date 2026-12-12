@@ -1,3 +1,4 @@
+import { KEYBINDING_DEFINITION_BROWSER } from './definitions-browser'
 import type { KeybindingDefinition } from './types'
 import { REGION_ZOOM_DEFINITIONS } from './region-zoom-definitions'
 import { platformBindings } from './definitions-support'
@@ -57,7 +58,12 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'worktree', 'history', 'back'],
-    defaultBindings: platformBindings(['Mod+Alt+ArrowLeft'])
+    // Why: GNOME claims Ctrl+Alt+Left/Right for workspace switching; Ctrl+Alt+-/= avoids that and terminal Ctrl+_ (readline undo).
+    defaultBindings: {
+      darwin: ['Mod+Alt+ArrowLeft'],
+      linux: ['Mod+Alt+Minus', 'Mod+Alt+ArrowLeft'],
+      win32: ['Mod+Alt+ArrowLeft', 'Mod+Alt+Minus']
+    }
   },
   {
     id: 'worktree.history.forward',
@@ -65,7 +71,11 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'worktree', 'history', 'forward'],
-    defaultBindings: platformBindings(['Mod+Alt+ArrowRight'])
+    defaultBindings: {
+      darwin: ['Mod+Alt+ArrowRight'],
+      linux: ['Mod+Alt+Equal', 'Mod+Alt+ArrowRight'],
+      win32: ['Mod+Alt+ArrowRight', 'Mod+Alt+Equal']
+    }
   },
   {
     id: 'tab.newTerminal',
@@ -260,45 +270,5 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'quick', 'command', 'menu', 'tab', 'group', 'toggle'],
     defaultBindings: platformBindings([])
   },
-  {
-    id: 'browser.find',
-    title: 'Find in Browser',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'find', 'search'],
-    defaultBindings: platformBindings(['Mod+F'])
-  },
-  {
-    id: 'browser.back',
-    title: 'Go Back in Browser',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'history', 'back', 'previous'],
-    defaultBindings: {
-      darwin: ['Mod+BracketLeft'],
-      linux: ['Alt+ArrowLeft'],
-      win32: ['Alt+ArrowLeft']
-    }
-  },
-  {
-    id: 'browser.forward',
-    title: 'Go Forward in Browser',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'history', 'forward', 'next'],
-    defaultBindings: {
-      darwin: ['Mod+BracketRight'],
-      linux: ['Alt+ArrowRight'],
-      win32: ['Alt+ArrowRight']
-    }
-  },
-  {
-    id: 'browser.showHistory',
-    title: 'Show Browser History',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'history', 'visited', 'clear'],
-    // Why Chrome's split: Ctrl+Y is redo (and readline yank) in pages on Linux/Windows.
-    defaultBindings: { darwin: ['Mod+Y'], linux: ['Mod+H'], win32: ['Mod+H'] }
-  }
+  ...KEYBINDING_DEFINITION_BROWSER
 ]

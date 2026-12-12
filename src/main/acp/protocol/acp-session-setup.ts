@@ -136,6 +136,19 @@ function advertisedMcpServers(
   })
 }
 
+function advertisedAdditionalDirectories(
+  directories: readonly string[] | undefined,
+  initialized: InitializeResponse
+): string[] | undefined {
+  if (
+    !directories?.length ||
+    initialized.agentCapabilities?.sessionCapabilities?.additionalDirectories == null
+  ) {
+    return undefined
+  }
+  return [...directories]
+}
+
 export async function setupAcpSession(
   initialized: InitializeResponse,
   options: AcpSessionStartOptions,
@@ -149,11 +162,17 @@ export async function setupAcpSession(
     authMethodId: _auth,
     authenticateBeforeSession: _before,
     authMethodUnavailableMessage: _unavailable,
+    additionalDirectories: requestedAdditionalDirectories,
     ...rest
   } = options
   const capabilities = initialized.agentCapabilities
+  const additionalDirectories = advertisedAdditionalDirectories(
+    requestedAdditionalDirectories,
+    initialized
+  )
   const params = {
     ...rest,
+    ...(additionalDirectories ? { additionalDirectories } : {}),
     mcpServers: advertisedMcpServers(rest.mcpServers, initialized, allowUnadvertisedMcpTransports)
   }
   const setup = async (): Promise<AcpSessionStarted> => {

@@ -165,8 +165,12 @@ export const uiClipboardAndWindowControlsApi = {
       mode: options?.mode === 'paste-and-match-style' ? 'paste-and-match-style' : 'paste'
     })
   },
-  performNativeSelectionAction: (action: 'copy' | 'select-all'): void => {
-    ipcRenderer.send('ui:performNativeSelectionAction', action)
+  performNativeSelectionAction: async (action: 'copy' | 'select-all'): Promise<boolean> => {
+    try {
+      return (await ipcRenderer.invoke('ui:performNativeSelectionAction', action)) === true
+    } catch {
+      return false
+    }
   },
   writeClipboardFile: (
     args:
@@ -179,6 +183,9 @@ export const uiClipboardAndWindowControlsApi = {
   getZoomLevel: (): number => webFrame.getZoomLevel(),
   setZoomLevel: (level: number): void => webFrame.setZoomLevel(level),
   syncPanelZoom: (): void => ipcRenderer.send('ui:sync-panel-zoom'),
+  hasNativeTitleBarOverlay: process.argv.includes('--orca-title-bar-overlay'),
+  syncWindowChrome: (zoomFactor: number): void =>
+    ipcRenderer.send('ui:sync-window-chrome', zoomFactor),
   setMarkdownEditorFocused: (focused: boolean): void => {
     ipcRenderer.send('ui:setMarkdownEditorFocused', focused)
   },

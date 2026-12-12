@@ -1,10 +1,11 @@
+import { BridgeInitHostSchema } from './bridge-init-host'
+export { BridgeInitHostSchema, type BridgeInitHost } from './bridge-init-host'
 import * as z from 'zod'
 import { BRIDGE_APP_INACTIVE_FRAME } from '../page-lifecycle/bridge-app-inactive'
 import { BRIDGE_APP_RESUMED_FRAME } from '../page-lifecycle/bridge-app-resumed'
 import { BRIDGE_CONNECTOR_RETURN_FRAME_FIELDS } from '../page-lifecycle/bridge-connector-return'
 import { salvagedOptional } from '../../../../../src/shared/validation/zod-salvage'
 import { SUPPORTED_UI_LOCALES } from '../../../../../src/shared/i18n/ui-locale'
-import { NODE_PLATFORM_NAMES } from '../../../transport/connection/mobile-runtime-host-platform'
 import { RpcEnvelopeFieldsSchema } from '../../../transport/rpc/rpc-envelope-fields'
 import { isRpcResponse } from '../../../../../src/shared/remote-runtime/rpc/rpc-response-shape'
 import type { RpcResponse } from '../../../transport/rpc/rpc-wire-types'
@@ -37,7 +38,6 @@ import {
   BRIDGE_MAX_PAGE_ROUTES,
   BRIDGE_MAX_REPLY_PARTS,
   BRIDGE_MAX_ROUTE_PATHNAME_CHARS,
-  BRIDGE_MAX_HOST_FIELD_CHARS,
   parseBridgeMessage,
   type BridgeDirection,
   type BridgeRead
@@ -54,30 +54,6 @@ export const BridgeGrantsSchema = z.object({
 })
 
 export type BridgeGrants = z.infer<typeof BridgeGrantsSchema>
-
-// Forward only nonsecret host profile fields: web SecureStore is empty, but the bridge already owns credentials/RPC and the page needs host labels to render.
-export const BridgeInitHostSchema = z.object({
-  id: z.string().min(1).max(BRIDGE_MAX_HOST_FIELD_CHARS),
-  name: z.string().min(1).max(BRIDGE_MAX_HOST_FIELD_CHARS),
-  // Optional name metadata distinguishes phone overrides from desktop names; salvage unknown platform values so newer shells cannot invalidate the whole init.
-  // The outer optional keeps the key optional, rather than requiring a T|undefined property.
-  personalName: salvagedOptional(
-    'personalName',
-    z.string().min(1).max(BRIDGE_MAX_HOST_FIELD_CHARS)
-  ).optional(),
-  lastKnownMachineName: salvagedOptional(
-    'lastKnownMachineName',
-    z.string().min(1).max(BRIDGE_MAX_HOST_FIELD_CHARS)
-  ).optional(),
-  lastKnownHostPlatform: salvagedOptional(
-    'lastKnownHostPlatform',
-    z.enum(NODE_PLATFORM_NAMES)
-  ).optional(),
-  endpoint: z.string().min(1).max(BRIDGE_MAX_HOST_FIELD_CHARS),
-  lastConnected: z.number().finite()
-})
-
-export type BridgeInitHost = z.infer<typeof BridgeInitHostSchema>
 
 // The app's resolved light/dark scheme, so the page paints the same palette as the native chrome around it.
 export const BridgeColorSchemeSchema = z.enum(['light', 'dark'])
@@ -294,6 +270,7 @@ const BridgeHostMessageSchema = z.union([
     // The status the shell's compatibility gate already read; older shells omit it and the page asks.
     // Opaque here: the page's status gate validates it with the reader it already loads.
     hostStatus: salvagedOptional('hostStatus', z.looseObject({})).optional(),
+    hostStatusComplete: salvagedOptional('hostStatusComplete', z.boolean()).optional(),
     storage: BridgeInitStorageSchema.optional(),
     refreshTerminalShortcuts: salvagedOptional('refreshTerminalShortcuts', z.boolean()).optional(),
     /**

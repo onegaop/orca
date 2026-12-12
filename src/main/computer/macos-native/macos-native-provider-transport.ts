@@ -1,6 +1,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import type net from 'node:net'
-import { release, tmpdir } from 'node:os'
+import { release } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { connectMacOSProviderSocket } from './macos-native-provider-socket'
@@ -93,7 +93,8 @@ export async function startMacOSNativeProviderSocket({
 }): Promise<StartedMacOSProviderSocket> {
   const standaloneApp = await materializeMacOSComputerUseApp(helperAppPath)
   signal.throwIfAborted()
-  const socketDirectory = await mkdtemp(join(tmpdir(), 'orca-computer-use-'))
+  // Why: Darwin caps Unix socket paths at 104 bytes; TMPDIR can exceed that.
+  const socketDirectory = await mkdtemp(join('/tmp', 'orca-computer-use-'))
   const socketPath = join(socketDirectory, 'provider.sock')
   const socketToken = randomUUID()
   const socketTokenPath = join(socketDirectory, 'provider.token')

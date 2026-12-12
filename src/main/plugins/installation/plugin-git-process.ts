@@ -62,9 +62,11 @@ export async function directoryBytes(path: string): Promise<number> {
   return total
 }
 
+export const PLUGIN_GIT_DOWNLOAD_TOO_LARGE = 'plugin repository exceeds the download size limit'
+
 export class PluginGitDownloadLimitError extends Error {
   constructor() {
-    super('plugin repository exceeds the download size limit')
+    super(PLUGIN_GIT_DOWNLOAD_TOO_LARGE)
   }
 }
 

@@ -9,6 +9,7 @@ import { useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-o
 import { MoveToChatMount } from '@/components/bots/move-to-chat/MoveToChatMount'
 import { DiscordSetupMount } from '@/components/bots/discord/DiscordSetupMount'
 import { SlackSetupMount } from '@/components/bots/slack/SlackSetupMount'
+import { TelegramSetupMount } from '@/components/bots/telegram/TelegramSetupMount'
 import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending-worktree-creation'
 import { showsFloatingRightSidebarToggle } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { scaledSidebarWidthCss } from '../components/sidebar/chrome/sidebar-drawer-left-edge'
@@ -166,6 +167,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
       <MoveToChatMount />
       <SlackSetupMount />
       <DiscordSetupMount />
+      <TelegramSetupMount />
       <Suspense fallback={null}>
         <GitHubInstallMount />
       </Suspense>

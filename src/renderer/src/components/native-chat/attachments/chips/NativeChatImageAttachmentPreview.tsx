@@ -38,6 +38,7 @@ import { localImagePathToSrc } from '@/components/editor/document-images/local-i
 import { observeTranscriptVisibility } from '../../media/images/native-chat-image-visibility'
 import {
   NativeChatUploadFailedAlert,
+  NativeChatUploadPendingDisc,
   NativeChatUploadProgressRing
 } from '../../files/NativeChatUploadProgressRing'
 import { isNativeChatStagedUploadPath } from '../../drafts/native-chat-draft-attachment-staging'
@@ -282,22 +283,13 @@ function NativeChatImageThumbnail({
               className={`size-full object-cover transition-opacity duration-200${isPending || editing || uploadProgress !== undefined || uploadFailed ? ' opacity-55' : ''}`}
             />
           ) : isPending ? (
-            <span className="flex max-w-full flex-col items-center gap-1 px-1">
-              <LoadingSpinner className="size-4 shrink-0 text-muted-foreground" />
-              {attachment.pendingName && (!converting || number === undefined) ? (
-                <span className="max-w-full truncate text-xs text-muted-foreground">
-                  {attachment.pendingName}
-                </span>
-              ) : null}
-            </span>
+            <NativeChatUploadPendingDisc />
           ) : (
             <KindIcon className="size-5 text-muted-foreground" />
           )}
         </button>
         {isPending && thumbnailSrc ? (
-          <span className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center rounded-b-md bg-chat-canvas/90 py-0.5">
-            <LoadingSpinner className="size-3 text-muted-foreground" />
-          </span>
+          <NativeChatUploadPendingDisc className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
         ) : uploadFailed ? (
           <>
             <span role="alert" className="sr-only">

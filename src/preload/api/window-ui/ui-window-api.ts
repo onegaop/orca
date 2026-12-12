@@ -55,7 +55,8 @@ export type UiWindowApi = {
   writeSelectionClipboardText: (text: string) => Promise<void>
   writeClipboardImage: (dataUrl: string) => Promise<void>
   performNativePaste: (options?: { mode?: 'paste' | 'paste-and-match-style' }) => void
-  performNativeSelectionAction: (action: 'copy' | 'select-all') => void
+  /** Reports native action dispatch, not clipboard delivery. */
+  performNativeSelectionAction: (action: 'copy' | 'select-all') => Promise<boolean>
   writeClipboardFile: (
     args:
       | {
@@ -67,6 +68,9 @@ export type UiWindowApi = {
   getZoomLevel: () => number
   setZoomLevel: (level: number) => void
   syncPanelZoom: () => void
+  /** True when the window was created with Electron's native Window Controls Overlay. */
+  hasNativeTitleBarOverlay?: boolean
+  syncWindowChrome: (zoomFactor: number) => void
   setMarkdownEditorFocused: (focused: boolean) => void
   setRichMarkdownContextMenuTarget: (target: RichMarkdownContextMenuTableTarget | null) => void
   markPlainTextContextMenuTarget: () => void

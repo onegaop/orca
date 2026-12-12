@@ -127,6 +127,8 @@ const STATIC_TITLE_COPY = {
     translate('keybindings.title.editorNavigateForward', 'Go Forward in Editor'),
   'editor.previousChange': () => translate('keybindings.title.324e886c0f', 'Go to previous change'),
   'editor.nextChange': () => translate('keybindings.title.7055c70bdb', 'Go to next change'),
+  'editor.goToSymbolInWorkspace': () =>
+    translate('keybindings.title.editorGoToSymbolInWorkspace', 'Go to symbol in workspace'),
   'editor.addReviewNote': () => translate('keybindings.title.9cb1023d40', 'Add review note'),
   'sourceControl.sendReviewNotes': () =>
     translate('keybindings.title.e9da9f872a', 'Send review notes to agent'),

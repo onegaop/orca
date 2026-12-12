@@ -1,3 +1,4 @@
+import { createOwnerReturnRefreshGate } from './owner-return-refresh-gate'
 import type { BrowserWindow } from 'electron'
 import { RateLimitServiceTargetUsageRead } from './service-target-usage-read'
 import {
@@ -37,19 +38,17 @@ import type { RateLimitState } from '../../../shared/agent-usage/rate-limits/rat
 import type { NetworkProxySettings } from '../../../shared/network/network-proxy'
 import type { UsageHistoryRecorder } from '../usage-history/usage-history-recorder'
 import type { AccountStreamUsage } from './service-publication'
+import { withCodexUsageRetry } from '../providers/codex/codex-usage-refresh-retry'
 
 export class RateLimitService extends RateLimitServiceTargetUsageRead {
-  private lastOwnerReturnAt = Number.NEGATIVE_INFINITY
+  /** A person's Codex refresh: a held Codex login it checks may send once more. */
+  refreshCodexForUser = (target?: CodexAccountSelectionTarget): Promise<RateLimitState> =>
+    withCodexUsageRetry(() => this.refreshCodexForTarget(target, true))
+
+  private claimOwnerReturnRefresh = createOwnerReturnRefreshGate(MIN_REFETCH_MS)
 
   refreshOnOwnerReturn(): Promise<void> {
-    const now = Date.now()
-    const elapsed = now - this.lastOwnerReturnAt
-    // Admit and restamp after a backward clock change.
-    if (elapsed >= 0 && elapsed < MIN_REFETCH_MS) {
-      return Promise.resolve()
-    }
-    this.lastOwnerReturnAt = now
-    return this.refreshIfWatched()
+    return this.claimOwnerReturnRefresh(Date.now()) ? this.refreshIfWatched() : Promise.resolve()
   }
 
   setCodexHomePathResolver(resolver: CodexHomePathResolver): void {
@@ -157,6 +156,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
     this.antigravityFetchGeneration += 1
     this.antigravitySnapshotGeneration += 1
     this.antigravityAccounts = []
+    this.clearSwitchAccountChecks('antigravity:')
     this.activeFailureStreakByProvider.antigravity = 0
     this.providerUsageGate.clearSuspendedReading('antigravity')
     const nextAntigravity = this.isProviderUsageEnabled('antigravity')
@@ -322,7 +322,8 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
           this.inactiveCodexFetching
         ),
         antigravityAccounts: this.antigravityAccounts,
-        usageHistory: this.usageHistory?.snapshot()
+        usageHistory: this.usageHistory?.snapshot(),
+        inactiveAntigravityReads: this.publishedInactiveAntigravityReads()
       }
     }
   }

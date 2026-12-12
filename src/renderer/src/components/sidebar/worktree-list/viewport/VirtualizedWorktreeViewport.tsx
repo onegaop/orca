@@ -163,8 +163,8 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
     worktreeMap,
     worktreeLineageById,
     getWorktreeDragGroups: session.getWorktreeDragGroups,
-    keepsFolderParent: rowGeometry.keepsFolderParent,
-    captureFolderRetention: rowGeometry.captureFolderRetention
+    keepsParent: rowGeometry.keepsParent,
+    captureParentRetention: rowGeometry.captureParentRetention
   })
   const runtime = useWorktreeDragRuntime({
     worktreeDragSessionRef: session.worktreeDragSessionRef,
@@ -339,7 +339,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
   const hiddenDragRanges = useDraggedSubtreeRanges(projection, draggingIdentity)
   const projectFrames = useProjectFrames(rows, props.activeWorktreeId)
   const rowContext = buildWorktreeVirtualRowContext({
-    getDragRanges: rowGeometry.getRanges,
+    getDragRanges: () => rowGeometry.getRanges(draggingIdentity),
     hiddenDragRanges,
     projectFrames,
     props: rowProps,

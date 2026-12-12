@@ -158,7 +158,11 @@ it('refreshes a pinned catalog with verified preview bytes and leaves unrelated 
       stale: false,
       marketplace: { resolvedCommit: firstCommit }
     })
-    expect(await readFile(reusablePath, 'utf8')).toContain('"reusable": true')
+    expect(JSON.parse(await readFile(reusablePath, 'utf8'))).toMatchObject({
+      schemaVersion: 3,
+      marketplaceCommit: firstCommit,
+      reusable: true
+    })
 
     const trace = join(root, 'refresh.trace')
     vi.stubEnv('GIT_TRACE2_EVENT', trace)
@@ -206,9 +210,10 @@ it('refreshes a pinned catalog with verified preview bytes and leaves unrelated 
       images: { icon: { width: 128, height: 128 } }
     })
     if (supportsFiltering) {
+      // The catalog changed, but its verified image bytes were already cached.
       expect(
         (await gitOperations()).filter((argv) => argv.includes('--stdin') && argv.includes('fetch'))
-      ).toHaveLength(1)
+      ).toHaveLength(0)
     }
 
     const newImage = Buffer.from(

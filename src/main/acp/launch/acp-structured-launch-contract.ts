@@ -3,7 +3,7 @@ import type { AgentSessionAccountHome } from '../../../shared/agent-session/life
 import type { StructuredAgentCommand } from '../../native-chat/agent-launch/structured-agent-command-resolution'
 import type { McpServer } from '../generated/acp-protocol.generated'
 import type { AcpKeptLaunch, AcpLaunchSpec, AcpPreparedAccount } from './acp-launch-contract'
-import type { AcpInstructionsLaunchFields } from './acp-visuals-instructions'
+import type { AcpVisualsLaunchFields } from './acp-visuals-instructions'
 
 /** Per-chat session store fields carried on an ACP launch across preparation and spawn refresh. */
 export type AcpSessionStoreLaunchFields = {
@@ -16,7 +16,7 @@ export type AcpSessionStoreLaunchFields = {
 }
 
 export type AcpStructuredLaunch = StructuredAgentCommand &
-  AcpInstructionsLaunchFields &
+  AcpVisualsLaunchFields &
   AcpSessionStoreLaunchFields & {
     spec: AcpLaunchSpec
     antigravityChatAuth?: AntigravityChatAuthConfig

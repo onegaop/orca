@@ -7,9 +7,16 @@ import { readFirstString } from '../../interactive-tool'
 import type { AntigravityChildWork } from '../../listener-event'
 import type { HookListenerState } from '../../listener-state'
 import type { AntigravityTranscriptOrigin } from './antigravity-transcript-prefetch-scope'
+import { readAntigravityStepIdx } from './antigravity-feedback-tools'
+export {
+  activeAntigravityFeedbackTool,
+  isAntigravityFeedbackTool,
+  trackAntigravityFeedbackTool
+} from './antigravity-feedback-tools'
 
 export function readAntigravityToolCall(hookPayload: Record<string, unknown>): {
   toolName?: string
+  callId?: string
   toolInputSource?: unknown
 } {
   const toolCall = hookPayload.toolCall
@@ -19,6 +26,7 @@ export function readAntigravityToolCall(hookPayload: Record<string, unknown>): {
   const record = toolCall as Record<string, unknown>
   return {
     toolName: readFirstString(record, ['name', 'toolName', 'tool_name']),
+    callId: readFirstString(record, ['id', 'callId', 'call_id', 'toolCallId', 'tool_call_id']),
     toolInputSource: record.args
   }
 }
@@ -130,6 +138,43 @@ export function isAntigravitySubagentTool(toolName: string | undefined): boolean
 
 export function isAntigravitySwarmWaitTool(toolName: string | undefined): boolean {
   return toolName === 'swarm_wait'
+}
+
+/** agy sends a backgrounded run_command's PostToolUse only when the command ends; daemons are never expected to. */
+export function trackAntigravityBackgroundCommand(
+  state: HookListenerState,
+  paneKey: string,
+  eventName: unknown,
+  conversationId: string | undefined,
+  toolName: string | undefined,
+  toolInputSource: unknown,
+  hookPayload: Record<string, unknown>
+): boolean {
+  const stepIdx = readAntigravityStepIdx(hookPayload)
+  if (
+    toolName !== 'run_command' ||
+    !conversationId ||
+    stepIdx === undefined ||
+    (eventName !== 'PreToolUse' && eventName !== 'PostToolUse')
+  ) {
+    return false
+  }
+  const key = `${conversationId}:${stepIdx}`
+  if (eventName === 'PostToolUse') {
+    return state.antigravityChildWorkByPaneKey.get(paneKey)?.commands?.delete(key) === true
+  }
+  const args =
+    typeof toolInputSource === 'object' && toolInputSource !== null ? toolInputSource : {}
+  if ('IsDaemon' in args && args.IsDaemon === true) {
+    return false
+  }
+  let work = state.antigravityChildWorkByPaneKey.get(paneKey)
+  if (!work) {
+    work = {}
+    state.antigravityChildWorkByPaneKey.set(paneKey, work)
+  }
+  work.commands = (work.commands ?? new Set()).add(key)
+  return false
 }
 
 /** Recover subagentParent from a child hook on an open run; parent-only fallback stays provisional so an unknown-origin root Stop is not misclassified as child traffic. */

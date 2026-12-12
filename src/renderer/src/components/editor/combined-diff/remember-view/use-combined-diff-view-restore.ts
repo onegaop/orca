@@ -83,6 +83,7 @@ export function useCombinedDiffViewRestore({
     loadSchedulerRef,
     loadedIndicesRef,
     loadingIndicesRef,
+    pendingIndexOidReloadsRef,
     reloadTimersRef,
     sectionLoadTokensRef,
     sectionsRef,
@@ -217,6 +218,7 @@ export function useCombinedDiffViewRestore({
         })
       )
       loadingIndicesRef.current.clear()
+      pendingIndexOidReloadsRef.current.clear()
       scrollOffsetRef.current = memory?.scrollTop ?? 0
       scrollAnchorRef.current = memory?.scrollAnchor ?? null
       latestDomScrollAnchorRef.current = scrollAnchorRef.current
@@ -261,6 +263,7 @@ export function useCombinedDiffViewRestore({
     setSectionHeights({})
     loadedIndicesRef.current.clear()
     loadingIndicesRef.current.clear()
+    pendingIndexOidReloadsRef.current.clear()
     sectionLoadTokensRef.current.clear()
     supersededLoadIndicesRef.current.clear()
     // Why: the rebuilt rows load fresh, so a refusal recorded against the old set would charge the
@@ -282,6 +285,7 @@ export function useCombinedDiffViewRestore({
     loadSchedulerRef,
     loadedIndicesRef,
     loadingIndicesRef,
+    pendingIndexOidReloadsRef,
     reloadTimersRef,
     sectionLoadTokensRef,
     sectionsRef,

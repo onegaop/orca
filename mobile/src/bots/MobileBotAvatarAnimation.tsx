@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AppState, View } from 'react-native'
 import Svg from 'react-native-svg'
 import type { AvatarKeyframedAnimation } from '../../../src/shared/bots/avatar-packs/avatar-pack-types'
-import { useReducedMotionEnabled } from '../platform/accessibility/use-reduced-motion'
+import { useReduceMotion } from '../platform/accessibility/use-reduced-motion'
 import type { MobileBotAvatarSource } from './host-bot-row-facts'
 import { prepareNativeAvatarScene, renderNativeAvatarNode } from './native-avatar-pack-scene'
 import { useMobileBotAvatarAnimation } from './use-mobile-bot-avatar-animation'
@@ -24,7 +24,7 @@ export function MobileBotAvatarAnimation({
 }: MobileBotAvatarAnimationProps) {
   const data = useMobileBotAvatarAnimation(avatar)
   const scene = useMemo(() => (data ? prepareNativeAvatarScene(data) : null), [data])
-  const reduceMotion = useReducedMotionEnabled()
+  const reduceMotion = useReduceMotion()
   const progress = useAvatarProgress(scene?.animation, reduceMotion === false)
 
   if (!scene) {

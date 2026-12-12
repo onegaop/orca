@@ -11,7 +11,7 @@ import { feedback, radii } from '../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColorScheme, useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { triggerSelection } from '../../platform/haptics/haptics'
-import { useReducedMotionEnabled } from '../../platform/accessibility/use-reduced-motion'
+import { useReduceMotion } from '../../platform/accessibility/use-reduced-motion'
 import { BOTTOM_DRAWER_EASING } from '../bottom-drawer/bottom-drawer-constants'
 
 import type { MobileSwitchProps } from './mobile-control-props'
@@ -38,7 +38,7 @@ export function MobileSwitch({
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const scheme = useMobileColorScheme()
-  const reducedMotion = useReducedMotionEnabled()
+  const reducedMotion = useReduceMotion()
   const progress = useSharedValue(value ? 1 : 0)
   const offColor = colors.translucentFill
   const onColor = colors.textPrimary

@@ -27,5 +27,16 @@ export function applyPanelZoom(level: number): void {
     root.style.setProperty('--web-panel-zoom', String(factor))
   } else {
     window.api.ui.syncPanelZoom()
+    window.api.ui.syncWindowChrome(factor)
   }
+}
+
+/** Apply and synchronize UI zoom for callers shared with the desktop controls. */
+export function applyUIZoom(level: number): void {
+  applyPanelZoom(level)
+}
+
+/** Sync renderer and native chrome after restoring a persisted zoom level. */
+export function syncZoomCSSVar(): void {
+  applyPanelZoom(window.api.ui.getZoomLevel())
 }

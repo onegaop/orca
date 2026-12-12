@@ -141,12 +141,16 @@ export function HostScreenHeader({
     connState,
     embedded,
     floatingWorkspaceEnabled,
+    hidden,
     hostId,
     hostDisplay,
     onHideSidebar,
     router
   } = controller
   const [sharedLinksOpen, setSharedLinksOpen] = useState(false)
+  if (hidden && sharedLinksOpen) {
+    setSharedLinksOpen(false)
+  }
   // The computer's own bot links, once it lists bots; a server's live under that server's account.
   const listsBots = controller.bots.some(
     (entry) => entry.kind === 'listed' && entry.hostId === LOCAL_EXECUTION_HOST_ID

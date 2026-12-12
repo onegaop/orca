@@ -8,3 +8,10 @@ export function NativeChatComposerDetails(
   const shown = useAppStore((state) => state.settings?.nativeChatComposerDetails === true)
   return shown ? <NativeChatComposerWorkspace {...props} /> : null
 }
+
+export function renderNativeChatComposerDetails(
+  props: Parameters<typeof NativeChatComposerDetails>[0],
+  omit: boolean
+) {
+  return omit ? undefined : <NativeChatComposerDetails {...props} />
+}

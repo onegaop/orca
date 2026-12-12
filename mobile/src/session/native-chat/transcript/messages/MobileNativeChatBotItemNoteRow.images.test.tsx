@@ -28,6 +28,7 @@ vi.mock('../../../../components/icons/app-icons', () => ({
   ListTodo: 'ListTodo',
   MessageSquare: 'MessageSquare'
 }))
+vi.mock('lucide-react-native', () => ({ Image: 'ImageIcon' }))
 vi.mock('react-native-svg', () => ({
   default: 'Svg',
   Circle: 'Circle',
