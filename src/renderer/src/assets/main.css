@@ -1942,6 +1942,12 @@ body[data-modal-overlay-open]
   pointer-events: none;
 }
 
+/* The collapsed workspace card and the macOS seam share ::after, which would draw a narrow box. */
+[data-shell-card][data-shell-unified-mac-titlebar]
+  [data-workspace-shell-content][data-shell-card-below-header]::after {
+  content: none;
+}
+
 [data-shell-card][data-shell-unified-mac-titlebar] [data-vertical-top-strip] {
   background-color: var(--shell-frame);
 }
