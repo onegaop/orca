@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { NO_RESOURCE_EVIDENCE } from '@/lib/workspace/ownership/workspace-copy-owner'
 import {
   useDiffCommentView,
@@ -62,9 +63,9 @@ export default function DiffViewer({
     () => ({ diffWordWrap, diffShowWhitespace }),
     [diffWordWrap, diffShowWhitespace]
   )
-  const addDiffComment = useAppStore((s) => s.addDiffComment)
-  const deleteDiffComment = useAppStore((s) => s.deleteDiffComment)
-  const updateDiffComment = useAppStore((s) => s.updateDiffComment)
+  const addDiffComment = appStoreActions.addDiffComment
+  const deleteDiffComment = appStoreActions.deleteDiffComment
+  const updateDiffComment = appStoreActions.updateDiffComment
   const { owner: commentOwner, comments: allDiffComments } = useDiffCommentView(
     worktreeId,
     noteSource

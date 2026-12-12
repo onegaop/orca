@@ -1,3 +1,4 @@
+import type { TitleBarOverlayColors } from '../presentation/window-title-bar-overlay'
 import { ipcMain, Menu, type BrowserWindow, type WebContents } from 'electron'
 import { browserSiteDisplayController } from '../../browser/site-settings/display/browser-site-display-controller'
 import { syncWindowChrome } from './main-window-visual-lifecycle'
@@ -15,13 +16,21 @@ export function installMainWindowChromeIpc(
   }
   ipcMain.on(panelZoomChannel, onPanelZoom)
   const windowChromeChannel = 'ui:sync-window-chrome'
-  const onSyncWindowChrome = (event: Electron.IpcMainEvent, zoomFactor: number): void => {
+  const onSyncWindowChrome = (
+    event: Electron.IpcMainEvent,
+    zoomFactor: number,
+    colors?: TitleBarOverlayColors
+  ): void => {
     if (
       event.sender === rendererWebContents &&
       !mainWindow.isDestroyed() &&
       Number.isFinite(zoomFactor)
     ) {
-      syncWindowChrome(mainWindow, zoomFactor)
+      syncWindowChrome(
+        mainWindow,
+        zoomFactor,
+        colors && typeof colors === 'object' ? colors : undefined
+      )
     }
   }
   ipcMain.on(windowChromeChannel, onSyncWindowChrome)

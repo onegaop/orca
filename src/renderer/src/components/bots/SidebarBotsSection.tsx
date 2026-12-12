@@ -55,6 +55,7 @@ import { BotsRevealProvider } from './bots-sidebar-reveal-context'
 import { SidebarBotsEmptyState } from './SidebarBotsEmptyState'
 import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
 import { useBotNumberShortcutTargets } from './use-bot-number-shortcut-targets'
+import { appStoreActions } from '@/store/actions'
 
 /** Lists bots from this computer and paired servers in the sidebar. */
 export function SidebarBotsSection({
@@ -68,7 +69,7 @@ export function SidebarBotsSection({
   const hasRequests = useSharedBotRequests().length > 0
   const bots = useBots()
   const savedCollapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
-  const toggleCollapsedGroup = useAppStore((s) => s.toggleCollapsedGroup)
+  const toggleCollapsedGroup = appStoreActions.toggleCollapsedGroup
   const activeWorkspaceId = useAppStore((s) =>
     s.activeView === 'tasks' ||
     s.activeView === 'activity' ||
@@ -91,7 +92,7 @@ export function SidebarBotsSection({
   const [editingGroup, setEditingGroup] = useState<BotGroup | 'new' | null>(null)
   const [editingSquad, setEditingSquad] = useState<BotSquadDialogMode | null>(null)
   const squads = useBotSidebarSquads()
-  const toggleBotSquadFold = useAppStore((s) => s.toggleBotSquadFold)
+  const toggleBotSquadFold = appStoreActions.toggleBotSquadFold
   // Bots and groups share one list and one order; the folded header shows bots only.
   const savedEntries = useMemo(
     () => getHostKeyedBotSidebarEntries(bots, groups, folderWorkspaces),

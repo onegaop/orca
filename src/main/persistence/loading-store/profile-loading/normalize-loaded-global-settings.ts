@@ -47,6 +47,7 @@ import { ONE_SHOT_MIGRATION_MARKERS } from './new-profile-cohort-seeds'
 import { isTaskViewPresetId } from '../../../../shared/work-items/task-preset-query'
 import { normalizeAllowedUncHosts } from '../../../../shared/file-access/unc-host'
 import { normalizePausedAccounts } from '../../../../shared/settings/paused-accounts'
+import { normalizeWorkspaceDirHistory } from '../../../../shared/worktree/paths/orca-workspace-layout'
 
 export function normalizeLoadedGlobalSettings(
   parsed: PersistedState,
@@ -110,7 +111,10 @@ export function normalizeLoadedGlobalSettings(
     ...defaults.settings,
     // Legacy stored booleans cannot distinguish opt-in from the old default; retain explicit true.
     ...normalizeLoadedWorkspaceDirSetting(
-      stripRetiredGlobalSettings(parsed.settings),
+      {
+        ...stripRetiredGlobalSettings(parsed.settings),
+        workspaceDirHistory: normalizeWorkspaceDirHistory(parsed.settings?.workspaceDirHistory)
+      },
       defaults.settings
     ),
     defaultTuiAgent: normalizeDefaultTuiAgent(parsed.settings?.defaultTuiAgent),

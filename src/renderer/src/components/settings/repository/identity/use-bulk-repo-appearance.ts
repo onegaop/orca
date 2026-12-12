@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
@@ -11,7 +12,7 @@ export function useBulkRepoAppearance(repo: Repo): {
 } {
   const t = useTranslate()
   const repos = useAppStore((state) => state.repos)
-  const storeUpdateRepo = useAppStore((state) => state.updateRepo)
+  const storeUpdateRepo = appStoreActions.updateRepo
   const plan = useMemo(() => planBulkRepoAppearanceUpdates(repo, repos), [repo, repos])
   const [applying, setApplying] = useState(false)
 

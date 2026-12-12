@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import {
   DEFAULT_NATIVE_CHAT_CODE_FONT_SIZE,
   DEFAULT_NATIVE_CHAT_FONT_SIZE,
@@ -63,7 +64,7 @@ export function AppearanceChatSection({
   const increase = formatPrimaryShortcutLabel('zoom.in', keybindings)
   const decrease = formatPrimaryShortcutLabel('zoom.out', keybindings)
   const entries = getChatAppearanceEntriesByKey({ increase, decrease }, t)
-  const updateSettingsOrThrow = useAppStore((state) => state.updateSettingsOrThrow)
+  const updateSettingsOrThrow = appStoreActions.updateSettingsOrThrow
   const update = (updates: NativeChatAppearanceSettings): Promise<boolean> =>
     writeNativeChatAppearance(
       (current) => normalizeNativeChatAppearanceSettings({ ...current, ...updates }),

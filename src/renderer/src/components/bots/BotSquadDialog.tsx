@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import React, { useMemo, useRef, useState } from 'react'
 import { Check, MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -49,7 +50,7 @@ export function BotSquadDialog({
 }): React.JSX.Element {
   const t = useTranslate()
   const squads = useAppStore((s) => s.botSquads)
-  const setBotSquads = useAppStore((s) => s.setBotSquads)
+  const setBotSquads = appStoreActions.setBotSquads
   const editing = mode.kind === 'edit' ? mode.squad : null
 
   const [name, setName] = useState(editing?.name ?? '')

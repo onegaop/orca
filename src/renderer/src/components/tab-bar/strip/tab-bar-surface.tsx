@@ -1,5 +1,7 @@
 import React from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
+import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
@@ -20,7 +22,6 @@ import type { TabStripSegment } from './tab-strip-window'
 import ClientHostedBrowserTabRows from '../browser-tabs/ClientHostedBrowserTabRows'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
-import { TabBarNewTabMenuContentHost } from '../create-menu/TabBarNewTabMenu'
 import type { TabBarNewTabMenuContentProps } from '../create-menu/TabBarNewTabMenuContent'
 import { PinnedHomeTabSlot } from './PinnedHomeTabSlot'
 import {
@@ -28,6 +29,28 @@ import {
   type RenderedTabStrip,
   stripSizeClassName
 } from './rendered-tab-strip'
+
+const LazyTabBarNewTabMenuContent = lazyWithPreload(
+  () =>
+    import('../create-menu/TabBarNewTabMenuContent').then((module) => ({
+      default: module.TabBarNewTabMenuContent
+    })),
+  { reloadKey: 'tab-bar-new-tab-menu-content' }
+)
+
+function TabBarNewTabMenuContentHost(
+  menuProps: TabBarNewTabMenuContentProps
+): React.JSX.Element | null {
+  const hasOpened = useLatchedOpen(menuProps.createMenu.newTabMenuOpen)
+  if (!hasOpened) {
+    return null
+  }
+  return (
+    <React.Suspense fallback={null}>
+      <LazyTabBarNewTabMenuContent {...menuProps} />
+    </React.Suspense>
+  )
+}
 
 export function renderTabBarSurface(
   {
@@ -213,6 +236,8 @@ export function renderTabBarSurface(
             title={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
             aria-label={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
             data-contextual-tour-target="tab-create-menu"
+            onPointerEnter={LazyTabBarNewTabMenuContent.preload}
+            onFocus={LazyTabBarNewTabMenuContent.preload}
           >
             <Plus className="w-3.5 h-3.5" />
           </button>

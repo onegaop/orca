@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { useCallback, useMemo, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { useFloatingProjectGroupHeaderDrag } from '@/components/sidebar/worktree-list/drag/use-floating-project-group-header-drag'
@@ -19,7 +20,7 @@ export function useBotSidebarDrag(
   displayRows: readonly DesktopBotSidebarDisplayRow[],
   listRef: RefObject<HTMLDivElement | null>
 ) {
-  const setBotSquads = useAppStore((s) => s.setBotSquads)
+  const setBotSquads = appStoreActions.setBotSquads
   // Expanded squad children stay out of the root bucket so dragging a header never leaves members behind.
   const topLevelDraggableRows = useMemo(
     () =>

@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import React, { useState } from 'react'
 import { FolderOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -113,7 +114,7 @@ export function AvatarPackCharacterPicker({
   const t = useTranslate()
   const { catalog, loading } = useAvatarPackCatalog(true)
   const defaultPack = useAppStore((s) => s.settings?.avatarDefaultPack)
-  const updateSettings = useAppStore((s) => s.updateSettings)
+  const updateSettings = appStoreActions.updateSettings
 
   const parsedCurrent = parseBotAvatar(currentAvatar)
   const selectedPack = parsedCurrent?.kind === 'avatar-pack' ? parsedCurrent.pack : null

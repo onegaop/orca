@@ -3,7 +3,7 @@ import {
   useDiffCommentView,
   useOwnedDiffCommentTarget
 } from '@/components/diff-comments/use-diff-comment-owner'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { PostRenderPhase } from '@pierre/diffs'
 import { detectLanguage } from '../../../../../../shared/editor-language/editor-language-detect'
 import { useAppStore } from '@/store'
@@ -18,6 +18,7 @@ import { getLiveDiffSectionRenderLimit } from './diff-section-live-render-limit'
 import { useDiffSectionFallbackCleanup } from './useDiffSectionFallbackCleanup'
 import { submitDiffSectionComment } from './diff-section-comment-submit'
 import { isEditableDiffSection } from './diff-section-types'
+import { appStoreActions } from '@/store/actions'
 import type { DiffSectionItemProps } from './diff-section-item-props'
 import { PierreDiffSurface } from '@/components/editor/pierre-diff/PierreDiffSurface'
 import type { PierreDiffInput } from '@/components/editor/pierre-diff/pierre-diff-metadata'
@@ -30,7 +31,7 @@ import { usePierreDiffLanguage } from '@/components/editor/pierre-diff/pierre-di
 
 const EMPTY_DIFF_COMMENTS: readonly DecoratedDiffComment[] = []
 
-export function DiffSectionItem({
+export const DiffSectionItem = memo(function DiffSectionItem({
   section,
   index,
   editStateKey,
@@ -64,9 +65,9 @@ export function DiffSectionItem({
     () => ({ diffWordWrap, diffShowWhitespace }),
     [diffWordWrap, diffShowWhitespace]
   )
-  const addDiffComment = useAppStore((s) => s.addDiffComment)
-  const deleteDiffComment = useAppStore((s) => s.deleteDiffComment)
-  const updateDiffComment = useAppStore((s) => s.updateDiffComment)
+  const addDiffComment = appStoreActions.addDiffComment
+  const deleteDiffComment = appStoreActions.deleteDiffComment
+  const updateDiffComment = appStoreActions.updateDiffComment
   const { owner: commentOwner, comments: allDiffComments } = useDiffCommentView(
     worktreeId,
     noteSource
@@ -384,4 +385,4 @@ export function DiffSectionItem({
       )}
     </div>
   )
-}
+})

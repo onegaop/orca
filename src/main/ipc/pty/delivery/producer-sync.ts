@@ -15,6 +15,7 @@ import {
   visibleRendererPtys
 } from './visibility-state'
 import type { PtyIpcSession } from '../session'
+import { pendingPtyDataLength } from './pending-pty-chunks'
 
 export function updateProducerFlowControl(session: PtyIpcSession, id: string): void {
   if (!PRODUCER_FLOW_CONTROL_ENABLED) {
@@ -26,7 +27,8 @@ export function updateProducerFlowControl(session: PtyIpcSession, id: string): v
         lowWatermarkChars: PRODUCER_FLOW_ACTIVE_LOW_WATERMARK_CHARS
       }
     : undefined
-  session.producerFlowControl.update(id, session.pendingData.get(id)?.data.length ?? 0, watermarks)
+  const pending = session.pendingData.get(id)
+  session.producerFlowControl.update(id, pending ? pendingPtyDataLength(pending) : 0, watermarks)
 }
 
 export function syncPtyBackgroundedDelivery(

@@ -75,7 +75,7 @@ export function composeParsedCallback(
   onParsed: TerminalOutputParsedCallback | undefined,
   ackCreditsParsed: (() => void) | undefined,
   pacer: (() => void) | undefined,
-  parsedData: string
+  hasParsedData: boolean
 ): TerminalOutputParsedCallback {
   // Always provide completion: it settles pipeline health, avoiding a needless probe round-trip for every healthy idle pane.
   return () => {
@@ -85,7 +85,7 @@ export function composeParsedCallback(
       ackCreditsParsed?.()
       pacer?.()
       settleTerminalWriteStallWatch(terminal)
-      if (parsedData) {
+      if (hasParsedData) {
         // At parse, so output queued before an atlas rebuild re-arms the atlas it actually grew.
         noteTerminalWebglAtlasOutput(terminal)
       }
@@ -145,7 +145,7 @@ export function writeQueuedChunk(entry: QueueEntry): 'foreground' | 'background'
               queuedWrite.onParsed,
               ackCreditsParsed,
               pacer,
-              queuedWrite.data
+              queuedWrite.data.length > 0
             ),
             onWriteFailure: composeWriteFailureCallback(entry.terminal, ackCreditsParsed)
           }
@@ -158,7 +158,7 @@ export function writeQueuedChunk(entry: QueueEntry): 'foreground' | 'background'
             queuedWrite.onParsed,
             ackCreditsParsed,
             pacer,
-            queuedWrite.data
+            queuedWrite.data.length > 0
           ),
           composeWriteFailureCallback(entry.terminal, ackCreditsParsed)
         )

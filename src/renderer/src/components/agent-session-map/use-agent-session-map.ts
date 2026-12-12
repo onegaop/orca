@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
+import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store'
 import { buildAgentSessionMap } from '../../../../shared/agent-session-map/build-agent-session-map'
 import type { AgentMap } from '../../../../shared/agent-session-map/agent-session-map-model'

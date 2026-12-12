@@ -40,17 +40,18 @@ export function useTerminalPaneChatState(controller: TerminalPaneTitleController
   const {
     unifiedTabId,
     isChatViewMode,
-    unifiedTabLabel,
+    tabAgent,
     isTabPinned,
     effectiveChatViewMode,
     effectiveMapViewMode,
-    runtimePaneTitlesByPaneId,
+    unifiedTabLabel,
+    paneAgents,
     tabAgentTypeByLeaf,
     savedLayout,
     terminalTab,
     restoredLayout,
     expectedLayoutLeafIds
-  } = useTerminalPaneTabState({ tabId, worktreeId })
+  } = useTerminalPaneTabState({ tabId, worktreeId, paneTitles: controller.paneTitles })
   const getNativeChatLeafIds = useCallback((): string[] => {
     const mountedLeafIds = managerRef.current?.getPanes().map((pane) => pane.leafId) ?? []
     return [...new Set([...expectedLayoutLeafIds, ...mountedLeafIds])]
@@ -83,19 +84,11 @@ export function useTerminalPaneChatState(controller: TerminalPaneTitleController
       return resolveNativeChatLeafTitleAgent({
         leafId,
         panes: managerRef.current?.getPanes() ?? [],
-        runtimePaneTitlesByPaneId,
-        tabLabel: hasSingleKnownLeaf ? unifiedTabLabel : null,
-        terminalTitle: hasSingleKnownLeaf ? terminalTab?.title : null
+        paneAgents,
+        tabAgent: hasSingleKnownLeaf ? tabAgent : null
       })
     },
-    [
-      getNativeChatLeafIds,
-      getTabWideAgentHintLeafId,
-      runtimePaneTitlesByPaneId,
-      terminalTab?.title,
-      unifiedTabLabel,
-      managerRef
-    ]
+    [getNativeChatLeafIds, getTabWideAgentHintLeafId, paneAgents, tabAgent, managerRef]
   )
   const isChatEligibleForLeaf = useCallback(
     (leafId: string | null): boolean => {
@@ -248,7 +241,6 @@ export function useTerminalPaneChatState(controller: TerminalPaneTitleController
     effectiveMapViewMode,
     unifiedTabLabel,
     isTabPinned,
-    runtimePaneTitlesByPaneId,
     tabAgentTypeByLeaf,
     setTabViewMode,
     savedLayout,

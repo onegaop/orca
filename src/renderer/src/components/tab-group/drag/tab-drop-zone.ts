@@ -1,9 +1,9 @@
 import type { TabDropZone } from './tab-drag-data'
 
-/** Matches TabGroupPanel tab row height (`h-[32px]`). */
-export const TAB_GROUP_TAB_STRIP_HEIGHT_PX = 32
-
 type PaneRect = { left: number; top: number; width: number; height: number }
+
+// Tab pills end above the body and click drift measures 12-18px, so a drifted click stays in this band.
+const TAB_STRIP_PULL_OUT_PX = 18
 
 export function resolveDropZone(
   rect: { left: number; top: number; width: number; height: number },
@@ -34,45 +34,27 @@ export function resolveDropZone(
   return localY < rect.height / 2 ? 'up' : 'down'
 }
 
-/** Outer band of a split pane panel where drags open another split. */
+/** Outer band of a split pane's body where drags open another split. */
 export function resolvePaneColumnEdgeZone(
-  panelRect: PaneRect,
+  _panelRect: PaneRect,
+  bodyRect: PaneRect,
   point: { x: number; y: number },
-  options?: {
-    bodyRect?: PaneRect | null
-    tabStripHeightPx?: number
-  }
+  isDragSourcePane: boolean
 ): Exclude<TabDropZone, 'center'> | null {
-  // Side edges belong to the body: a vertical tab list to its left would otherwise eat the left edge.
-  const horizontal = options?.bodyRect ?? panelRect
-  const localX = point.x - horizontal.left
-  const horizontalEdge = horizontal.width * 0.2
+  // Everything above the measured body is the tab strip, reserved for reordering.
+  const splitZoneTop = bodyRect.top + (isDragSourcePane ? TAB_STRIP_PULL_OUT_PX : 0)
+  if (point.y < splitZoneTop || bodyRect.height <= 0) {
+    return null
+  }
+
+  const localX = point.x - bodyRect.left
+  const horizontalEdge = bodyRect.width * 0.2
 
   if (localX < horizontalEdge) {
     return 'left'
   }
-  if (localX > horizontal.width - horizontalEdge) {
+  if (localX > bodyRect.width - horizontalEdge) {
     return 'right'
-  }
-
-  const tabStripHeight = options?.tabStripHeightPx ?? TAB_GROUP_TAB_STRIP_HEIGHT_PX
-  const tabStripBottom = panelRect.top + tabStripHeight
-  // Reserve the strip for reordering; vertical split targets belong to the pane body.
-  if (point.y < tabStripBottom) {
-    return null
-  }
-
-  const bodyRect =
-    options?.bodyRect ??
-    ({
-      left: panelRect.left,
-      top: tabStripBottom,
-      width: panelRect.width,
-      height: Math.max(0, panelRect.height - tabStripHeight)
-    } satisfies PaneRect)
-
-  if (bodyRect.height <= 0) {
-    return null
   }
 
   const bodyLocalY = point.y - bodyRect.top

@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '@/store/index'
 import {
@@ -52,7 +53,7 @@ function openSession(): TabSearchSession {
 
 function TabSearchContent({ visible }: { visible: boolean }): React.JSX.Element {
   const t = useTranslate()
-  const closeModal = useAppStore((s) => s.closeModal)
+  const closeModal = appStoreActions.closeModal
   const [session, setSession] = useState(openSession)
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')

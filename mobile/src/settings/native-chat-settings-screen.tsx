@@ -1,3 +1,4 @@
+import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Platform } from 'react-native'
@@ -8,12 +9,10 @@ import { ComposerUsagePositionPicker } from '../composer-usage/ComposerUsagePosi
 import { UsagePaceColorThresholdsPicker } from '../composer-usage/UsagePaceColorThresholdsPicker'
 import { ListRow } from '../components/list/ListGroup'
 import { MobileSegmentedControl } from '../components/controls/MobileSegmentedControl'
-import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { PickerModal, type PickerOption } from '../components/sheets/PickerModal'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import {
-  nativeChatFontScale,
   resetNativeChatTextSettings,
   updateNativeChatTextSettings,
   useNativeChatTextSettingsSnapshot,
@@ -31,7 +30,6 @@ import {
   nativeChatTextSizeLabel,
   StackedRow
 } from './native-chat-text-controls'
-import { NativeChatTextPreview } from './native-chat-text-preview'
 import { SettingsScreen, SettingsSection, settingsScreenStylesSheet } from './settings-screen-frame'
 import { useThemedStyles } from '../theme/themed-styles'
 
@@ -62,6 +60,9 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
   const t = useMobileTranslation()
   const router = useRouter()
   const { settings, stored } = useNativeChatTextSettingsSnapshot()
+  const { defaultView, setDefaultView } = useMobileDefaultSessionViewPreference()
+  const chatDefault = defaultView === 'chat'
+  const label = t('settings.nativeChatSettingsScreen.openInChat', 'Open agent sessions in chat')
   const imageSize = useNativeChatMarkdownImageSize()
   const imageSizeSegments: { value: NativeChatMarkdownImageSize; label: string }[] = [
     { value: 'compact', label: t('settings.nativeChatImage.compact', 'Compact') },
@@ -69,14 +70,9 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
     { value: 'column', label: t('settings.nativeChatImage.column', 'Column width') }
   ]
   const [fontPickerOpen, setFontPickerOpen] = useState(false)
-  // The preview follows a drag; the size saves once when it ends.
   const [draggedSize, setDraggedSize] = useState<number | null>(null)
   const size = draggedSize ?? settings.size
   const fonts = fontOptions(t)
-
-  const { defaultView, setDefaultView } = useMobileDefaultSessionViewPreference()
-  const chatDefault = defaultView === 'chat'
-  const label = t('settings.nativeChatSettingsScreen.openInChat', 'Open agent sessions in chat')
 
   // The slider's gesture needs a root here, as Terminal settings has.
   return (
@@ -95,14 +91,10 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
           />
         }
       >
-        <NativeChatTextPreview fontScale={nativeChatFontScale(size)} />
         <SettingsSection
           first
           title={t('settings.nativeChatText.heading', 'Text')}
-          footer={t(
-            'settings.nativeChatText.footer',
-            'Pinch in a chat to change it; it saves here.'
-          )}
+          footer={t('settings.nativeChatText.footer', 'Pinch to resize text in chat.')}
         >
           <StackedRow
             key="size"

@@ -1,9 +1,9 @@
+import { appStoreActions } from '@/store/actions'
 import type React from 'react'
 import { KeepRightSidebarTabSetting } from './KeepRightSidebarTabSetting'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { DefaultProjectBadgeStyle } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '../../../store/index'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroupSubsection } from '../section-layout/SettingsGroup'
 import {
@@ -31,7 +31,7 @@ export function AppearanceSidebarSubsection({
   workspaceCardLayoutEntry
 }: AppearanceSidebarSubsectionProps): React.JSX.Element {
   const t = useTranslate()
-  const setWorktreeCardMode = useAppStore((state) => state.setWorktreeCardMode)
+  const setWorktreeCardMode = appStoreActions.setWorktreeCardMode
   const sidebarEntries = getSidebarEntries()
   const agentStateAccentsEntry = getAgentStateAccentsEntry()
   const defaultBadgeEntry = getDefaultProjectBadgeStyleEntry()

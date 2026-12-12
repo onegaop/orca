@@ -1,5 +1,4 @@
 import type { TabGroupLayoutNode } from '../../../../shared/workspace-layout/tab-groups/tab-types'
-import { useAppStore } from '../../store/index'
 import TabGroupPanel, { type TabGroupHostChrome, type TabGroupPanelTabStrip } from './TabGroupPanel'
 import {
   ALL_OUTER_EDGES,
@@ -13,6 +12,7 @@ import '../browser-pane/host-guest/drag/webview-drag-passthrough'
 import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 
 import { ResizeHandle } from '../pane-resize/PaneSplitResizeHandle'
+import { appStoreActions } from '@/store/actions'
 
 // A tab floor, both scroll buttons, + and pane actions.
 
@@ -52,8 +52,8 @@ function SplitNode({
   isTabDragActive: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
 }): React.JSX.Element {
-  const setTabGroupSplitRatio = useAppStore((state) => state.setTabGroupSplitRatio)
-  const recordFeatureInteraction = useAppStore((state) => state.recordFeatureInteraction)
+  const setTabGroupSplitRatio = appStoreActions.setTabGroupSplitRatio
+  const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
 
   if (node.type === 'leaf') {
     // A teammate's workspace keeps that space in its viewing row above the strips.

@@ -12,7 +12,6 @@ import {
   usePluginUpdateReviewNoticesStore
 } from '@/store/plugins/updates/plugin-update-review-toast'
 import type { PluginListEntry } from '../list/plugin-list-entries'
-import { useOrcaVersion } from '../state/use-plugin-page-navigation'
 import type { PluginUpdateReviewToast } from '../review/PluginUpdateReviewToast'
 
 // Why load before issuing: the toaster sizes a toast from its first render, and a Suspense fallback
@@ -30,15 +29,23 @@ const PluginUpdateAllDialog = lazy(() =>
   }))
 )
 
-async function loadPluginUpdateEntries(pluginKeys: readonly string[]): Promise<PluginListEntry[]> {
-  const [{ pluginListEntryFromInstalled }, plugins] = await Promise.all([
+async function loadPluginUpdateReviewData(
+  pluginKeys: readonly string[]
+): Promise<{ entries: PluginListEntry[]; orcaVersion: string | null }> {
+  const [{ pluginListEntryFromInstalled }, plugins, orcaVersion] = await Promise.all([
     import('../list/plugin-list-entries'),
-    window.api.plugins.list()
+    window.api.plugins.list(),
+    import('../state/use-plugin-page-navigation')
+      .then(({ readOrcaVersion }) => readOrcaVersion())
+      .catch(() => null)
   ])
   const wanted = new Set(pluginKeys)
-  return plugins
-    .filter((plugin) => wanted.has(plugin.pluginKey))
-    .map((plugin) => pluginListEntryFromInstalled(plugin))
+  return {
+    entries: plugins
+      .filter((plugin) => wanted.has(plugin.pluginKey))
+      .map((plugin) => pluginListEntryFromInstalled(plugin)),
+    orcaVersion
+  }
 }
 
 const TOAST_ID = 'plugin-update-review'
@@ -107,15 +114,18 @@ function useHeldUpdateToast(): void {
 export function PluginUpdateReviewHost(): React.JSX.Element | null {
   useHeldUpdateToast()
   const request = usePluginUpdateReviewDialogStore((state) => state.request)
-  const orcaVersion = useOrcaVersion()
-  const [loaded, setLoaded] = useState<{ id: number; entries: PluginListEntry[] } | null>(null)
+  const [loaded, setLoaded] = useState<{
+    id: number
+    entries: PluginListEntry[]
+    orcaVersion: string | null
+  } | null>(null)
   useEffect(() => {
     if (!request) {
       return
     }
     let stale = false
-    void loadPluginUpdateEntries(request.notices.map((notice) => notice.pluginKey))
-      .then((entries) => {
+    void loadPluginUpdateReviewData(request.notices.map((notice) => notice.pluginKey))
+      .then(({ entries, orcaVersion }) => {
         if (stale) {
           return
         }
@@ -125,7 +135,7 @@ export function PluginUpdateReviewHost(): React.JSX.Element | null {
           closePluginUpdateReviewDialog()
           return
         }
-        setLoaded({ id: request.id, entries })
+        setLoaded({ id: request.id, entries, orcaVersion })
       })
       .catch((cause: unknown) => {
         console.warn('[plugins] update review list failed:', cause)
@@ -146,7 +156,7 @@ export function PluginUpdateReviewHost(): React.JSX.Element | null {
         key={request.id}
         notification
         entries={loaded.entries}
-        orcaVersion={orcaVersion}
+        orcaVersion={loaded.orcaVersion}
         onClose={closePluginUpdateReviewDialog}
         onUpdated={async (keys) => {
           resolvePluginUpdateReviews(

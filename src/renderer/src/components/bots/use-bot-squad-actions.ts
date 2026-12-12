@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
@@ -136,7 +137,7 @@ async function runOpenOrCreateSquadChat(params: {
 /** Opens or creates a Squad's linked group chat, and deletes a Squad without losing its member bots. */
 export function useBotSquadActions({ onOpenBot }: { onOpenBot: () => void }) {
   const t = useTranslate()
-  const setBotSquads = useAppStore((s) => s.setBotSquads)
+  const setBotSquads = appStoreActions.setBotSquads
 
   const openOrCreateSquadChat = useCallback(
     (squad: BotSquad, linkedGroup: BotGroup | null, allBots: readonly Bot[]) =>

@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native'
-import { feedback, radii, spacing, type, typography } from '../../../../theme/mobile-theme'
+import { feedback, radii, spacing, typography } from '../../../../theme/mobile-theme'
 import { themedStyleSheet } from '../../../../theme/themed-styles'
 
 export const TEXT_SIZE = 17
@@ -26,6 +26,11 @@ export const HALF_RULE_GAP = spacing.lgx / 2
 export const TRANSCRIPT_GLYPH_SLOT = spacing.xl
 /** ...and its words start this far past the edge, so every line shares one text column. */
 export const TRANSCRIPT_TEXT_INDENT = TRANSCRIPT_GLYPH_SLOT + 10
+
+/** Scales an 18 pt transcript glyph with text zoom without crossing the 24 pt glyph column. */
+export function scaledTranscriptGlyphSize(fontScale: number): number {
+  return Math.min(TRANSCRIPT_GLYPH_SLOT, Math.round(18 * fontScale))
+}
 
 export const stylesSheet = themedStyleSheet((colors) => ({
   row: {
@@ -76,8 +81,7 @@ export const stylesSheet = themedStyleSheet((colors) => ({
     opacity: feedback.pressedOpacity
   },
   reasoningHeadline: {
-    ...type.footnote,
-    color: colors.textMuted,
+    color: colors.textSecondary,
     flexShrink: 1
   },
   reasoningCaretOpen: {

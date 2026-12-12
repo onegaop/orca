@@ -2,6 +2,7 @@
 import * as z from 'zod'
 import {
   isAgentCliUpdateAgent,
+  type AgentCliChannelLag,
   type AgentCliUpdate,
   type AgentCliUpdateAgent,
   type AgentCliUpdateCheckResult,
@@ -22,25 +23,54 @@ const UpdateSchema = z.looseObject({
     .catch(undefined)
 })
 
+const ChannelLagSchema = z.looseObject({
+  agent: z.string(),
+  installedVersion: z.string(),
+  channelLatestVersion: z.string(),
+  models: z.array(z.looseObject({ id: z.string(), name: z.string(), minVersion: z.string() })),
+  switchCommand: z.string().optional().catch(undefined)
+})
+
 // One malformed or unknown-agent row drops alone, so a newer host's extra agent never hides the rest.
 const UpdatesSchema = z
   .looseObject({
     updates: z.array(z.unknown()),
     current: z.array(z.unknown()).optional().catch(undefined),
-    unavailable: z.array(z.unknown()).optional().catch(undefined)
+    unavailable: z.array(z.unknown()).optional().catch(undefined),
+    channelLags: z.array(z.unknown()).optional().catch(undefined)
   })
-  .transform(({ updates, current, unavailable }): AgentCliUpdateCheckResult => ({
-    updates: updates.flatMap(readUpdate),
-    ...(unavailable ? { unavailable: unavailable.flatMap(readUnavailable) } : {}),
-    ...(current
-      ? {
-          current: current.filter(
-            (agent): agent is AgentCliUpdateAgent =>
-              typeof agent === 'string' && isAgentCliUpdateAgent(agent)
-          )
-        }
-      : {})
-  }))
+  .transform(({ updates, current, channelLags, unavailable }): AgentCliUpdateCheckResult => {
+    const lags = channelLags?.flatMap(readChannelLag)
+    return {
+      updates: updates.flatMap(readUpdate),
+      ...(current
+        ? {
+            current: current.filter(
+              (a): a is AgentCliUpdateAgent => typeof a === 'string' && isAgentCliUpdateAgent(a)
+            )
+          }
+        : {}),
+      ...(unavailable ? { unavailable: unavailable.flatMap(readUnavailable) } : {}),
+      ...(lags?.length ? { channelLags: lags } : {})
+    }
+  })
+
+function readChannelLag(raw: unknown): AgentCliChannelLag[] {
+  const parsed = ChannelLagSchema.safeParse(raw)
+  if (!parsed.success || !isAgentCliUpdateAgent(parsed.data.agent)) {
+    return []
+  }
+  const { agent, installedVersion, channelLatestVersion, models, switchCommand } = parsed.data
+  return [
+    {
+      agent,
+      installedVersion,
+      channelLatestVersion,
+      models,
+      ...(switchCommand ? { switchCommand } : {})
+    }
+  ]
+}
 
 const UnavailableSchema = z.looseObject({
   agent: z.string(),

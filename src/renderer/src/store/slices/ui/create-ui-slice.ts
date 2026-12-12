@@ -1,3 +1,4 @@
+import { createUiVerticalTabListActions } from './ui-slice-vertical-tab-list'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
 import type { UISlice } from './ui-slice-contract'
@@ -28,6 +29,7 @@ export const createUISlice: StateCreator<AppState, [], [], UISlice> = (set, get)
     ...createUiTourActions(set, get),
     ...createUiTrustActions(set, get),
     ...createUiPreferenceActions(set, get),
+    ...createUiVerticalTabListActions(set, get),
     ...createUiSurfaceActions(set, get),
     ...createUiPersistenceActions(set, get),
     ...createUiHydrationActions(set, get),

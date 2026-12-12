@@ -42,6 +42,7 @@ import { botErrorMessage } from './bot-presentation'
 import { openBotSettings } from './bot-settings-open'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { useDeleteBot } from './use-delete-bot'
+import { appStoreActions } from '@/store/actions'
 
 export function BotSidebarRowMenuContent({
   workspaceId,
@@ -61,7 +62,7 @@ export function BotSidebarRowMenuContent({
   menuFooter: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
-  const setWorkspaceUnreadByUser = useAppStore((s) => s.setWorkspaceUnreadByUser)
+  const setWorkspaceUnreadByUser = appStoreActions.setWorkspaceUnreadByUser
   const toggleUnread = (): void => setWorkspaceUnreadByUser(workspaceId, !isUnread, hostId)
   return (
     <ContextMenuContent className="w-52">
@@ -135,7 +136,7 @@ function BotMoveToSquadSubmenu({
 }): React.JSX.Element {
   const t = useTranslate()
   const squads = useAppStore((s) => s.botSquads)
-  const setBotSquads = useAppStore((s) => s.setBotSquads)
+  const setBotSquads = appStoreActions.setBotSquads
   const botKey = botSidebarEntryKey(bot)
   const currentSquad = squadForBotKey(squads, botKey)
   return (
@@ -263,7 +264,7 @@ function BotNotificationMuteMenuItem({ workspaceId }: { workspaceId: string }): 
   const notificationsMuted = useAppStore(
     (s) => s.notificationsMutedByWorktree?.[workspaceId] === true
   )
-  const toggleWorktreeNotificationsMuted = useAppStore((s) => s.toggleWorktreeNotificationsMuted)
+  const toggleWorktreeNotificationsMuted = appStoreActions.toggleWorktreeNotificationsMuted
   return (
     <ContextMenuItem onSelect={() => toggleWorktreeNotificationsMuted(workspaceId)}>
       {notificationsMuted ? <BellRing className="size-3.5" /> : <BellMinus className="size-3.5" />}

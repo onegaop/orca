@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import { usePierreDiffLineCount } from './use-pierre-diff-line-count'
 import { buildPierreDiffSelectionStyle, resolvePierreDiffTheme } from './pierre-diff-theme'
 import type { DiffCommentOwner } from '@/store/slices/diff-comments/diff-comment-owner'
@@ -137,7 +138,7 @@ export function PierreDiffSurface({
   const themeType = editorBase ?? (documentDark ? 'dark' : 'light')
   const narrowLayout = useContext(PierreDiffNarrowLayoutContext)
   const editorFontZoomLevel = useAppStore((s) => s.editorFontZoomLevel)
-  const clearDeliveredDiffComments = useAppStore((s) => s.clearDeliveredDiffComments)
+  const clearDeliveredDiffComments = appStoreActions.clearDeliveredDiffComments
   const activeGroupId = useAppStore((s) =>
     worktreeId ? (s.activeGroupIdByWorktree[worktreeId] ?? worktreeId) : worktreeId
   )

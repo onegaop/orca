@@ -20,7 +20,7 @@ vi.mock('./agent-cli-latest-release', () => ({
   latestAgentCliRelease: async () => '2.5.0'
 }))
 vi.mock('./agent-cli-model-requirements', () => ({
-  readModelsNeedingCliUpdate: async () => []
+  readSplitModelsNeedingCliUpdate: async () => ({ reachable: [], channelLagged: [] })
 }))
 
 async function installCli(bin: string, name: string, update: 'upgrade' | 'update', fails = false) {

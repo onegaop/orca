@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import React, { useCallback, useMemo } from 'react'
 import { SortableContext } from '@dnd-kit/sortable'
 import { useTranslate } from '@/i18n/use-translate'
@@ -45,7 +46,7 @@ function VerticalTabBar({
   const { worktreeId } = props
   const { runtime, itemProjection, itemActions, activeClientHostedBrowserRowId } = model
   const width = useAppStore((state) => state.verticalTabListWidth)
-  const setWidth = useAppStore((state) => state.setVerticalTabListWidth)
+  const setWidth = appStoreActions.setVerticalTabListWidth
   const collapsed = useAppStore((state) => state.verticalTabListCollapsed)
   const strip = resolveRenderedTabStrip({
     itemProjection,

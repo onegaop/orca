@@ -1,9 +1,9 @@
+import { appStoreActions } from '@/store/actions'
 import type React from 'react'
 import { PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
 import type { TabBarProps } from '../tab-bar-props'
 import type { TabBarModel } from '../model/use-tab-bar-model'
@@ -22,7 +22,7 @@ export function VerticalTabListHeader({
   excludedTabId: string | null
 }): React.JSX.Element {
   const t = useTranslate()
-  const setCollapsed = useAppStore((state) => state.setVerticalTabListCollapsed)
+  const setCollapsed = appStoreActions.setVerticalTabListCollapsed
   const newTabLabel = t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')
   const toggleLabel = collapsed
     ? t('auto.components.tab.bar.vertical.VerticalTabListHeader.4214491c78', 'Expand tab list')

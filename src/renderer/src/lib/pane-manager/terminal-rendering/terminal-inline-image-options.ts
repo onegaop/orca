@@ -10,7 +10,7 @@ export function buildInlineImageAddonOptions(): IImageAddonOptions {
   return {
     // Panes enable only the pixel-size window ops and answer CSI 14t/16t in the capability reply handler; this switch would also enable 18t.
     enableSizeReports: false,
-    // Explicit Kitty deletes leave stale tile references on untouched blank cells; never paint checkerboards for them.
+    // xterm otherwise paints a checkerboard in untouched cells after a Kitty image moves or is deleted.
     showPlaceholder: false,
     storageLimit: IMAGE_STORAGE_LIMIT_MB,
     pixelLimit: (IMAGE_STORAGE_LIMIT_MB * 1000000) / 4,

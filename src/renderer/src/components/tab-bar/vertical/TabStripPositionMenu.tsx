@@ -1,3 +1,4 @@
+import { appStoreActions } from '@/store/actions'
 import type React from 'react'
 import { PanelLeft, PanelLeftClose, PanelLeftOpen, PanelTop } from 'lucide-react'
 import {
@@ -29,9 +30,9 @@ export function TabStripPositionMenu({
 }): React.JSX.Element {
   const t = useTranslate()
   const position = useTabStripPosition()
-  const updateSettings = useAppStore((state) => state.updateSettings)
+  const updateSettings = appStoreActions.updateSettings
   const collapsed = useAppStore((state) => state.verticalTabListCollapsed)
-  const setCollapsed = useAppStore((state) => state.setVerticalTabListCollapsed)
+  const setCollapsed = appStoreActions.setVerticalTabListCollapsed
   return (
     <ContextMenu modal={false}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
