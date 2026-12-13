@@ -16,11 +16,7 @@ export function SmoothSpinnersSetting({
   const t = useTranslate()
   const title = t('settings.appearance.smoothSpinners.title', 'Smooth spinners')
   return (
-    <SearchableSetting
-      title={title}
-      description={entry?.description}
-      keywords={entry?.keywords ?? ['spinner', 'animation', 'smooth', 'fps']}
-    >
+    <SearchableSetting title={title} description={entry?.description} keywords={entry?.keywords}>
       <SettingsSwitchRow
         label={title}
         description={entry?.description}

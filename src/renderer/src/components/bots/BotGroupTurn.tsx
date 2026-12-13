@@ -38,6 +38,7 @@ import {
 import { useRecheckNativeChatFileLinksWhenSettled } from '../native-chat/links/actions/use-native-chat-file-link-existence'
 import { NativeChatLinkProviders } from '../native-chat/links/actions/NativeChatLinkProviders'
 import { NativeChatBotAnswerContext } from '../native-chat/messages/rows/native-chat-bot-answer-context'
+import { NativeChatReplyBotContext } from '../native-chat/composer/reply/native-chat-reply-context'
 import type { CommentMarkdownLinkClickHandler } from '@/components/comment-markdown/comment-markdown-element-renderers'
 import { routeNativeChatHref } from '../../../../shared/native-chat/file-access/native-chat-href-routing'
 import type { BotGroupRoomLinks } from './use-bot-group-room-links'
@@ -95,6 +96,10 @@ export const BotGroupTurn = memo(function BotGroupTurn({
       showName: true
     }),
     [hostId, turn.botId, turn.botName, turn.avatar, turn.avatarColor, turn.avatarOutfit]
+  )
+  const replyBot = useMemo(
+    () => ({ botId: turn.botId, botName: turn.botName }),
+    [turn.botId, turn.botName]
   )
   const submissions = session?.submissions ?? noItems
   const readTurn = session?.groupTurnItems
@@ -172,7 +177,6 @@ export const BotGroupTurn = memo(function BotGroupTurn({
       ),
     [projected.conversation, turn.operationId, turn.answer, turn.reply]
   )
-  useBotGroupTranscriptRows(roomRows, turn.operationId, quiet ? noItems : messages)
   // Each room turn opens its subagents in place, as a chat pane does, keyed to this turn.
   const subagentKey = `bot-group-turn:${turn.operationId}`
   const openId = useNativeChatOpenSubagent(subagentKey)?.agentId ?? null
@@ -195,6 +199,7 @@ export const BotGroupTurn = memo(function BotGroupTurn({
     latestTurn: undefined,
     isWorking: working
   })
+  useBotGroupTranscriptRows(roomRows, turn.operationId, quiet ? noItems : scope.messages, replyBot)
   const subagentOpen = scope.agentId !== null
   const scopeMessages = scope.messages
   const subagentHeads = scope.heads
@@ -320,7 +325,9 @@ export const BotGroupTurn = memo(function BotGroupTurn({
               membershipEnded || waiting || rejection || savedEnded ? 0 : status.workedSeconds
             }
             expanded={expanded}
-            onToggleExpanded={lifecycle || savedStatus ? toggleExpanded : undefined}
+            onToggleExpanded={
+              lifecycle || savedStatus || (turn.revoked && groupId) ? toggleExpanded : undefined
+            }
             actions={
               <>
                 {!turn.revoked && !rejection && (working || waiting) ? (
@@ -359,7 +366,9 @@ export const BotGroupTurn = memo(function BotGroupTurn({
           {scope.bar}
           {scope.lead}
           <NativeChatBotAnswerContext value>
-            <NativeChatTranscriptRowStack slots={rows} context={context} />
+            <NativeChatReplyBotContext value={replyBot}>
+              <NativeChatTranscriptRowStack slots={rows} context={context} />
+            </NativeChatReplyBotContext>
           </NativeChatBotAnswerContext>
         </section>
       </NativeChatLinkProviders>

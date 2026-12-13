@@ -67,6 +67,7 @@ export function ChatBehaviorSetting({
     entries.idleStop,
     ...(hostContinuesUsageLimits ? [entries.autoContinueAfterUsageLimit] : []),
     entries.idleCompaction,
+    entries.claudeArtifactTool,
     ...(hostQueuesMessages ? [entries.queueFollowUps] : []),
     entries.scrollToLatestOnSend,
     entries.markNewMessages,
@@ -198,6 +199,21 @@ export function ChatBehaviorSetting({
             'components.settings.nativeChat.idleCompactionToggleLabel',
             'Toggle compacting idle Claude chats'
           )}
+        />
+      </SearchableSetting>
+      <SearchableSetting
+        {...entries.claudeArtifactTool}
+        id={entries.claudeArtifactTool.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <NativeChatHostSwitchSetting
+          settings={settings}
+          hostScope={hostScope}
+          settingKey="nativeChatClaudeArtifactTool"
+          label={entries.claudeArtifactTool.title}
+          description={entries.claudeArtifactTool.description}
+          ariaLabel={entries.claudeArtifactTool.title}
         />
       </SearchableSetting>
       {hostQueuesMessages ? (

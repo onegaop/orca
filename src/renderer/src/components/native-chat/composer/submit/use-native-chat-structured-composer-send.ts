@@ -2,10 +2,7 @@ import type {
   NativeChatStructuredComposerSend,
   UseNativeChatStructuredComposerSendArgs
 } from './native-chat-structured-composer-send-contract'
-export type {
-  NativeChatStructuredComposerSend,
-  UseNativeChatStructuredComposerSendArgs
-} from './native-chat-structured-composer-send-contract'
+export type { NativeChatStructuredComposerSend, UseNativeChatStructuredComposerSendArgs }
 import { serializeNativeChatAgentReferences } from '../pickers/native-chat-agent-reference-send'
 import {
   clearNativeChatAttachmentNotes,
@@ -141,19 +138,23 @@ export function useNativeChatStructuredComposerSend({
       if (interactionPrefix) {
         text = parseAgentSessionInteractionCommand(agent, text)?.prompt ?? interactionPrefix.prompt
       }
-      const classification = classifySend(text)
-      // Notes ride only with their attached images.
-      const notedIds = hostCommand ? [] : attachments.map((attachment) => attachment.id)
-      text = withNativeChatAttachmentNotes(text, draftScopeKey, notedIds)
       // A reply is part of the message, quoted once here. Only a listed command (the chat's own or
       // the agent's, such as /review) and a picked mode skill go without it, keeping it for the next
       // message: words that merely start like one, such as a path or $HOME, are a message.
       const reply =
-        !hostCommand && !pickedModeSkill && classification !== 'command'
+        !hostCommand && !pickedModeSkill && classifySend(text) !== 'command'
           ? readNativeChatReplyTarget(draftScopeKey)
           : null
+      // Notes ride only with their attached images.
+      const notedIds = hostCommand ? [] : attachments.map((attachment) => attachment.id)
+      text = withNativeChatAttachmentNotes(text, draftScopeKey, notedIds)
       if (reply) {
-        text = withNativeChatReplyContext(text, reply, formatAgentTypeLabel(agent))
+        const body = structuredTransport.addressReply?.(text, reply.groupBotId) ?? { text }
+        if ('error' in body) {
+          structuredTransport.onError(body.error)
+          return false
+        }
+        text = withNativeChatReplyContext(body.text, reply, formatAgentTypeLabel(agent))
       }
       const submission = captureNativeChatComposerSubmission(draftScopeKey)
       let consumed = false

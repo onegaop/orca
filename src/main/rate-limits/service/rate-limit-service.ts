@@ -223,9 +223,8 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
 
   /** Counts a paired client's usage stream so polls run without a focused window; returns its release. */
   addUsageViewer(): () => void {
-    const hadViewer = this.usageViewers > 0
     this.usageViewers += 1
-    if (!hadViewer) {
+    if (this.usageViewers === 1) {
       // Queue a follow-up cycle only if connecting this viewer actually re-enabled a provider.
       const { sharedReEnabled } = this.reconcileProviderUsageInternal({ triggerRefresh: false })
       const now = Date.now()
@@ -306,6 +305,7 @@ export class RateLimitService extends RateLimitServiceTargetUsageRead {
       usageRevision: this.usagePublication.revision,
       rateLimits: {
         ...this.state,
+        antigravity: this.publishedAntigravity(),
         ...persisted,
         opencodeGoApiKeyConfigured: this.openCodeGoApiKeyConfigured,
         grokAuthConfigured: this.grokAuthConfigured,

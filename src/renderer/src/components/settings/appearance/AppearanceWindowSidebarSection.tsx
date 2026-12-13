@@ -232,7 +232,7 @@ export function AppearanceWindowSidebarSection({
                   t('auto.components.settings.AppearancePane.7e958ee950', 'Show Git-ignored files')
                 }
                 description={layoutEntries[0]?.description}
-                keywords={layoutEntries[0]?.keywords ?? ['git', 'gitignore', 'ignored']}
+                keywords={layoutEntries[0]?.keywords}
               >
                 <SettingsSwitchRow
                   label={t(

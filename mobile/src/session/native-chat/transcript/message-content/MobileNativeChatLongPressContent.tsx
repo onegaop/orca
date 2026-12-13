@@ -9,7 +9,9 @@ import { useNativeChatMarkdownImageSize } from '../../preferences/native-chat-ma
 import { stylesSheet } from '../messages/mobile-native-chat-message-styles'
 import { mobileNativeChatMarkdownImageSources } from './mobile-native-chat-markdown-image-sources'
 
-// Android uses a message-actions long press; other platforms keep native inline selection.
+// Long-press opens the message's actions: on Android for every message, elsewhere for your own message
+// (replies keep native inline selection there). Screen readers reach that menu through the message's own
+// "More actions" button (MobileNativeChatMessageMeta), so this stays out of the accessibility tree.
 export function MobileNativeChatLongPressContent({
   onLongPress,
   style,

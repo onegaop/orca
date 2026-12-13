@@ -174,7 +174,7 @@ export function SidebarBotsSection({
     useBotsSidebarPendingRename(entries, listRef, collapsed)
   // Previous/Next workspace reaches the bot rows on screen, and a held key previews them as in Projects.
   useBotsKeyboardCyclePublication({ entries: displayRows, listRef, listShown, onOpenBot })
-  const { keyboardPreview, isActiveHome } = useBotsActiveHome(activeWorkspaceId)
+  const { keyboardPreview, isActiveHome } = useBotsActiveHome(activeWorkspaceId, displayRows)
   const toggleBots = (): void => {
     if (!search.endForFold()) {
       toggleCollapsedGroup(BOTS_GROUP_KEY)

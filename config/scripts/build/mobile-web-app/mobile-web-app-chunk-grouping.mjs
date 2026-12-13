@@ -40,8 +40,9 @@ export function entryStaticClosure(metafile, entryOutputPath) {
 }
 
 // esbuild cuts a chunk per set of routes sharing a module; one this small costs more as a request than as code every route loads.
-// The 20,526-byte host-store chunk keeps 15 other chunks separate below this cutoff.
-const MERGED_SHARED_CHUNK_MAX_BYTES = 21 * 1024
+// The list and terminal-link modules share dependencies with smaller route chunks. Keeping both
+// in this group coalesces 16 chunks without changing the entry or total asset budgets.
+const MERGED_SHARED_CHUNK_MAX_BYTES = 22 * 1024
 
 // Small route-shared chunks whose static imports already load at boot or merge too, so merging adds only their own bytes.
 // ESM only: a bare import runs a CommonJS module's body at route load, not where its importer first needs it.

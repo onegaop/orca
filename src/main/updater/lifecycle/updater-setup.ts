@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
 import { defaultReleaseFeed } from '../releases/updater-release-readiness'
 import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
+import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import type { ReleaseBuildListOptions } from '../releases/updater-release-build-cache'
 import {
   managesUpdates,
@@ -12,6 +13,7 @@ import {
 } from '../releases/updater-release-policy'
 import type {
   LinuxPackageInstallInstructions,
+  QuitAndInstallAdmission,
   UpdateCheckOptions,
   UpdateStatus
 } from '../../../shared/updater/update-status-types'
@@ -93,8 +95,8 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
   override quitAndInstall(
     trigger: UpdateInstallTrigger,
     isCurrentTeamRestart?: () => boolean
-  ): void {
-    super.quitAndInstall(trigger, isCurrentTeamRestart)
+  ): QuitAndInstallAdmission {
+    return super.quitAndInstall(trigger, isCurrentTeamRestart)
   }
 
   isQuittingForUpdate(): boolean {
@@ -187,7 +189,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       )
       this.sendStatus({
         state: 'error',
-        message: `The server update did not complete: ${serveHandoffFailure.reason}`,
+        ...updaterCodedMessage('serveUpdateIncomplete', { reason: serveHandoffFailure.reason }),
         failurePhase: 'install',
         version: serveHandoffFailure.targetVersion,
         userInitiated: true

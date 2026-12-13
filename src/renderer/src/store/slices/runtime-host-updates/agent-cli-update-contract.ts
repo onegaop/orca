@@ -9,9 +9,10 @@ export type CheckAgentCliUpdatesOnOpenOptions = {
 export type AgentCliUpdatesSlice = {
   agentCliUpdates: ReadonlyMap<string, AgentCliUpdateHost>
   /** Asks the host which of the user's own CLIs are behind; the host caches its answer. */
-  checkAgentCliUpdates: (target: RuntimeClientTarget) => Promise<void>
+  checkAgentCliUpdates: (target: RuntimeClientTarget, onFresh?: () => void) => Promise<void>
+  followAgentCliAutoUpdate: () => () => void
   /** Checks again now, after any answer already on its way, e.g. once an update finished on the host. */
-  recheckAgentCliUpdates: (target: RuntimeClientTarget) => void
+  recheckAgentCliUpdates: (target: RuntimeClientTarget, onFresh?: () => void) => void
   /** Checks as `checkAgentCliUpdates` does, but past a much shorter interval, when the user opens the list. */
   checkAgentCliUpdatesOnOpen: (
     target: RuntimeClientTarget,

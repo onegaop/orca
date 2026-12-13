@@ -1,8 +1,12 @@
+import { agentCliVersionReadNote } from './agent-cli-version-read-note'
+import type {
+  AgentCliUpdateAgent,
+  AgentCliUpdateRunResult
+} from '../../shared/agent-launch/installation/agent-cli-update'
+import { compareAppVersions } from '../../shared/app-lifecycle/identity/app-version'
+import type { OwnAgentCli } from './agent-cli-own-install'
+import type { UpdaterRun } from './agent-cli-updater-process'
 import { stripAnsiEscapeSequences } from '../../shared/terminal/protocol/escape/ansi-escape-sequences'
-import type { AgentCliUpdateAgent } from '../../shared/agent-launch/installation/agent-cli-update'
-import { AGENT_CLI_PRODUCT_NAMES } from '../../shared/agent-launch/installation/agent-cli-product-names'
-import { englishTranslate } from '../../shared/i18n/english-translate'
-import { getRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
 
 // Spinners send the cursor back to the line start with a large count (e.g. ESC[999D); a short move
 // only nudges within the line, so it stays text-preserving.
@@ -26,31 +30,34 @@ export function plainUpdaterOutput(text: string): string {
     .trim()
 }
 
-export function agentCliUpdateVersionNote(
+export function manualUpdateResult(
   agent: AgentCliUpdateAgent,
-  location: string,
-  version: string | null,
-  latest: string | null
-): string {
-  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
-  const product = AGENT_CLI_PRODUCT_NAMES[agent]
-  if (!version) {
-    return translate(
-      'agentCliUpdate.unreadAfterUpdate',
-      'Orca could not read the version of {{location}} after the update.',
-      { location }
-    )
+  updated: OwnAgentCli,
+  after: string | null,
+  latest: string | null,
+  result: UpdaterRun,
+  command: string
+): AgentCliUpdateRunResult {
+  // Spinners and colours mean nothing outside a terminal; every client shows this as plain text.
+  const output = [result.stdout, result.stderr, result.stoppedBecause ?? '']
+    .map((text) => plainUpdaterOutput(text))
+    .filter(Boolean)
+    .join('\n')
+  // The version decides when readable: a failed run that leaves the CLI at the latest release is done
+  // (e.g. a wrapper around a desktop app's CLI), and a clean exit still behind it (e.g. Homebrew) is not.
+  const current =
+    after && latest
+      ? compareAppVersions(after, latest) >= 0
+      : result.code === 0 && result.stoppedBecause === null
+  if (current) {
+    return { ok: true }
   }
-  if (!latest) {
-    return translate(
-      'agentCliUpdate.readsVersion',
-      'Orca reads {{agent}} {{version}} from {{location}}.',
-      { agent: product, version, location }
-    )
-  }
-  return translate(
-    'agentCliUpdate.readsBehindLatest',
-    'Orca reads {{agent}} {{version}} from {{location}}; the latest release is {{latest}}.',
-    { agent: product, version, location, latest }
-  )
+  // Names the copy Orca reads, so an update that landed in another install (e.g. one shadowed by an
+  // earlier PATH entry) is visible in the failure view.
+  const location =
+    updated.realPath === updated.program
+      ? updated.program
+      : `${updated.program} (${updated.realPath})`
+  const reads = agentCliVersionReadNote(agent, location, after, latest)
+  return { ok: false, output: [output, reads].filter(Boolean).join('\n\n'), command }
 }

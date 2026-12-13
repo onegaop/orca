@@ -12,6 +12,7 @@ import {
   type OpenCodeConfigLayout
 } from '../opencode/model-launch/opencode-model-config-files'
 import { agentSessionSetupFor } from '../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
+import { openCodeForkSessionHistory } from '../opencode/transcripts/opencode-session-history'
 import { isSelectableAgentModel } from '../../shared/agent-session/options/model-catalog/agent-model-visibility'
 
 const isKiloFreeModel = (id: string): boolean => isSelectableAgentModel('kilo', id)
@@ -55,10 +56,5 @@ export const KILO_LAUNCH_SPEC: AcpLaunchSpec = {
   instructions: deliverKiloInstructions,
   compaction: true,
   transcriptImport: null,
-  // Session History does not read Kilo's store, so no row links a chat to its terminal sessions.
-  sessionHistory: {
-    rowAgents: [],
-    rowSessionId: (link) => link.handle.nativeId,
-    parseResumeArgs: () => null
-  }
+  sessionHistory: openCodeForkSessionHistory('kilo')
 }

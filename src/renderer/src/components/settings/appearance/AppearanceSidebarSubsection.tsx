@@ -110,7 +110,7 @@ export function AppearanceSidebarSubsection({
       <SearchableSetting
         title={t('auto.components.settings.AppearancePane.e0f9902e18', 'Show tasks button')}
         description={sidebarEntries[0]?.description}
-        keywords={sidebarEntries[0]?.keywords ?? ['tasks', 'sidebar', 'button']}
+        keywords={sidebarEntries[0]?.keywords}
       >
         <SettingsSwitchRow
           label={t('auto.components.settings.AppearancePane.e0f9902e18', 'Show tasks button')}
@@ -124,7 +124,7 @@ export function AppearanceSidebarSubsection({
       <SearchableSetting
         title={t('auto.components.settings.AppearancePane.7be0027489', 'Show automations button')}
         description={sidebarEntries[1]?.description}
-        keywords={sidebarEntries[1]?.keywords ?? ['automations', 'automation', 'schedule']}
+        keywords={sidebarEntries[1]?.keywords}
       >
         <SettingsSwitchRow
           label={t('auto.components.settings.AppearancePane.7be0027489', 'Show automations button')}
@@ -140,7 +140,7 @@ export function AppearanceSidebarSubsection({
       <SearchableSetting
         title={t('auto.components.settings.AppearancePane.d2b4ddbea0', 'Show Orca Mobile button')}
         description={sidebarEntries[2]?.description}
-        keywords={sidebarEntries[2]?.keywords ?? ['mobile', 'phone', 'sidebar']}
+        keywords={sidebarEntries[2]?.keywords}
       >
         <SettingsSwitchRow
           label={t('auto.components.settings.AppearancePane.d2b4ddbea0', 'Show Orca Mobile button')}

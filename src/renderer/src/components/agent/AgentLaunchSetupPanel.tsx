@@ -19,11 +19,12 @@ import { offeredSurface } from './AgentLaunchOpenIn'
 import { AgentPickerCatalogStatus } from './AgentPickerCatalogStatus'
 import {
   AgentPickerChoiceRows,
+  AgentPickerEmptySearch,
   AgentPickerSearchResults,
   focusSetupSearch,
   useAgentPickerSearch
 } from './agent-picker-search-rows'
-import { Command, CommandList, CommandEmpty, CommandGroup } from '@/components/ui/command'
+import { Command, CommandList, CommandGroup } from '@/components/ui/command'
 import { useTranslate } from '@/i18n/use-translate'
 import { isScreenSubmitShortcut } from '@/lib/keyboard/screen-submit-shortcut'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
@@ -82,6 +83,13 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
   const installed = entry.surfaces.length > 0
   const { searching, results, agentResults, choices, choiceResults, startKey } =
     useAgentPickerSearch(search, modelQuery)
+  const emptyMode = props.suppressEmptySearch
+    ? 'none'
+    : searching && !results.length && !agentResults.length && !choiceResults.length
+      ? 'search'
+      : !search && hasModels && modelQuery && agentPickerCatalogAuthoritative(entry)
+        ? 'command'
+        : 'none'
   const choiceList = useRef<HTMLDivElement>(null)
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
     models.some((model) => model.id === currentModel && model.isLegacy)
@@ -241,22 +249,12 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
               data-focus-behavior="page"
             >
               {!searching && !catalogBannerOutsideList ? catalogStatus : null}
-              {searching && !results.length && !agentResults.length && !choiceResults.length ? (
-                <div
-                  className={
-                    isSwitcher
-                      ? 'px-3 py-6 text-center text-[13px] leading-5 text-muted-foreground'
-                      : 'flex h-9 items-center px-2.5 text-xs text-muted-foreground'
-                  }
-                >
-                  {t('agentPicker.noModels', 'No models match your search.')}
-                </div>
-              ) : null}
-              {!search && hasModels && modelQuery && agentPickerCatalogAuthoritative(entry) ? (
-                <CommandEmpty>
-                  {t('agentPicker.noModels', 'No models match your search.')}
-                </CommandEmpty>
-              ) : null}
+              <AgentPickerEmptySearch
+                mode={emptyMode}
+                switcher={isSwitcher}
+                label={t('agentPicker.noModels', 'No models match your search.')}
+              />
+              {props.modelListHeader}
               <CommandGroup>
                 {searching ? (
                   <AgentPickerSearchResults

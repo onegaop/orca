@@ -7,6 +7,7 @@ import {
 } from '@/store/slices/runtime-host-updates/agent-cli-updates'
 import {
   isAgentCliUpdateAgent,
+  type AgentCliChannelLag,
   type AgentCliUpdate,
   type AgentCliUpdateUnavailable
 } from '../../../../shared/agent-launch/installation/agent-cli-update'
@@ -17,6 +18,8 @@ export type AgentCliUpdateView = {
   /** Set while the user's own CLI on this host is behind its latest release. */
   update: AgentCliUpdate | null
   unavailable?: AgentCliUpdateUnavailable
+  /** Set while Orca's model list requires a newer CLI than this install channel publishes. */
+  channelLag?: AgentCliChannelLag | null
   run: AgentCliUpdateRun | null
   /** True after an update for this CLI succeeded on this host during this app session. */
   updated?: boolean
@@ -52,6 +55,8 @@ export function useAgentCliUpdate(
   return {
     update: (supported && host?.updates.find((entry) => entry.agent === supported)) || null,
     unavailable: host?.unavailable?.find((entry) => entry.agent === supported),
+    channelLag:
+      (supported && host?.channelLags?.find((entry) => entry.agent === supported)) || null,
     run: (supported && host?.runs[supported]) || null,
     updated: Boolean(supported && host?.updated?.[supported]),
     start,
