@@ -11,3 +11,8 @@ it('keeps a __ inside a word and drops __ marks around words', () => {
   expect(markdownPlainLine('__*bold italic*__')).toBe('bold italic')
   expect(markdownPlainLine('__/tmp/logs/__')).toBe('/tmp/logs/')
 })
+
+it('preserves separators between marked words and rejects whitespace at the edges', () => {
+  expect(markdownPlainLine('(__A__),__b c__!_字_。')).toBe('(A),b c!字。')
+  expect(markdownPlainLine('__ left__ / __right __')).toBe('__ left__ / __right __')
+})

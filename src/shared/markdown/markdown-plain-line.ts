@@ -14,18 +14,20 @@ const SINGLE_STAR_EMPHASIS = new RegExp(
   String.raw`(^|[^\w*/\\]|${SEPARATOR_BESIDE_NON_GLOB})\*((?:[^\s*][^*]*?)?(?:[^\s*/\\]|${SEPARATOR_BESIDE_NON_GLOB}))\*(?=[^\w*]|$)`,
   'g'
 )
+// These expressions run before mobile web selects a route. Capture and restore the left
+// boundary instead of using lookbehind, which iOS 15 cannot parse.
 // A word in any script (設定_名_を確認, файл_конфиг) keeps its `_`.
 const SINGLE_UNDERSCORE_EMPHASIS =
-  /(?<![\p{L}\p{M}\p{N}_])_([^\s_](?:[^_]*?[^\s_])?)_(?![\p{L}\p{M}\p{N}_])/gu
+  /(^|[^\p{L}\p{M}\p{N}_])_([^\s_](?:[^_]*?[^\s_])?)_(?![\p{L}\p{M}\p{N}_])/gu
 // `__` inside a word (APP__DATABASE__URL, main__init__) is not a mark; the body never spans another `__`.
 const DOUBLE_UNDERSCORE_EMPHASIS =
-  /(?<![\p{L}\p{N}_])__(?=\S)((?:(?!__).)+?)(?<=\S)__(?!_*[\p{L}\p{N}])/gu
+  /(^|[^\p{L}\p{N}_])__(?=\S)((?:(?!__).)*?[^\s_])__(?!_*[\p{L}\p{N}])/gu
 
 function plainEmphasis(line: string): string {
   return line
     .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(DOUBLE_UNDERSCORE_EMPHASIS, '$1')
-    .replace(SINGLE_UNDERSCORE_EMPHASIS, '$1')
+    .replace(DOUBLE_UNDERSCORE_EMPHASIS, '$1$2')
+    .replace(SINGLE_UNDERSCORE_EMPHASIS, '$1$2')
     .replace(SINGLE_STAR_EMPHASIS, '$1$2')
 }
 
