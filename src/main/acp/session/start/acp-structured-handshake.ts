@@ -44,7 +44,11 @@ import {
   deferAcpPermissionMode
 } from '../../options/acp-deferred-permission-mode'
 import { createAcpReadingControl } from '../acp-session-lane-slot'
-import { assertAcpStartingSession, type AcpStructuredChild } from '../children/acp-structured-child'
+import {
+  acpKeepsSessionAfterLoss,
+  assertAcpStartingSession,
+  type AcpStructuredChild
+} from '../children/acp-structured-child'
 
 type AcpHandshakeInput = {
   acquire: StructuredAgentSessionAcquireInput
@@ -249,7 +253,7 @@ export async function initializeAcpStructuredSession(
   const childStops = await probeAcpChildStops(connection, spec.dialect, initialized)
   assertStarting()
   liveLane.apply(liveLane.translator.contextModels(started.response.models, now()))
-  const permissionOutcome = await applyAcpHandshakePermissionMode({
+  const { deferred, fellBackFromAuto } = await applyAcpHandshakePermissionMode({
     child,
     connection,
     options,
@@ -261,7 +265,6 @@ export async function initializeAcpStructuredSession(
     agentVersion: initialized.agentInfo?.version,
     assertStarting
   })
-  const deferredPermission = permissionOutcome.deferred
   const { link, resumeCursor } = await completeAcpHandshakeLink(input, started, takeover)
   assertStarting()
   const reading = liveLane
@@ -292,14 +295,13 @@ export async function initializeAcpStructuredSession(
     now,
     settle: onSettled,
     sessionLost: input.onSessionLost,
-    keepSessionAfterLoss: (error) =>
-      !child.resumed && spec.dialect.sessionLossNeedsResume?.(error) === true,
+    keepSessionAfterLoss: (error) => acpKeepsSessionAfterLoss(child, error),
     cancelGraceMs: deps.stopGraceMs,
     onCancelTimeout: input.onCancelTimeout,
     modelRefusal: (error) => acpNoModelSelected(spec.dialect, options, error)
   })
-  if (deferredPermission !== undefined) {
-    deferAcpPermissionMode(child, deferredPermission, acpDeferredPermissionHooks(child, deps))
+  if (deferred !== undefined) {
+    deferAcpPermissionMode(child, deferred, acpDeferredPermissionHooks(child, deps))
   }
   if (takeover && resume) {
     input.poisoned?.clear(resume.sessionId)
@@ -309,6 +311,6 @@ export async function initializeAcpStructuredSession(
     link,
     reportedOptions: options.observedCurrent(child.permissionModes),
     catalogListing: options.startListing(),
-    ...(permissionOutcome.fellBackFromAuto ? { permissionFallback: 'ask' as const } : {})
+    ...(fellBackFromAuto ? { permissionFallback: 'ask' as const } : {})
   }
 }

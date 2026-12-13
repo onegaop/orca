@@ -1,6 +1,4 @@
-import { lstat, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import {
   pluginGitResolveUrlArgs,
@@ -48,20 +46,6 @@ export async function runPluginGit(
   return stdout.trim()
 }
 
-export async function directoryBytes(path: string): Promise<number> {
-  let total = 0
-  for (const entry of await readdir(path, { withFileTypes: true }).catch(() => [])) {
-    const child = join(path, entry.name)
-    total += entry.isDirectory()
-      ? await directoryBytes(child)
-      : await lstat(child).then(
-          (stat) => stat.size,
-          () => 0
-        )
-  }
-  return total
-}
-
 export const PLUGIN_GIT_DOWNLOAD_TOO_LARGE = 'plugin repository exceeds the download size limit'
 
 export class PluginGitDownloadLimitError extends Error {
@@ -83,4 +67,24 @@ export function gitSupportsBlobFetch(): Promise<boolean> {
 export async function pluginGitUrlResolvesToHttps(url: string): Promise<boolean> {
   const resolved = await runPluginGit(pluginGitResolveUrlArgs(url), tmpdir())
   return URL.parse(resolved)?.protocol === 'https:'
+}
+
+export async function disableImplicitPluginGitFetch(
+  config: string[],
+  repository: string
+): Promise<void> {
+  // Older Git ignores GIT_NO_LAZY_FETCH. Keep all reads inside the explicit download budgets.
+  for (const key of [
+    'remote.origin.promisor',
+    'remote.origin.partialclonefilter',
+    'extensions.partialclone'
+  ]) {
+    await runPluginGit([...config, 'config', '--local', '--unset-all', key], repository).catch(
+      (error: unknown) => {
+        if (!(error instanceof Error && 'code' in error && error.code === 5)) {
+          throw error
+        }
+      }
+    )
+  }
 }

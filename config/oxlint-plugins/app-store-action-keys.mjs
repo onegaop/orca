@@ -253,7 +253,7 @@ const ACTION_KEY_LIST = [
   'updateProject updateProjectFieldValue updateProjectGroup updateProjectGroups',
   'updateProjectHostSetup updatePullRequestGenerationRecord updateRepo updateSettings',
   'updateSettingsOrThrow updateTabPtyId updateTabTitle updateTabTitles',
-  'updateWorkspaceCleanupBrowseState updateWorktreeBaseStatus updateWorktreeGitIdentity',
+  'updateWorktreeBaseStatus updateWorktreeGitIdentity',
   'updateWorktreeLineage updateWorktreeMeta updateWorktreeRemoteBranchConflict',
   'updateWorktreesMeta upsertTerminalQuickCommand'
 ]

@@ -11,6 +11,7 @@ import {
 import { startInactiveAntigravityFetch } from './service-inactive-antigravity'
 import { verifySingleInactiveAntigravityAccount } from './service-inactive-antigravity-verify'
 import {
+  peekSwitchAccountCheck,
   runSwitchAccountCheck,
   type SwitchAccountCheckProvider
 } from './service-switch-account-check'
@@ -189,8 +190,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
         this.inactiveCodexCache.delete(account.id)
         return
       }
-      const cached = this.inactiveCodexCache.get(account.id) ?? null
-      const applied = this.applyStalePolicy(fresh, cached)
+      const applied = this.applyStalePolicy(fresh, this.inactiveCodexCache.get(account.id) ?? null)
       this.inactiveCodexCache.set(account.id, applied)
       this.recordUsageReading(applied, account.id)
     } catch {
@@ -233,6 +233,17 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     this.pushToRenderer()
   }
 
+  private readonly isSwitchCheckEnabled = (p: SwitchAccountCheckProvider): boolean =>
+    p === 'claude'
+      ? this.isClaudeOAuthUsageEnabled() && this.isProviderUsageEnabled('claude')
+      : this.isProviderUsageEnabled(p)
+
+  /** The check `verifyAccountForSwitch` already settled; never reads usage or a login. */
+  peekAccountSwitchCheck(provider: SwitchAccountCheckProvider, accountId: string, at = 0) {
+    const host = { checks: this.switchAccountChecks, isEnabled: this.isSwitchCheckEnabled }
+    return peekSwitchAccountCheck(host, provider, accountId, at)
+  }
+
   /** Lazy per-candidate login check before an automatic switch, deduped and capped per 30 min. */
   verifyAccountForSwitch(
     provider: SwitchAccountCheckProvider,
@@ -244,10 +255,7 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
     return runSwitchAccountCheck(
       {
         checks: this.switchAccountChecks,
-        isEnabled: (p) =>
-          p === 'claude'
-            ? this.isClaudeOAuthUsageEnabled() && this.isProviderUsageEnabled('claude')
-            : this.isProviderUsageEnabled(p),
+        isEnabled: this.isSwitchCheckEnabled,
         isRetryAfterActive: (p, id) =>
           p !== 'antigravity' && this.isRetryAfterActive(cache(p).get(id) ?? null),
         findClaudeAccount: (id) => this.inactiveClaudeAccountsResolver?.().find((a) => a.id === id),

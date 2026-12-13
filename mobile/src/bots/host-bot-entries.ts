@@ -29,6 +29,7 @@ import { readersRows } from './mobile-bot-row-line'
 import type { DrawnBotEntry } from './host-bot-squad-rows'
 export type { DrawnBotEntry } from './host-bot-squad-rows'
 import { hostBotChatItems } from './host-bot-chat-items'
+import { botLineLive } from '../../../src/shared/bots/bot-sidebar-chat-groups'
 import { hostBotFoldKey } from './host-bot-fold-key'
 import { botListsUnderRow } from '../../../src/shared/bots/bot-sidebar-tree'
 import { hostBotsKey } from './host-bots-read'
@@ -165,7 +166,10 @@ export function drawHostBotEntries(
             botId: bot.id,
             folds: inputs.chatFolds,
             steps: inputs.chatSteps,
-            dimmed: bot.paused
+            dimmed: bot.paused,
+            lineLive: botLineLive(
+              statusWorkers.map((worker) => [worker.worktreeId, getWorktreeDotStatus(worker)])
+            )
           })
     // As the desktop's search: a bot whose name doesn't match may match by what it's for, which its row then shows.
     const nameMatches = !query || matchBotSearchText(bot.name, inputs.search) !== null

@@ -1,6 +1,6 @@
 import { registerFilesystemPreviewReadHandlers } from './filesystem-preview-read-handlers'
 import { classifyFilesystemDirectoryEntries } from '../../../filesystem/local-file-io/filesystem-symlink-directory-entries'
-import { findSymlinkBelowRoot } from '../../../filesystem/local-file-io/filesystem-symlink-ancestor'
+import { registerSymlinkReadHandlers } from './filesystem-symlink-read-handlers'
 import { markdownDocumentsFromRelativePaths } from '../../../../shared/file-listing/markdown-document-paths'
 import {
   capturePathExistence,
@@ -50,6 +50,7 @@ export function registerFilesystemReadHandlers(
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   registerFilesystemChunkReadHandler(context, ipc)
+  registerSymlinkReadHandlers(context, ipc)
   const { store } = context
 
   ipc.handle(
@@ -231,23 +232,6 @@ export function registerFilesystemReadHandlers(
       await import('../../../native-chat/image-conversion/converted-agent-image-save')
     return discardConvertedAgentImages(paths)
   })
-
-  ipc.handle(
-    'fs:findSymlinkBelowRoot',
-    (
-      _event,
-      args: { rootPath: string; path: string; which: 'first' | 'deepest' }
-    ): Promise<string | null> =>
-      guardWslUncPathAccess(args.rootPath, async () => {
-        // Why the root: the walk only lstats the segments of a path lexically below it, never lists or reads.
-        await resolveDesktopAuthorizedPath(args.rootPath, store)
-        return findSymlinkBelowRoot(
-          args.rootPath,
-          args.path,
-          args.which === 'first' ? 'first' : 'deepest'
-        )
-      })
-  )
 
   ipc.handle(
     'fs:pathsExist',

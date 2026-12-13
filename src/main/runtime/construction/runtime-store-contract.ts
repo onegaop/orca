@@ -139,6 +139,9 @@ export type RuntimeStore = {
     avatarPacksDir?: GlobalSettings['avatarPacksDir']
     avatarPacksEnabled?: GlobalSettings['avatarPacksEnabled']
     avatarDefaultPack?: GlobalSettings['avatarDefaultPack']
+    agentCliUpdateMode?: GlobalSettings['agentCliUpdateMode']
+    checkAgentCliUpdates?: boolean
+    agentCliAutoUpdatePromptSeen?: boolean
     telemetry?: GlobalSettings['telemetry']
     browserClientHostedRemoteEnabled?: GlobalSettings['browserClientHostedRemoteEnabled']
     autoRenameBranchFromWork?: GlobalSettings['autoRenameBranchFromWork']

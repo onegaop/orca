@@ -662,6 +662,9 @@ import {
   GmailSendParams
 } from './google-write-params'
 import {
+  AgentCliAutoPlanParams,
+  AgentCliAutoResultParams,
+  AgentCliAutoRunParams,
   AgentCliUpdateCheckParams,
   AgentCliUpdateRunParams
 } from './host-management/agent-cli-update-params'
@@ -983,6 +986,7 @@ import {
   WorktreeSelector as WorktreeSelectorOfGitCoreParams
 } from './source-control/git-core-params'
 import {
+  GitBulkDiscard,
   GitBulkPaths,
   GitBulkStage,
   GitCheckout,
@@ -1349,6 +1353,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentActivity.marks': AgentActivityMarksParams,
   'agentActivity.orchestration': AgentActivityOrchestrationParams,
   'agentActivity.setRead': AgentActivitySetReadParams,
+  'agentCliUpdate.autoPlan': AgentCliAutoPlanParams,
+  'agentCliUpdate.autoResult': AgentCliAutoResultParams,
+  'agentCliUpdate.autoRun': AgentCliAutoRunParams,
   'agentCliUpdate.check': AgentCliUpdateCheckParams,
   'agentCliUpdate.run': AgentCliUpdateRunParams,
   'agentCliUpdate.subscribe': null,
@@ -1909,7 +1916,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'git.blame': GitBlame,
   'git.branchCompare': GitBranchCompare,
   'git.branchDiff': GitBranchDiff,
-  'git.bulkDiscard': GitBulkPaths,
+  'git.bulkDiscard': GitBulkDiscard,
   'git.bulkStage': GitBulkStage,
   'git.bulkUnstage': GitBulkPaths,
   'git.cancelGenerateCommitMessage': WorktreeSelectorOfGitCoreParams,

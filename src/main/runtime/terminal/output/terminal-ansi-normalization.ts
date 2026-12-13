@@ -1,12 +1,9 @@
 import { MAX_TAIL_PENDING_ANSI_CHARS } from './tail/terminal-tail-limits'
 import {
   classifyTerminalEscapeIntroducer,
-  type TerminalEscapeIntroducer
+  findTerminalEscapeSequenceEnd
 } from '../../../../shared/terminal/protocol/escape/terminal-escape-introducer'
 import { ownRetainedString } from '../../../../shared/text/own-retained-string'
-
-// oxlint-disable-next-line no-control-regex -- OSC sequences terminate at BEL or ST (ESC \).
-const OSC_TERMINATOR_SCAN = /\x07|\x1b\\/g
 
 export function parseAnsiControlSequence(
   value: string,
@@ -40,36 +37,6 @@ function parseTerminalCsiAtEnd(value: string, escapeIndex: number, endIndex: num
     firstParam: firstParamMatch ? Number(firstParamMatch[1]) : null,
     endIndex
   }
-}
-
-/** The index of the sequence's last code unit, or -1 when the input ends first. */
-function findTerminalEscapeSequenceEnd(
-  value: string,
-  escapeIndex: number,
-  introducer: TerminalEscapeIntroducer
-): number {
-  if (introducer === 'csi') {
-    for (let index = escapeIndex + 2; index < value.length; index += 1) {
-      const code = value.charCodeAt(index)
-      if (code >= 0x40 && code <= 0x7e) {
-        return index
-      }
-    }
-    return -1
-  }
-  if (introducer === 'string') {
-    const st = value.indexOf('\x1b\\', escapeIndex + 2)
-    return st === -1 ? -1 : st + 1
-  }
-  if (introducer === 'osc') {
-    OSC_TERMINATOR_SCAN.lastIndex = escapeIndex + 2
-    const match = OSC_TERMINATOR_SCAN.exec(value)
-    if (!match) {
-      return -1
-    }
-    return match[0].length === 1 ? match.index : match.index + 1
-  }
-  return escapeIndex + 1
 }
 
 export function hasCanonicalNumericCsiParams(params: string): boolean {

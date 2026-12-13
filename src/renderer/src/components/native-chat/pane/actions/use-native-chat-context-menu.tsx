@@ -410,8 +410,5 @@ function getNativeChatSelectedText(root: HTMLElement | null): string {
 }
 
 function nodeBelongsToRoot(node: Node | null, root: HTMLElement): boolean {
-  if (!node) {
-    return false
-  }
-  return root.contains(node)
+  return node !== null && root.contains(node)
 }

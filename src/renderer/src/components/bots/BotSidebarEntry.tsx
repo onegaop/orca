@@ -23,13 +23,18 @@ import { ROOT_PROJECT_GROUP_HEADER_BUCKET } from '@/components/sidebar/worktree-
 import { BotRow } from './BotRow'
 import { BotSidebarChats } from './BotSidebarChats'
 import { botListsUnderRow } from '../../../../shared/bots/bot-sidebar-tree'
+import type { BotLineLive } from '../../../../shared/bots/bot-sidebar-chat-groups'
 import { useBotOwnChatTree } from './use-bot-chat-tree'
 import { botSidebarEntryKey } from './bot-sidebar-entry-keys'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { useBotStatusWorkers } from '@/lib/bot-own-work'
 import { useBotWorkspaceOrder } from './use-bot-workspace-order'
 import { selectIsSleepingWorktree } from '@/components/sidebar/workspace-actions/sleep/use-worktree-sleep-state'
-import { useBotWorkerWorkspaces, useLiveWorkspaceStatuses } from './use-bot-worker-statuses'
+import {
+  useBotLineLive,
+  useBotWorkerWorkspaces,
+  useLiveWorkspaceStatuses
+} from './use-bot-worker-statuses'
 import { observeBotActiveLine } from './bot-auto-unfold-memory'
 import { setBotSidebarChildren } from './bot-sidebar-child-presence'
 import { useBotSidebarPaging } from './bot-sidebar-paging'
@@ -176,6 +181,7 @@ export function BotSidebarEntry({
     setBotSidebarChildren(entryKey, { workspaces: workspaces.length > 0, available: !offline })
   }, [entryKey, workspaces.length, offline])
   const statuses = useLiveWorkspaceStatuses(workspaceIds)
+  const lineLive = useBotLineLive(statuses)
   const activeLineId = activeLine?.id ?? null
   // Its project lists the line too while Hide bot workspaces is off, so only unfold when the bot is its sole listing.
   const listedOnlyHere = useAppStore((s) => s.hideBotCreatedWorkspaces !== false)
@@ -209,7 +215,7 @@ export function BotSidebarEntry({
             : {
                 folded,
                 total: workspaces.length,
-                counts: countLiveBotWorkspaces(statuses),
+                counts: countLiveBotWorkspaces(statuses.values()),
                 onToggle: () => toggleCollapsedGroup(groupKey)
               }
         }
@@ -234,6 +240,7 @@ export function BotSidebarEntry({
             allWorkspaces={ordered}
             lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
             activeLine={activeLine}
+            lineLive={lineLive}
             onFoldBot={() => toggleCollapsedGroup(groupKey)}
             onOpen={onOpen}
           />
@@ -251,6 +258,7 @@ function BotSidebarList({
   allWorkspaces,
   lineageChildrenByParentIdentity,
   activeLine,
+  lineLive,
   onFoldBot,
   onOpen
 }: {
@@ -260,6 +268,7 @@ function BotSidebarList({
   allWorkspaces: readonly Worktree[]
   lineageChildrenByParentIdentity: ReadonlyMap<string, Worktree[]>
   activeLine: Worktree | undefined
+  lineLive: BotLineLive
   onFoldBot: () => void
   onOpen: () => void
 }): React.JSX.Element | null {
@@ -293,6 +302,7 @@ function BotSidebarList({
         allWorkspaces={allWorkspaces}
         lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
         activeLine={activeLine}
+        lineLive={lineLive}
         steps={chatSteps}
         onStep={setChatSteps}
         showOlder={showOlderChats}

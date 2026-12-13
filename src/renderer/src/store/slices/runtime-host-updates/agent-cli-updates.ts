@@ -7,6 +7,7 @@ export type {
   CheckAgentCliUpdatesOnOpenOptions
 } from './agent-cli-update-contract'
 import type { StateCreator } from 'zustand'
+import { resolveAgentCliUpdateMode } from '../../../../../shared/updater/agent-cli-update-mode'
 import type { AppState } from '../../types'
 import { runtimeStatusSubscriptionsFor } from '../runtime-status/views/runtime-status-subscriptions'
 import {
@@ -165,7 +166,7 @@ export const createAgentCliUpdatesSlice: StateCreator<AppState, [], [], AgentCli
     interval: number,
     options?: CheckAgentCliUpdatesOnOpenOptions
   ): Promise<void> => {
-    if (get().settings?.checkAgentCliUpdates === false) {
+    if (resolveAgentCliUpdateMode(get().settings) === 'off') {
       return Promise.resolve()
     }
     const key = agentCliUpdateHostKey(target)

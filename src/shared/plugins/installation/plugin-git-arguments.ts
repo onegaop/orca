@@ -117,7 +117,7 @@ export function pluginGitFetchBlobsUpToArgs(commit: string, maxBytes: number): s
   ]
 }
 
-/** Git before 2.29 ignores the noop negotiator, so blob fetches would fail; it keeps full downloads. */
+/** Git before 2.29 ignores the noop negotiator and lacks `fetch --stdin`, so blob fetches would fail; it keeps full downloads. */
 export function pluginGitSupportsBlobFetch(versionOutput: string): boolean {
   const match = /^git version (\d+)\.(\d+)/.exec(versionOutput.trim())
   if (!match) {
@@ -127,7 +127,16 @@ export function pluginGitSupportsBlobFetch(versionOutput: string): boolean {
   return major > 2 || (major === 2 && minor >= 29)
 }
 
-/** `path` lists only that directory, with entries relative to it (`<commit>:<path>` tree-ish). */
-export function pluginGitTreeArgs(commit: string, path?: string): string[] {
-  return ['ls-tree', '-r', '-t', '-l', '-z', '--full-tree', path ? `${commit}:${path}` : commit]
+/** `path` lists only that directory, with entries relative to it (`<commit>:<path>` tree-ish).
+ *  Unsized omits `-l`, which needs every blob's size and so cannot run in a blobless clone yet. */
+export function pluginGitTreeArgs(commit: string, path?: string, sized = true): string[] {
+  return [
+    'ls-tree',
+    '-r',
+    '-t',
+    ...(sized ? ['-l'] : []),
+    '-z',
+    '--full-tree',
+    path ? `${commit}:${path}` : commit
+  ]
 }

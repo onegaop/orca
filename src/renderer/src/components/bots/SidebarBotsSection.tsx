@@ -9,10 +9,7 @@ import { useKnownNoBot } from '@/lib/bot-known-no-bot'
 import { useAppStore } from '@/store'
 import { cn } from '@/lib/class-names'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
-import {
-  folderWorkspaceKey,
-  getActiveSidebarWorkspaceId
-} from '../../../../shared/workspace/identity/workspace-scope'
+import { getActiveSidebarWorkspaceId } from '../../../../shared/workspace/identity/workspace-scope'
 import { botGroupMemberBots } from '../../../../shared/bots/bot-sidebar-entries'
 import { isPairedBotSquad } from '@/lib/bot-catalog-host-entry'
 import { useBotSidebarSquads } from './bot-sidebar-squad-source'
@@ -56,6 +53,10 @@ import { SidebarBotsEmptyState } from './SidebarBotsEmptyState'
 import { BotSidebarVirtualRows } from './BotSidebarVirtualRows'
 import { useBotNumberShortcutTargets } from './use-bot-number-shortcut-targets'
 import { appStoreActions } from '@/store/actions'
+import {
+  useBotsActiveHome,
+  useBotsKeyboardCyclePublication
+} from './bots-keyboard-cycle-publication'
 
 /** Lists bots from this computer and paired servers in the sidebar. */
 export function SidebarBotsSection({
@@ -171,6 +172,9 @@ export function SidebarBotsSection({
   const reveal = useBotsSidebarReveal(listRef, listShown, savedEntries, search.endForReveal)
   const { pendingRenameKey, handleRenameFromPreview, consumePendingRename } =
     useBotsSidebarPendingRename(entries, listRef, collapsed)
+  // Previous/Next workspace reaches the bot rows on screen, and a held key previews them as in Projects.
+  useBotsKeyboardCyclePublication({ entries: displayRows, listRef, listShown, onOpenBot })
+  const { keyboardPreview, isActiveHome } = useBotsActiveHome(activeWorkspaceId)
   const toggleBots = (): void => {
     if (!search.endForFold()) {
       toggleCollapsedGroup(BOTS_GROUP_KEY)
@@ -284,6 +288,7 @@ export function SidebarBotsSection({
                   entries={displayRows}
                   draggingId={drag.state.draggingGroupId}
                   revealId={pendingRenameKey ?? reveal.request?.target.entryKey}
+                  previewId={keyboardPreview?.botEntryKey}
                   renderEntry={(entry) => {
                     const dragIdx = dragIndexById.get(entry.id)
                     const entryDrag: BotSidebarEntryDrag | undefined =
@@ -348,7 +353,7 @@ export function SidebarBotsSection({
                             entry.group,
                             bots.filter((bot) => bot.hostId === entry.group.hostId)
                           )}
-                          isActive={activeGroupId === entry.group.id}
+                          isActive={!keyboardPreview && activeGroupId === entry.group.id}
                           onOpen={onOpenBot}
                           onManageMembers={() => setEditingGroup(entry.group)}
                           onDelete={() => void deleteGroup(entry.group)}
@@ -359,7 +364,7 @@ export function SidebarBotsSection({
                       <BotSidebarEntry
                         bot={entry.bot}
                         home={entry.home}
-                        isActive={activeWorkspaceId === folderWorkspaceKey(entry.home.id)}
+                        isActive={isActiveHome(entry.bot, entry.home.id)}
                         onOpen={onOpenBot}
                         drag={entryDrag}
                         indented={entry.depth === 1}
