@@ -172,8 +172,10 @@ export function CommandInput({
 }) {
   const imeProps = useImeTextFieldProps<HTMLInputElement>(props)
   const placeholderHint = truncatePlaceholder ? props.placeholder : props['aria-placeholder']
+  // Why: cmdk always points aria-labelledby at its own label, which is empty unless Command gets `label`.
+  const accessibleName = props['aria-label'] ?? props.placeholder
   const repeatsName =
-    withoutTrailingEllipsis(placeholderHint) === withoutTrailingEllipsis(props['aria-label'])
+    withoutTrailingEllipsis(placeholderHint) === withoutTrailingEllipsis(accessibleName)
   const input = (
     <CommandPrimitive.Input
       ref={ref}
@@ -197,6 +199,7 @@ export function CommandInput({
         imeProps.onKeyDown?.(event)
       }}
       placeholder={truncatePlaceholder ? undefined : props.placeholder}
+      aria-label={accessibleName}
       aria-placeholder={repeatsName ? undefined : placeholderHint}
     />
   )

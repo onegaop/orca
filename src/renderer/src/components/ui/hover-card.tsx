@@ -130,6 +130,7 @@ function HoverCardContent({
       <HoverCardPrimitive.Content
         data-sidebar-zoom={sidebarZoom}
         data-slot="hover-card-content"
+        data-inside-popover={insidePopover ? '' : undefined}
         align={align}
         sideOffset={sideOffset}
         // Match dropdown surface/border/shadow tokens so hover cards remain distinct from the dark canvas.

@@ -7,7 +7,7 @@ import {
 } from './NativeChatImageAttachmentChipParts'
 import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FileText, Image as ImageIcon } from 'lucide-react'
+import { FileText, Image as ImageIcon, RotateCw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useLocalImageSrc } from '@/components/editor/document-images/useLocalImageSrc'
 import { NativeChatMediaViewer } from '../../media/notes/NativeChatMediaViewer'
@@ -37,12 +37,12 @@ import {
 import { localImagePathToSrc } from '@/components/editor/document-images/local-image-src-path'
 import { observeTranscriptVisibility } from '../../media/images/native-chat-image-visibility'
 import {
-  NativeChatUploadFailedAlert,
   NativeChatUploadPendingDisc,
   NativeChatUploadProgressRing
 } from '../../files/NativeChatUploadProgressRing'
 import { isNativeChatStagedUploadPath } from '../../drafts/native-chat-draft-attachment-staging'
 import {
+  retryNativeChatStagedUpload,
   uploadProgressPercent,
   useNativeChatStagedUploadState
 } from '../../drafts/native-chat-staged-uploads'
@@ -295,7 +295,18 @@ function NativeChatImageThumbnail({
             <span role="alert" className="sr-only">
               {uploadState.reason}
             </span>
-            <NativeChatUploadFailedAlert className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
+            {/* The same Retry as a file chip's. */}
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => retryNativeChatStagedUpload(attachment.path)}
+              title={uploadState.reason}
+              aria-label={t('components.native-chat.composer.retryUpload', 'Retry upload')}
+              className="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center gap-0.5 rounded bg-background/85 px-1 text-2xs font-medium text-destructive hover:bg-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <RotateCw className="size-2.5" aria-hidden />
+              {t('common.retry', 'Retry')}
+            </button>
           </>
         ) : (
           <NativeChatUploadProgressRing

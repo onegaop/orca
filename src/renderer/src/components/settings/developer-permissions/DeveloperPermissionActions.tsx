@@ -39,7 +39,7 @@ export function DeveloperPermissionActions({
   const localNetworkNotRequired = id === 'local-network' && status === 'ready'
 
   return (
-    <div className="flex shrink-0 gap-2">
+    <div className="flex max-w-full flex-wrap gap-2">
       <Button
         variant={id === 'local-network' ? 'default' : 'outline'}
         size="sm"

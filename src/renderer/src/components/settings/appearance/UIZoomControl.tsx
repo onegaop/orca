@@ -30,7 +30,7 @@ export function UIZoomControl({
   const inShortcut = useShortcutKeyComboDetails(`zoom.${region}.in`)
 
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-2">
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-2">
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
