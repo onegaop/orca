@@ -1,14 +1,14 @@
-import { ipcMain, Notification, type BrowserWindow } from 'electron'
+import type { MainWindowCloseLifecycleArgs } from './main-window-contracts'
+import { ipcMain, Notification } from 'electron'
 import { QUIT_RENDERER_ACK_TIMEOUT_MS } from '../../../shared/app-lifecycle/shutdown/quit-teardown-deadline'
 import { translateMain } from '../../i18n/main-i18n'
 import { canHideToSystemTray } from '../../tray/system-tray'
 import { cancelPendingTrayClose, requestTrayClose } from './pending-tray-close'
-import type { NativeSettingsProjection } from '../../core-desktop/native-settings-projection'
+import {
+  ensureAppWindowChromeIpcInstalled,
+  registerMainWindowRequestCloseHandler
+} from '../app-window-chrome-ipc'
 import { resolveWindowCloseAction } from './window-close-decision'
-import type { CreateMainWindowOptions } from './main-window-contracts'
-import type { MainWindowFocusLifecycle } from './main-window-focus-lifecycle'
-import type { MainWindowStateLifecycle } from './main-window-state-lifecycle'
-import { installMainWindowChromeIpc } from './main-window-chrome-ipc'
 import { consumeUserQuitWindowClose } from './user-quit-window-close'
 import {
   confirmCloseAfterMenuBarRestore,
@@ -19,15 +19,11 @@ import {
   settleRendererPreparationBeforeClose,
   setWindowCloseInFlight
 } from '../renderer-relays/native-unload-coordinator'
+import { createQuitRendererAckWatchdog, quitAttemptCoordinator } from '../quit-attempt-coordinator'
 
-export function installMainWindowCloseLifecycle(args: {
-  focus: MainWindowFocusLifecycle
-  mainWindow: BrowserWindow
-  opts?: CreateMainWindowOptions
-  rendererWebContentsId: number
-  state: MainWindowStateLifecycle
-  nativeSettings: NativeSettingsProjection | null
-}): { dispose: () => void } {
+export function installMainWindowCloseLifecycle(args: MainWindowCloseLifecycleArgs): {
+  dispose: () => void
+} {
   const { focus, mainWindow, opts, rendererWebContentsId, state, nativeSettings } = args
   // Renderer confirms save/process guards through window:confirm-close.
   let windowCloseConfirmed = false
@@ -35,34 +31,21 @@ export function installMainWindowCloseLifecycle(args: {
   const closeRequestReceivedChannel = 'window:close-request-received'
   const closeCancelledChannel = 'window:close-cancelled'
   let closeRequestSequence = 0
-  let quitRendererAckRequestId: number | null = null
+  let pendingQuitAttemptId: number | null = null
   const rendererWebContents = mainWindow.webContents
-  let quitRendererAckTimer: ReturnType<typeof setTimeout> | null = null
-  const clearQuitRendererAckTimer = (): void => {
-    quitRendererAckRequestId = null
-    if (quitRendererAckTimer) {
-      clearTimeout(quitRendererAckTimer)
-      quitRendererAckTimer = null
-    }
-  }
-  const armQuitRendererAckTimer = (requestId: number): void => {
-    quitRendererAckRequestId = requestId
-    if (quitRendererAckTimer) {
-      return
-    }
-    // will-quit waits for window close; bound frozen-renderer acknowledgement so Quit remains usable.
-    quitRendererAckTimer = setTimeout(() => {
-      quitRendererAckTimer = null
-      quitRendererAckRequestId = null
-      if (mainWindow.isDestroyed()) {
+  let disposed = false
+  // will-quit waits for window close; bound frozen-renderer acknowledgement so Quit remains usable.
+  const quitAckWatchdog = createQuitRendererAckWatchdog({
+    timeoutMs: QUIT_RENDERER_ACK_TIMEOUT_MS,
+    onTimeout: () => {
+      if (disposed || mainWindow.isDestroyed()) {
         return
       }
       console.warn('[window] Renderer did not acknowledge quit; destroying unresponsive window')
       state.freezeBoundsOnQuit()
       mainWindow.destroy()
-    }, QUIT_RENDERER_ACK_TIMEOUT_MS)
-    quitRendererAckTimer.unref?.()
-  }
+    }
+  })
   let lastAcknowledgedRequestId = 0
   // First request of the tracked close; any later ack proves the page received that close.
   let trackedCloseFirstRequestId = 0
@@ -81,20 +64,24 @@ export function installMainWindowCloseLifecycle(args: {
     if (typeof requestId === 'number' && requestId > lastAcknowledgedRequestId) {
       lastAcknowledgedRequestId = requestId
     }
-    if (requestId === quitRendererAckRequestId) {
-      clearQuitRendererAckTimer()
-    }
+    quitAckWatchdog.acknowledge(requestId)
   }
 
   // The renderer may already be waiting on a durable checkpoint.
-  const sendCloseRequestAfterPreparation = (send: () => void): void => {
+  const sendCloseRequestAfterPreparation = (
+    send: () => void,
+    quitAttemptId: number | null = null
+  ): void => {
     const preparation = settleRendererPreparationBeforeClose(mainWindow.webContents)
     if (!preparation) {
       send()
       return
     }
     void preparation.then(() => {
-      if (mainWindow.isDestroyed()) {
+      if (disposed || mainWindow.isDestroyed()) {
+        return
+      }
+      if (quitAttemptId !== null && !quitAttemptCoordinator.isAttemptActive(quitAttemptId)) {
         return
       }
       // A renderer that died during the reload cannot answer; reenter close through the gone-renderer bypass.
@@ -203,19 +190,24 @@ export function installMainWindowCloseLifecycle(args: {
       return
     }
     e.preventDefault()
+    const quitAttemptId = isQuitting ? quitAttemptCoordinator.beginAttempt() : null
     const requestConfirmation = (): void =>
       sendCloseRequestAfterPreparation(() => {
+        if (quitAttemptId !== null && !quitAttemptCoordinator.isAttemptActive(quitAttemptId)) {
+          return
+        }
+        pendingQuitAttemptId = quitAttemptId
         const requestId = trackCloseRequest(isQuitting || userQuitClose)
         // User Quit on serve closes windows without quitting the host; still bound frozen-renderer acknowledgement.
         if (isQuitting || userQuitClose) {
-          armQuitRendererAckTimer(requestId)
+          quitAckWatchdog.arm(requestId, quitAttemptId)
         }
         // The always-mounted App subscription can confirm even before a workspace exists (#5144).
         mainWindow.webContents.send('window:close-requested', {
           isQuitting,
           requestId
         })
-      })
+      }, quitAttemptId)
     confirmCloseAfterMenuBarRestore(mainWindow, requestConfirmation)
   })
   // A renderer that dies before confirming cannot answer; finish the close a gone renderer may bypass anyway.
@@ -229,7 +221,7 @@ export function installMainWindowCloseLifecycle(args: {
     if (!close.quitting && lastAcknowledgedRequestId < trackedCloseFirstRequestId) {
       return
     }
-    clearQuitRendererAckTimer()
+    quitAckWatchdog.clear()
     console.warn('[window] Renderer exited during a close request; destroying window')
     state.freezeBoundsOnQuit()
     mainWindow.destroy()
@@ -238,9 +230,22 @@ export function installMainWindowCloseLifecycle(args: {
   const abortQuit = (): void => {
     setWindowCloseInFlight(rendererWebContents, null)
     state.resumeBoundsPersistence()
-    clearQuitRendererAckTimer()
+    quitAckWatchdog.clear()
+    pendingQuitAttemptId = null
+    windowCloseConfirmed = false
     opts?.onQuitAborted?.()
+    quitAttemptCoordinator.abortAttempt()
   }
+  const unregisterQuitParticipant = quitAttemptCoordinator.registerParticipant({
+    onQuitAttemptAborted: () => {
+      quitAckWatchdog.clearIfQuitAttempt()
+      if (pendingQuitAttemptId !== null && getWindowCloseInFlight(rendererWebContents)?.quitting) {
+        setWindowCloseInFlight(rendererWebContents, null)
+      }
+      windowCloseConfirmed = false
+      state.resumeBoundsPersistence()
+    }
+  })
   mainWindow.webContents.on('will-prevent-unload', () => {
     abortQuit()
     mainWindow.webContents.send('window:unload-prevented')
@@ -254,49 +259,67 @@ export function installMainWindowCloseLifecycle(args: {
       return
     }
     setWindowCloseInFlight(rendererWebContents, null)
+    pendingQuitAttemptId = null
     if (opts?.getIsQuitting?.() === true) {
       abortQuit()
     }
   }
 
-  const onConfirmClose = (): void => {
+  const onConfirmClose = (event: Electron.IpcMainEvent): void => {
+    if (event.sender.id !== rendererWebContentsId) {
+      return
+    }
     cancelPendingTrayClose(mainWindow)
     setWindowCloseInFlight(rendererWebContents, null)
-    clearQuitRendererAckTimer()
+    quitAckWatchdog.clear()
+    const confirmQuitAttemptId = pendingQuitAttemptId
+    pendingQuitAttemptId = null
+    if (
+      confirmQuitAttemptId !== null &&
+      !quitAttemptCoordinator.isAttemptActive(confirmQuitAttemptId)
+    ) {
+      if (!mainWindow.isDestroyed() && !rendererWebContents.isDestroyed()) {
+        rendererWebContents.send('window:unload-prevented')
+      }
+      return
+    }
     windowCloseConfirmed = true
     if (!mainWindow.isDestroyed()) {
       mainWindow.close()
     }
   }
-  const disposeChromeIpc = installMainWindowChromeIpc(mainWindow, rendererWebContents)
-  // Windows close from IPC can misfire; send the renderer close request directly.
-  const requestCloseChannel = 'window:request-close'
-  const onRequestClose = (): void => {
-    if (mainWindow.isDestroyed()) {
-      return
+  ensureAppWindowChromeIpcInstalled()
+  // Windows close from IPC can misfire; send the renderer close request directly for the main window.
+  const unregisterMainRequestClose = registerMainWindowRequestCloseHandler(
+    rendererWebContentsId,
+    () => {
+      if (mainWindow.isDestroyed()) {
+        return
+      }
+      // Custom X bypasses native close; apply the tray guard here too.
+      if (hideToTrayIfEnabled()) {
+        return
+      }
+      sendCloseRequestAfterPreparation(() => {
+        pendingQuitAttemptId = null
+        const requestId = trackCloseRequest(false)
+        mainWindow.webContents.send('window:close-requested', { isQuitting: false, requestId })
+      })
     }
-    // Custom X bypasses native close; apply the tray guard here too.
-    if (hideToTrayIfEnabled()) {
-      return
-    }
-    sendCloseRequestAfterPreparation(() => {
-      const requestId = trackCloseRequest(false)
-      mainWindow.webContents.send('window:close-requested', { isQuitting: false, requestId })
-    })
-  }
-  ipcMain.on(requestCloseChannel, onRequestClose)
+  )
 
   ipcMain.on(confirmCloseChannel, onConfirmClose)
   ipcMain.on(closeRequestReceivedChannel, onCloseRequestReceived)
   ipcMain.on(closeCancelledChannel, onCloseCancelled)
 
   const dispose = (): void => {
+    disposed = true
+    unregisterQuitParticipant()
     cancelPendingTrayClose(mainWindow)
     mainWindow.removeListener('restore', onReactivate)
     mainWindow.removeListener('focus', onReactivate)
-    clearQuitRendererAckTimer()
-    ipcMain.removeListener(requestCloseChannel, onRequestClose)
-    disposeChromeIpc()
+    quitAckWatchdog.clear()
+    unregisterMainRequestClose()
     ipcMain.removeListener(confirmCloseChannel, onConfirmClose)
     ipcMain.removeListener(closeRequestReceivedChannel, onCloseRequestReceived)
     ipcMain.removeListener(closeCancelledChannel, onCloseCancelled)

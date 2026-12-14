@@ -60,7 +60,8 @@ export function getWorktreeDragGroups(rows: HostSectionRow[]): WorktreeDragGroup
       row.type === 'new-external-worktrees-inbox' ||
       row.type === 'pending-creation' ||
       row.type === 'folder-workspace' ||
-      row.type === 'project-chats'
+      row.type === 'project-chats' ||
+      row.type === 'project-window-marker'
     ) {
       continue
     }

@@ -26,7 +26,7 @@ export function isWorkspaceNotificationMutedBySidebarFilters(
     state.settings?.notifications?.notifyHiddenWorkspaces !== false ||
     !state.persistedUIReady ||
     !state.workspaceSessionReady ||
-    !sidebarHasActiveFilters(state)
+    !sidebarHasActiveFilters(state, { ignorePoppedOut: true })
   ) {
     return false
   }
@@ -55,6 +55,7 @@ export function isWorkspaceNotificationMutedBySidebarFilters(
       inputs.hideDefaultBranchWorkspace && !showsProjectChats(state.settings, state.groupBy),
     // Hiding a project is a view choice, never a mute: its workspaces notify as if listed.
     hiddenProjects: NO_HIDDEN_PROJECTS,
+    hidePoppedOutWorkspaces: false,
     filterRepoIds: [],
     workspaceHostScope: ALL_EXECUTION_HOSTS_SCOPE,
     visibleWorkspaceHostIds: null

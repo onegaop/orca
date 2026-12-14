@@ -6,11 +6,9 @@ import {
   type TabGroupEdgeTouch
 } from './panel/tab-group-frame'
 import type { HoveredTabInsertion } from './drag/tab-insertion'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
 import { setGroupRatioThroughLayoutOwner } from '../../runtime/workspace-layout/commands/tab-group-layout-owner-commands'
 import '../browser-pane/host-guest/drag/webview-drag-passthrough'
 import { isPersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
-
 import { ResizeHandle } from '../pane-resize/PaneSplitResizeHandle'
 import { appStoreActions } from '@/store/actions'
 
@@ -52,7 +50,6 @@ function SplitNode({
   isTabDragActive: boolean
   hoveredTabInsertion: HoveredTabInsertion | null
 }): React.JSX.Element {
-  const setTabGroupSplitRatio = appStoreActions.setTabGroupSplitRatio
   const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
 
   if (node.type === 'leaf') {
@@ -133,9 +130,7 @@ function SplitNode({
         layoutKey={node.second}
         onResizeStart={() => recordFeatureInteraction('terminal-panes')}
         onRatioChange={(nextRatio) =>
-          ORCA_LAYOUT_OWNER_IS_MAIN
-            ? setGroupRatioThroughLayoutOwner(worktreeId, nodePath, nextRatio)
-            : setTabGroupSplitRatio(worktreeId, nodePath, nextRatio)
+          setGroupRatioThroughLayoutOwner(worktreeId, nodePath, nextRatio)
         }
       />
       {/* Reserve room for the floating controls, grip, and tab strip at the far-right edge. */}

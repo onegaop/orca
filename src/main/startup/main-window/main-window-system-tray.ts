@@ -1,3 +1,4 @@
+import { mainWindow } from '../../window/app-window-registry'
 import type { BrowserWindow } from 'electron'
 import {
   createSystemTray,
@@ -27,8 +28,10 @@ function getSystemTrayOptions(): SystemTrayOptions | null {
     installId: store.getSettings().telemetry?.installId ?? null,
     onOpen: showMainWindowFromTray,
     ...(store.getSettings().macWindowCloseBehavior === 'hide-to-menu-bar' && {
-      shouldRestoreOnClick: () =>
-        state.mainWindow !== null && macWindowsHiddenToMenuBar.has(state.mainWindow)
+      shouldRestoreOnClick: () => {
+        const current = mainWindow()
+        return current !== null && macWindowsHiddenToMenuBar.has(current)
+      }
     }),
     onOpenSettings: openSettingsFromSystemMenu,
     onCheckForUpdates: () => {

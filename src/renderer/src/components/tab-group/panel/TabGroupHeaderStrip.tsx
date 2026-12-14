@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useAppStore } from '../../../store/index'
 import TabBar from '../../tab-bar/TabBar'
 import { TabGroupStripActions } from './TabGroupStripActions'
+import { TabWindowStripChips } from './TabWindowStripChips'
 import { useTabGroupWorkspaceModel } from '../workspace-model/useTabGroupWorkspaceModel'
 import { closeTerminalTab } from '../../terminal/tab-lifecycle/terminal-tab-actions'
 import { resolveGroupTabFromVisibleId } from '../workspace-model/tab-group-visible-id'
@@ -34,6 +35,8 @@ type TabGroupHeaderStripProps = {
   /** Overrides the right titlebar reserve for hosts that draw their own window chrome. */
   reserveClosedExplorerToggleSpace: boolean
   reserveCollapsedSidebarHeaderSpace: boolean
+  leading?: React.ReactNode
+  trailing?: React.ReactNode
   hoveredTabInsertion: HoveredTabInsertion | null
 }
 
@@ -56,6 +59,8 @@ export function TabGroupHeaderStrip({
   isShellTopStrip = false,
   reserveClosedExplorerToggleSpace,
   reserveCollapsedSidebarHeaderSpace,
+  leading,
+  trailing,
   hoveredTabInsertion
 }: TabGroupHeaderStripProps): React.JSX.Element {
   const rightSidebarOpen = useAppStore((state) => state.rightSidebarOpen)
@@ -222,6 +227,7 @@ export function TabGroupHeaderStrip({
           }}
         />
       ) : null}
+      {leading}
       <div
         className="flex min-w-0 flex-1 items-stretch pr-1"
         data-terminal-focus-release-surface={hostChrome.kind === 'main-window' ? 'true' : undefined}
@@ -233,6 +239,7 @@ export function TabGroupHeaderStrip({
               {orientation === 'horizontal' ? tabBar : null}
             </div>
           </TabStripPositionMenu>
+          <TabWindowStripChips worktreeId={worktreeId} groupId={groupId} />
           {/* Why: preserve a window-drag handle in narrow strips without clipping controls. */}
           {reserveRightTitlebarSpace ? (
             <div className="workspace-tab-drag-handle w-10 min-w-0 @max-[203px]/tab-strip:hidden group-has-[[data-pinned-home-with-strip]]/tab-strip-row:@max-[243px]/tab-strip:hidden" />
@@ -253,6 +260,7 @@ export function TabGroupHeaderStrip({
           <div className="shrink-0" style={RIGHT_TITLEBAR_SPACER_STYLE} />
         ) : null}
       </div>
+      {trailing}
     </div>
   )
 }

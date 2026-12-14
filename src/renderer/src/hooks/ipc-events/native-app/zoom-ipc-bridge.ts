@@ -1,10 +1,22 @@
 import { writeNativeChatFontSize } from '@/components/native-chat/appearance/native-chat-font-size-write'
 import { changeRegionZoom } from '@/app-shell/chrome/region-zoom'
+import { shortcutPlatform } from '@/app-shell/chrome/app-window-chrome'
+import { dispatchTerminalZoom, subscribeTerminalZoom } from '@/app-shell/chrome/zoom-dispatch'
+import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
+import { getKeybindingContext } from '@/lib/app-commands/app-command-handlers'
+import { showTerminalShortcutCaptureNotification } from '@/lib/notifications/terminal-shortcut-capture-notification'
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import {
   computeEditorFontSize,
   nextEditorFontZoomLevel
 } from '../../../../../shared/editor/editor-font-zoom'
 import { resolveEditorBaseFontSize } from '../../../../../shared/editor/editor-typography'
+import { normalizeTerminalShortcutPolicy } from '../../../../../shared/keybindings/effective'
+import {
+  getWindowShortcutActionId,
+  windowShortcutActionCapturesTerminal
+} from '../../../../../shared/keybindings/window-shortcut-policy'
+import { resolveZoomShortcut } from '../../../../../shared/keybindings/zoom-shortcut-policy'
 import { dispatchZoomLevelChanged } from '@/app-shell/chrome/zoom-events'
 
 import { useAppStore } from '../../../store/index'
@@ -21,7 +33,7 @@ import {
 export function registerZoomIpcBridge(unsubs: (() => void)[]): void {
   unsubs.push(
     window.api.ui.onRegionZoom(changeRegionZoom),
-    window.api.ui.onTerminalZoom((direction) => {
+    subscribeTerminalZoom((direction) => {
       const store = useAppStore.getState()
       const { activeView, activeTabType, editorFontZoomLevel, setEditorFontZoomLevel, settings } =
         store
@@ -70,4 +82,98 @@ export function registerZoomIpcBridge(unsubs: (() => void)[]): void {
       changeRegionZoom(target, direction)
     })
   )
+
+  // Secondary full windows resolve zoom chords locally so normal typing runs with zero before-input-event listeners.
+  if (!isMainWindow()) {
+    let sandboxedFrameFocused = false
+    const syncSandboxedFrameFocus = (focused: boolean): void => {
+      if (sandboxedFrameFocused === focused) {
+        return
+      }
+      sandboxedFrameFocused = focused
+      window.api?.ui?.setSandboxedFrameFocused?.(focused)
+    }
+    const isSandboxedFrame = (el: Element | null): boolean =>
+      el instanceof HTMLIFrameElement && el.hasAttribute('sandbox')
+    const onWindowBlur = (): void => {
+      if (isSandboxedFrame(document.activeElement)) {
+        syncSandboxedFrameFocus(true)
+      }
+    }
+    const onWindowFocus = (): void => {
+      syncSandboxedFrameFocus(false)
+    }
+    const onDocumentFocusIn = (event: FocusEvent): void => {
+      if (!(event.target instanceof Element) || !isSandboxedFrame(event.target)) {
+        syncSandboxedFrameFocus(false)
+      }
+    }
+    const onSecondaryZoomKeyDown = (event: KeyboardEvent): void => {
+      if (sandboxedFrameFocused) {
+        syncSandboxedFrameFocus(false)
+      }
+      // Zoom actions always require a modifier; skip DOM/store work on plain typing keystrokes.
+      if (!event.metaKey && !event.ctrlKey && !event.altKey) {
+        return
+      }
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.key === 'Process' ||
+        event.getModifierState('AltGraph')
+      ) {
+        return
+      }
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-shortcut-recorder-active]') !== null
+      ) {
+        return
+      }
+      const { keybindings, settings } = useAppStore.getState()
+      const context = getKeybindingContext(event.target)
+      const terminalShortcutPolicy = normalizeTerminalShortcutPolicy(
+        settings?.terminalShortcutPolicy
+      )
+      const action = resolveZoomShortcut(event, shortcutPlatform, keybindings, {
+        context,
+        terminalShortcutPolicy
+      })
+      if (!action) {
+        return
+      }
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (
+        context === 'terminal' &&
+        terminalShortcutPolicy === 'orca-first' &&
+        windowShortcutActionCapturesTerminal(action)
+      ) {
+        const actionId = getWindowShortcutActionId(action)
+        if (actionId) {
+          showTerminalShortcutCaptureNotification({
+            actionId,
+            platform: shortcutPlatform,
+            keybindings
+          })
+        }
+      }
+      if (action.region) {
+        changeRegionZoom(action.region, action.direction)
+      } else {
+        dispatchTerminalZoom(action.direction)
+      }
+    }
+    window.addEventListener('blur', onWindowBlur)
+    window.addEventListener('focus', onWindowFocus)
+    document.addEventListener('focusin', onDocumentFocusIn, true)
+    addAppKeyListener('keydown', onSecondaryZoomKeyDown, { first: true })
+    unsubs.push(() => {
+      window.removeEventListener('blur', onWindowBlur)
+      window.removeEventListener('focus', onWindowFocus)
+      document.removeEventListener('focusin', onDocumentFocusIn, true)
+      removeAppKeyListener('keydown', onSecondaryZoomKeyDown)
+      syncSandboxedFrameFocus(false)
+    })
+  }
 }

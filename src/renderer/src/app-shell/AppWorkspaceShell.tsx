@@ -186,7 +186,11 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
           reserveCollapsedSidebarHeaderSpace={layout.leftTitlebarChromeLayout.isFloating}
         />
       ) : null}
-      {activeView === 'terminal' && !hasActiveWorktree && !creationLayoutActive ? (
+      {activeView === 'terminal' &&
+      !hasActiveWorktree &&
+      !creationLayoutActive &&
+      !layout.workspaceWindowMode &&
+      !layout.botWindowMode ? (
         <Landing />
       ) : null}
     </>
@@ -248,6 +252,8 @@ export function AppWorkspaceShell(props: {
         data-shell-card=""
         data-shell-unified-mac-titlebar={unifiedMacTitlebar ? '' : undefined}
         data-shell-card-no-status-bar={layout.statusBarShown === false ? '' : undefined}
+        data-workspace-window={layout.workspaceWindowMode ? '' : undefined}
+        data-bot-window={layout.botWindowMode ? '' : undefined}
       >
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">

@@ -1,3 +1,4 @@
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import type { PersistedUIState } from '../../../../shared/orca-profiles/persisted-ui-state-types'
 import type { AppState } from '../../store/types'
 
@@ -12,7 +13,7 @@ type UnloadUIState = Pick<
 >
 
 export function buildUnloadUIPatch(state: UnloadUIState): Partial<PersistedUIState> {
-  if (!state.persistedUIReady) {
+  if (!state.persistedUIReady || !isMainWindow()) {
     return {}
   }
   const patch: Partial<PersistedUIState> = { activeView: state.activeView }

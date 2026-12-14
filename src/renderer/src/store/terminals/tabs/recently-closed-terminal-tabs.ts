@@ -118,6 +118,9 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
       return false
     }
 
+    const needsImmediateMutation = Boolean(
+      snapshot.customTitle || snapshot.color || snapshot.position
+    )
     const state = get()
     const agentSession = snapshot.agentSession
     const resume =
@@ -135,6 +138,7 @@ export const createRecentlyClosedTerminalTabsSlice: StateCreator<
     const tab = state.createTab(worktreeId, snapshot.position?.groupId, snapshot.shellOverride, {
       ...resume,
       ...(snapshot.startupCwd ? { startupCwd: snapshot.startupCwd } : {}),
+      ...(needsImmediateMutation ? { drawLocally: true } : {}),
       activate: true
     })
     if (snapshot.customTitle) {

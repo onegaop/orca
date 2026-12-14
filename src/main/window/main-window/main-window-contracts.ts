@@ -1,3 +1,7 @@
+import type { BrowserWindow } from 'electron'
+import type { NativeSettingsProjection } from '../../core-desktop/native-settings-projection'
+import type { MainWindowFocusLifecycle } from './main-window-focus-lifecycle'
+import type { MainWindowStateLifecycle } from './main-window-state-lifecycle'
 import type { KeybindingOverrides } from '../../../shared/keybindings/types'
 import type { LowCommitOomVerdict } from '../../crash-reporting/recovery/low-commit-oom-recovery-gate'
 import type {
@@ -25,6 +29,8 @@ export type CreateMainWindowOptions = {
   quitOnWindowClose?: () => void
   /** Clear the quit latch if renderer beforeunload vetoes app.quit. */
   onQuitAborted?: () => void
+  /** Freeze ownership state on Windows session-end alongside window-list persistence. */
+  onSessionEnd?: () => void
   onRendererProcessGone?: (
     details: Electron.RenderProcessGoneDetails,
     webContentsId: number,
@@ -73,4 +79,13 @@ export type CreateMainWindowOptions = {
     /** ERR_* only; Electron load-error messages embed private URLs. */
     errorCode?: string
   }) => void
+}
+
+export type MainWindowCloseLifecycleArgs = {
+  focus: MainWindowFocusLifecycle
+  mainWindow: BrowserWindow
+  opts?: CreateMainWindowOptions
+  rendererWebContentsId: number
+  state: MainWindowStateLifecycle
+  nativeSettings: NativeSettingsProjection | null
 }

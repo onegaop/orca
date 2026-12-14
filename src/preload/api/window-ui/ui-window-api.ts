@@ -78,6 +78,7 @@ export type UiWindowApi = {
   setTerminalInputFocused: (focused: boolean) => void
   setFloatingFocus: (state: { panelFocused: boolean; terminalFocused: boolean }) => void
   setShortcutRecorderFocused: (focused: boolean) => void
+  setSandboxedFrameFocused: (focused: boolean) => void
   onRichMarkdownContextCommand: (
     callback: (payload: RichMarkdownContextMenuCommandPayload) => void
   ) => () => void
@@ -93,6 +94,7 @@ export type UiWindowApi = {
   onWindowActiveChanged: (callback: (active: boolean) => void) => () => void
   requestClose: () => void
   popupMenu: () => void
+  openSettings: () => void
   onWindowCloseRequested: (callback: (data: { isQuitting: boolean }) => void) => () => void
   confirmWindowClose: () => void
   /** The user kept the window after a close request, which also cancels a pending quit. */

@@ -29,7 +29,11 @@ import { agentMainAgentVerdict } from '../../../../../../shared/agent-status/lif
 import type { AgentStatusBatchTransaction } from '@/store/slices/agent-status/contracts/agent-status-contract'
 import type { StructuredTab } from './structured-agent-session-tabs'
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
-import type { AgentStatusEntry } from '../../../../../../shared/agent-status/contracts/agent-status-types'
+import type { AgentMainAgentStatus } from '../../../../../../shared/agent-status/lifecycle/main-agent-status'
+import type {
+  AgentStatusEntry,
+  AgentType
+} from '../../../../../../shared/agent-status/contracts/agent-status-types'
 
 /** Copy modern child views verbatim; convert legacy host task lists and retain the legacy live-agent roster. */
 function childWorkFor(summary: AgentSessionStatusSummary): {
@@ -109,25 +113,13 @@ function keptRowStateStartedAt(
   return keeps ? current.stateStartedAt : undefined
 }
 
-export function projectStatus(
-  transaction: AgentStatusBatchTransaction,
-  tab: StructuredTab,
-  summary: AgentSessionStatusSummary | null,
+/** Shared summary-to-status mapping used by both the live status bridge and popped-out bot feed readers. */
+export function projectStructuredSessionSummaryFields(
+  summary: AgentSessionStatusSummary,
+  fallbackAgent: AgentType | undefined,
   observation: 'live' | 'unverifiable',
-  launchFailedAt: number | null
-): void {
-  const paneKey = chatPaneKey(tab.entityId)
-  const store = transaction.getState()
-  if (!summary?.status && launchFailedAt !== null) {
-    projectFailedStart(transaction, tab, paneKey, launchFailedAt)
-    return
-  }
-  if (!summary) {
-    if (store.agentStatusByPaneKey.get(paneKey)) {
-      store.removeAgentStatus(paneKey)
-    }
-    return
-  }
+  currentMainAgent?: AgentMainAgentStatus
+) {
   // Before its first request a chat reads as a TUI after SessionStart: an idle session boundary, not a finished turn.
   const opened = !summary.status
   const { children, subagents } = childWorkFor(summary)
@@ -142,15 +134,14 @@ export function projectStatus(
       ? { attentionAsksOnlyQuestions: summary.attentionAsksOnlyQuestions }
       : {})
   })
-  const current = store.agentStatusByPaneKey.get(paneKey)
   // Same continuity rule as the host ingest, on the main agent's own clock.
   const mainAgent = continueMainAgentStatus(
-    current?.mainAgent,
+    currentMainAgent,
     structuredAgentSessionDatedMainAgent(agentStatus.mainAgent, summary),
     summary.updatedAt
   )
-  const effectiveAgent = summary.agent || tab.agentSessionAgent
-  const desired = {
+  const effectiveAgent = summary.agent || fallbackAgent
+  return {
     state: agentStatus.state,
     ...(agentStatus.workingMode ? { workingMode: agentStatus.workingMode } : {}),
     mainAgent,
@@ -171,6 +162,35 @@ export function projectStatus(
     ...(subagents || children ? { subagentObservation: observation } : {}),
     sessionBoundary: opened
   } as const
+}
+
+export function projectStatus(
+  transaction: AgentStatusBatchTransaction,
+  tab: StructuredTab,
+  summary: AgentSessionStatusSummary | null,
+  observation: 'live' | 'unverifiable',
+  launchFailedAt: number | null
+): void {
+  const paneKey = chatPaneKey(tab.entityId)
+  const store = transaction.getState()
+  if (!summary?.status && launchFailedAt !== null) {
+    projectFailedStart(transaction, tab, paneKey, launchFailedAt)
+    return
+  }
+  if (!summary) {
+    if (store.agentStatusByPaneKey.get(paneKey)) {
+      store.removeAgentStatus(paneKey)
+    }
+    return
+  }
+  const current = store.agentStatusByPaneKey.get(paneKey)
+  const desired = projectStructuredSessionSummaryFields(
+    summary,
+    tab.agentSessionAgent,
+    observation,
+    current?.mainAgent
+  )
+  const { subagents, children, agentType: effectiveAgent } = desired
   if (
     current?.state === desired.state &&
     current.workingMode === desired.workingMode &&

@@ -8,9 +8,22 @@ import {
   toModifierDoubleTapEvent
 } from '../../shared/keybindings/modifier-double-tap-detector'
 import { textInputOwnsComposition } from '../../shared/keybindings/text-input-shortcut-policy'
-import type { KeybindingOverrides } from '../../shared/keybindings/types'
 import { nativeZoomCommandMatchesKeybindings } from '../../shared/keybindings/window-shortcut-policy'
 import { resolveZoomShortcut } from '../../shared/keybindings/zoom-shortcut-policy'
+import { resolveZoomShortcutDirection as resolvePlatformZoomShortcutDirection } from '../../shared/keybindings/zoom-shortcut-direction'
+import type {
+  KeybindingInput,
+  KeybindingMatchOptions,
+  KeybindingOverrides
+} from '../../shared/keybindings/types'
+
+export function resolveZoomShortcutDirection(
+  input: KeybindingInput,
+  keybindings: KeybindingOverrides | undefined,
+  options: KeybindingMatchOptions = { context: 'app' }
+): UIZoomDirection | null {
+  return resolvePlatformZoomShortcutDirection(input, process.platform, keybindings, options)
+}
 
 export function zoomCompanionWindow(window: BrowserWindow, direction: UIZoomDirection): void {
   const contents = window.webContents

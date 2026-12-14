@@ -13,21 +13,14 @@ import { createAppMenuReloadAndDevToolsItems } from './app-menu-reload-devtools-
 import { appMenuShortcutHint } from './app-menu-shortcut-hint'
 import { labeledAppMenuRole } from './labeled-app-menu-role'
 import { sendAppMenuPasteRequest } from '../window/editing/app-menu-paste-request'
-import { createAppWindowMenu } from './app-menu-window'
+import { createAppWindowMenu, type AppWindowMenuState } from './app-menu-window'
 
-export type AppearanceMenuState = {
-  showTasksButton: boolean
-  showAutomationsButton: boolean
-  showMobileButton: boolean
-  showTitlebarAppName: boolean
-  statusBarVisible: boolean
-}
-
-export type AppearanceMenuKey = keyof AppearanceMenuState
-
-export function getNextDefaultOnAppearanceSettingValue(current: boolean | undefined): boolean {
-  return !(current !== false)
-}
+import type { AppearanceMenuState, AppearanceMenuKey } from './app-menu-appearance'
+export {
+  getNextDefaultOnAppearanceSettingValue,
+  type AppearanceMenuState,
+  type AppearanceMenuKey
+} from './app-menu-appearance'
 
 type AppMenuReloadAndDevToolsOptions = Parameters<typeof createAppMenuReloadAndDevToolsItems>[0]
 
@@ -48,6 +41,7 @@ type RegisterAppMenuOptions = AppMenuQuitHandlers & {
   onToggleRightSidebar: () => void
   onToggleAppearance: (key: AppearanceMenuKey) => void
   getAppearanceState: () => AppearanceMenuState
+  getWindowMenuState?: () => AppWindowMenuState
   getKeybindings?: () => KeybindingOverrides | undefined
   toggleFocusedPageDevTools?: AppMenuReloadAndDevToolsOptions['toggleFocusedPageDevTools']
   // app.name stays stable for Keychain; menus use the per-branch development label.
@@ -288,7 +282,11 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     ]
   }
 
-  const windowMenu = createAppWindowMenu(translateMain('menu.window', 'Window'), isMac)
+  const windowMenu = createAppWindowMenu(
+    translateMain('menu.window', 'Window'),
+    isMac,
+    options.getWindowMenuState?.()
+  )
 
   const helpMenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.help', 'Help'),

@@ -63,6 +63,7 @@ export function clearGroupByModeCollapsedGroups(collapsedGroups: Set<string>): S
   }
   return next
 }
+export const OTHER_WINDOWS_GROUP_KEY = 'other-windows'
 
 export const LINEAGE_GROUP_PREFIX = 'lineage:'
 

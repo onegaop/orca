@@ -1,6 +1,7 @@
 import type React from 'react'
 import type { AppState } from '@/store/types'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
+import type { WindowOwnershipLookup } from '../../../../../../shared/window-ownership/window-ownership-lookup'
 import type { Worktree } from '../../../../../../shared/worktree/types'
 import { isProjectTreeOn } from '../../../../../../shared/sidebar-list/project-tree-settings'
 import type { LineageRowProjection } from '../listing/lineage-row-projection'
@@ -36,6 +37,7 @@ type BuildArgs = {
   virtualization: WorktreeListVirtualizer
   measureVirtualRowElement: (element: HTMLDivElement | null) => void
   settings: AppState['settings']
+  ownershipIndex: WindowOwnershipLookup
   projectActions: RepoHeaderProjectActions
   newCardStyle: boolean
   newCardStyleV2: boolean
@@ -117,6 +119,8 @@ export function buildWorktreeVirtualRowContext(args: BuildArgs): WorktreeVirtual
     },
     item: {
       settings: args.settings,
+      defaultHostId: props.defaultHostId,
+      ownershipIndex: args.ownershipIndex,
       groupBy: props.groupBy,
       groupKeyByRowKey: session.groupKeyByRowKey,
       groupIndexByRowKey: session.groupIndexByRowKey,
@@ -144,6 +148,7 @@ export function buildWorktreeVirtualRowContext(args: BuildArgs): WorktreeVirtual
       groupBy: props.groupBy,
       newCardStyle: args.newCardStyle,
       settings: args.settings,
+      ownershipIndex: args.ownershipIndex,
       activeWorktreeId: props.activeWorktreeId,
       activeWorkspaceExecutionHostId: props.activeWorkspaceExecutionHostId,
       currentWorktreeId: props.currentWorktreeId,

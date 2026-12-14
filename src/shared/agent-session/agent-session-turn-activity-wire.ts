@@ -16,3 +16,9 @@ export type AgentSessionTurnActivity = {
   /** Structured provider retry status; older hosts omit it and older clients fall back to `text`. */
   retry?: AgentSessionTurnRetryActivity
 }
+
+/** The agent's guess at the user's next prompt; never journaled, replaced when a turn opens. */
+export type AgentSessionPromptSuggestion = {
+  id: string
+  text: string
+}

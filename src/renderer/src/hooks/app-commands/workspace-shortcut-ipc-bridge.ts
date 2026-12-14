@@ -4,6 +4,7 @@ import { activateTabNumberShortcut } from '@/lib/keyboard/tab-number-shortcuts'
 import { emitCmdJRowIndexJump } from '@/lib/workspace/search/palette/cmd-j-row-index-jump'
 import { getSidebarNumberShortcutTargets } from '@/components/sidebar/number-shortcuts/sidebar-number-shortcut-targets'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
+import { focusWindowByKey } from '@/lib/workspace/ownership/window-ownership-client'
 import { isGitRepoKind } from '../../../../shared/repository/repo-kind'
 import { runBuiltInOrReplacement } from '@/lib/plugins/commands/plugin-command-replacements'
 import { useAppStore } from '../../store/index'
@@ -11,17 +12,18 @@ import { showWorkspaceListThen } from '../../components/app-rail/app-rail-naviga
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { toggleAgentDashboardFromShortcut } from './agent-dashboard-command'
 import { openNewWorkspaceFromShortcut } from './new-workspace-command'
+import { toggleQuickOpenFromShortcut } from './quick-open-command'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { canNavigateWorktreeHistory } from '../../app-shell/chrome/titlebar-worktree-history-controls'
+import { registerUnmountedWorkspaceCycleShortcutListener } from './unmounted-workspace-cycle-shortcut'
+import { moveActiveTabToNewWindow } from '@/lib/workspace/ownership/move-active-tab-to-new-window'
 import { isModalBackdropShown } from '@/lib/overlay-interaction/visible-overlay'
 
 export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void {
+  unsubs.push(registerUnmountedWorkspaceCycleShortcutListener())
   unsubs.push(
-    window.api.ui.onOpenQuickOpen(() => {
-      const store = useAppStore.getState()
-      if (store.activeView === 'terminal' && store.activeWorktreeId !== null) {
-        store.openModal('quick-open')
-      }
+    window.api.ui.onToggleQuickOpen(() => {
+      toggleQuickOpenFromShortcut(useAppStore.getState())
     })
   )
 
@@ -106,6 +108,10 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
         shortcutTarget.target.open()
       } else if (shortcutTarget) {
         const { target } = shortcutTarget
+        if (target.focusWindowKey) {
+          void focusWindowByKey(target.focusWindowKey)
+          return
+        }
         activateAndRevealWorkspace(target.id, {
           navigationIntent: 'user-open',
           // Why: the digit addresses a workspace-list row, so show the list it acted on.
@@ -161,6 +167,7 @@ export function registerWorkspaceShortcutIpcBridge(unsubs: (() => void)[]): void
   }
   window.addEventListener('mouseup', onMouseSideButton)
   unsubs.push(() => window.removeEventListener('mouseup', onMouseSideButton))
+  unsubs.push(window.api.ui.onMoveActiveTabToNewWindow(moveActiveTabToNewWindow))
 
   unsubs.push(
     window.api.ui.onToggleStatusBar(() => {

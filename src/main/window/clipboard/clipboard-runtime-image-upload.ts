@@ -4,27 +4,59 @@ import {
   type ClipboardImageUploadSlot
 } from '../../../shared/clipboard/clipboard-image-chunk-upload'
 import { callRuntimeEnvironment } from '../../ipc/runtime-environments/requests/runtime-environment-transport-routing'
+import { relayedWslHostCall } from '../../ipc/runtime-environments/relayed-wsl/relayed-wsl-host-calls'
 
 const CLIPBOARD_IMAGE_SINGLE_FRAME_FALLBACK_BASE64_CHARS = 256 * 1024
 const CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS = 30_000
+
+/** One clipboard upload call on the host. A WSL host relayed through a paired machine goes on that
+ *  machine's relay, naming the host; it is refused before sending when the machine can't relay. */
+function sendClipboardUploadCall(
+  userDataPath: string,
+  runtimeEnvironmentId: string,
+  method: string,
+  params: unknown,
+  /** Cleanup nobody asked for: it must never wake a host Orca stopped idle. */
+  background = false,
+  timeoutMs = CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS
+): ReturnType<typeof callRuntimeEnvironment> {
+  return (
+    relayedWslHostCall(userDataPath, {
+      selector: runtimeEnvironmentId,
+      method,
+      params,
+      timeoutMs,
+      background
+    }) ??
+    callRuntimeEnvironment(
+      userDataPath,
+      runtimeEnvironmentId,
+      method,
+      params,
+      timeoutMs,
+      undefined,
+      undefined,
+      // A paste is the user's own act: it may wake an idle-stopped WSL host (#46567).
+      background ? { background: true } : { wake: true }
+    )
+  )
+}
 
 async function callRuntimeClipboardMethod<TResult>(
   userDataPath: string,
   runtimeEnvironmentId: string,
   method: string,
   params: unknown,
-  timeoutMs = CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS
+  timeoutMs = CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS,
+  background?: boolean
 ): Promise<TResult> {
-  const response = await callRuntimeEnvironment(
+  const response = await sendClipboardUploadCall(
     userDataPath,
     runtimeEnvironmentId,
     method,
     params,
-    timeoutMs,
-    undefined,
-    undefined,
-    // A paste is the user's own act: it may wake an idle-stopped WSL host (#46567).
-    { wake: true }
+    background,
+    timeoutMs
   )
   if (!response.ok) {
     throw new Error(response.error.message)
@@ -39,16 +71,11 @@ async function saveClipboardImageBase64InRuntime(
   connectionId: string | null,
   fileName?: string
 ): Promise<string> {
-  const startResponse = await callRuntimeEnvironment(
+  const startResponse = await sendClipboardUploadCall(
     userDataPath,
     runtimeEnvironmentId,
     'clipboard.startImageUpload',
-    { expectedBase64Length: contentBase64.length, connectionId, ...(fileName ? { fileName } : {}) },
-    CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS,
-    undefined,
-    undefined,
-    // A paste is the user's own act: it may wake an idle-stopped WSL host (#46567).
-    { wake: true }
+    { expectedBase64Length: contentBase64.length, connectionId, ...(fileName ? { fileName } : {}) }
   )
   if (!startResponse.ok) {
     if (
@@ -109,9 +136,9 @@ async function saveClipboardImageBase64InRuntime(
       userDataPath,
       runtimeEnvironmentId,
       'clipboard.abortImageUpload',
-      {
-        uploadId
-      }
+      { uploadId },
+      CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS,
+      true
     ).catch(() => {})
     throw error
   }

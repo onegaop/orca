@@ -31,20 +31,14 @@ import type { AgentSessionRecord } from './lifecycle/agent-session-record'
 import type { AgentProviderSessionMetadata } from './lifecycle/agent-session-resume'
 import type { NativeChatSubagentEntry } from '../native-chat/native-chat-types'
 import type { AgentSessionStatusPermissionFields } from './options/permissions/agent-session-status-permission-fields'
+import type { StructuredAgentSessionTargetSelection } from './requests/structured-agent-session-send-mutation'
 import type { StructuredAgentSessionProjectedStatus } from './view/structured-agent-session-projection'
 
 import type {
   AgentSessionTurnActivity,
-  AgentSessionTurnRetryActivity,
-  AgentSessionTurnRetryKind
+  AgentSessionPromptSuggestion
 } from './agent-session-turn-activity-wire'
-export type { AgentSessionTurnActivity, AgentSessionTurnRetryActivity, AgentSessionTurnRetryKind }
-
-/** The agent's guess at the user's next prompt; never journaled, replaced when a turn opens. */
-export type AgentSessionPromptSuggestion = {
-  id: string
-  text: string
-}
+export type * from './agent-session-turn-activity-wire'
 
 /** Newest turn across the whole journal, including off-page long-running turns. null means no turn; older hosts omit it and clients derive from loaded rows. */
 export type AgentSessionLatestTurn = {
@@ -249,6 +243,14 @@ export type AgentSessionStatusSummary = {
   serviceTier?: string
   /** Saved next-turn intent; moves clients' option stamps without a turn or model change. */
   interactionMode?: 'default' | 'plan'
+  /** Passive next-turn agent pick staged on the record; inherited by non-composer wakes. Absent from older hosts. */
+  stagedTargetSelection?: StructuredAgentSessionTargetSelection
+  /** The tool the running turn is inside, else the last one it used. Absent unless `status`
+   *  is 'working'. */
+  toolName?: string
+  toolInput?: string
+  /** Preview of the newest assistant prose, so a settled row says what the agent said. */
+  lastAssistantMessage?: string
   /** Latest request verdict only while idle; never carry it on running/blocked states. Absent or unknown arms mean unknown, never success. Published as mainAgent.outcome in agent status. */
   turnOutcome?: AgentTurnOutcome
   /** Host-derived, unpersisted Stop progress while working until its turn ends; clear a settled no-op Stop. Older hosts omit it and older clients ignore it. */
@@ -299,6 +301,8 @@ export type AgentSessionStatusSummary = {
   /** Host-path directory the session is held to regardless of its workspace's current directory
    *  (a floating chat's pinned folder). Absent means resolve the workspace id; older hosts omit it. */
   launchDirectory?: string
+  /** Closing this chat's tab only hides it and leaves the agent running (a bot's home chat). Absent from older hosts. */
+  keepRunningOnClose?: true
   updatedAt: number
   /** Date the lead status by its own lifecycle edge, never updatedAt (child rows change it). Missing/older-host dates leave readers tracking time themselves. */
   statusStartedAt?: number
@@ -407,6 +411,10 @@ export type AgentSessionOptionResult = {
   value: string
   /** Full effective next-turn values when the provider reconciled related options. */
   options?: Record<string, string>
+}
+
+export type AgentSessionTargetSelectionResult = {
+  stagedTargetSelection: StructuredAgentSessionTargetSelection | null
 }
 
 export type AgentSessionOptionChoice = {

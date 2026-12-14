@@ -149,9 +149,15 @@ export class BrowserSiteDisplayController {
     }
   }
 
-  /** Electron copies embedder zoom to guests even when a quick reset leaves the saved UI level unchanged. */
-  reapplyZoom(): void {
-    for (const guestId of this.guests.keys()) {
+  /** Restore saved/default page zoom for tracked guests, optionally scoped to one host window. */
+  reapplyZoom(hostWebContentsId?: number): void {
+    for (const [guestId, tracked] of this.guests) {
+      if (
+        hostWebContentsId !== undefined &&
+        tracked.guest.hostWebContents?.id !== hostWebContentsId
+      ) {
+        continue
+      }
       this.applyZoom(guestId)
     }
   }

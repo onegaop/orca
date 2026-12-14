@@ -63,6 +63,7 @@ export type AcpPreparedAccount = AcpPreparedLogin | { foreign: true }
 export type AcpSharedServerRetireScope =
   | 'direct'
   | 'all'
+  | 'auth'
   | { accountKey: string }
   | { exceptAccountKey: string }
 
@@ -72,6 +73,9 @@ export function matchesSharedServerRetireIdentity(
   hasLoginRevision: boolean,
   scope: AcpSharedServerRetireScope
 ): boolean {
+  if (scope === 'auth') {
+    return true
+  }
   if (scope === 'direct') {
     return hasLoginRevision
   }

@@ -33,7 +33,7 @@ import {
   refreshModelRequirementsOnDemand,
   type AgentCliModelRequirementList
 } from './agent-cli-model-requirements'
-import { agentCliUpdateDefinition, isNpmInstall } from './agent-cli-update-agents'
+import { agentCliUpdateDefinition, agentCliUpdaterLimits } from './agent-cli-update-agents'
 import { checkThroughGate, updateThroughGate } from './agent-cli-update-gate'
 import { runAgentCliUpdater, type UpdaterRun } from './agent-cli-updater-process'
 import { PrioritySemaphore } from '../../shared/concurrency/priority-semaphore'
@@ -255,9 +255,7 @@ async function updateAgentCli(
       args: plan.args,
       cwd: homedir(),
       env: agentCliUpdaterEnvironment(agent, cli.env),
-      // npm prints nothing while it downloads, and its install can outlast the idle stop; killing it
-      // mid-install leaves the CLI it replaced without the binary it needs.
-      idleStop: !isNpmInstall(cli.realPath)
+      ...agentCliUpdaterLimits(agent, cli.realPath)
     })
   } catch (error) {
     return { ok: false, output: error instanceof Error ? error.message : String(error), command }

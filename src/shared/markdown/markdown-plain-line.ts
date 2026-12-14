@@ -1,3 +1,4 @@
+import { plainLinks } from './markdown-plain-links'
 import { sliceAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 import { withoutNativeChatVisualDirectiveLines } from '../native-chat/visuals/native-chat-visual-directive'
 import { replaceInlineCodeSpans } from './markdown-inline-code-spans'
@@ -23,67 +24,6 @@ const SINGLE_UNDERSCORE_EMPHASIS =
 // `__` inside a word (APP__DATABASE__URL, main__init__) is not a mark; the body never spans another `__`.
 const DOUBLE_UNDERSCORE_EMPHASIS =
   /(^|[^\p{L}\p{N}_])__(?=\S)((?:(?!__).)*?[^\s_])__(?!_*[\p{L}\p{N}])/gu
-
-const WHITESPACE = /\s/
-
-// A link's destination may hold escapes, a quoted title and one level of balanced parentheses, as wiki
-// links do. An unbalanced one, or one starting inside an earlier scan, ends at its first `)`.
-function plainLinks(line: string): string {
-  let plain = ''
-  let copied = 0
-  let from = 0
-  let scanned = 0
-  while (true) {
-    const open = line.indexOf('[', from)
-    const labelEnd = open === -1 ? -1 : line.indexOf(']', open + 1)
-    if (labelEnd === -1) {
-      return plain + line.slice(copied)
-    }
-    from = labelEnd + 1
-    if (line[from] !== '(') {
-      continue
-    }
-    let close = -1
-    if (from >= scanned) {
-      let depth = 0
-      let quote = ''
-      let i = from + 1
-      for (; i < line.length; i++) {
-        const ch = line[i]
-        if (ch === '\\') {
-          i++
-        } else if (quote) {
-          if (ch === quote) {
-            quote = ''
-          }
-        } else if (ch === '(') {
-          if (depth !== 0) {
-            break
-          }
-          depth = 1
-        } else if (ch === ')') {
-          if (depth === 0) {
-            close = i
-            break
-          }
-          depth = 0
-        } else if ((ch === '"' || ch === "'") && depth === 0 && WHITESPACE.test(line[i - 1])) {
-          quote = ch
-        }
-      }
-      scanned = i
-    }
-    if (close === -1) {
-      close = line.indexOf(')', from + 1)
-    }
-    if (close === -1) {
-      return plain + line.slice(copied)
-    }
-    plain += line.slice(copied, line[open - 1] === '!' ? open - 1 : open)
-    plain += line.slice(open + 1, labelEnd)
-    copied = from = close + 1
-  }
-}
 
 function plainInline(line: string): string {
   return plainLinks(line)

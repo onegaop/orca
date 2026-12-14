@@ -10,6 +10,8 @@ import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import { BotAvatar } from '@/components/bots/BotAvatar'
 import { openBotHomePanelFromSidebar } from '@/components/bots/BotRow'
 import { openBotItem } from '@/components/bots/items/bot-item-open'
+import { isWorkspaceOwnedByThisWindow } from '@/lib/workspace/ownership/window-ownership-client'
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import {
   botItemLastRead,
   botItemsLastRead,
@@ -22,6 +24,7 @@ import { readBotHostState, subscribeToBotChanges } from '@/lib/bot-catalog-snaps
 import { findBotByWorkspace } from '@/components/bots/bot-workspace'
 import type { Bot } from '../../../../../shared/bot-types'
 import { botItemQuestionLine } from '../../../../../shared/bots/bot-item-ask'
+import { markdownPlainText } from '../../../../../shared/markdown/markdown-plain-text'
 import { formatBotItemNumber, type BotItem } from '../../../../../shared/bots/bot-items'
 import { markdownPreviewText } from '../../../../../shared/markdown/markdown-plain-line'
 import {
@@ -206,7 +209,7 @@ function AgentEntryRow({
 }: RowProps<'agent'> & { onOpenThread: (thread: AgentPaneThread) => void }): React.JSX.Element {
   const { thread, bot } = entry
   const t = useTranslate()
-  const { taskTitle, statusLine, workspaceLabel } = activityThreadRowCopy(thread, t)
+  const { taskTitle, statusLine, statusKind, workspaceLabel } = activityThreadRowCopy(thread, t)
   const where = bot ? taskTitle : workspaceLabel
   const controls = useActivityInboxRowControls(entry)
   return (
@@ -217,7 +220,7 @@ function AgentEntryRow({
       avatar={bot ? botAvatar(bot) : <AgentTypeIcon agentType={thread.agentType} size={14} />}
       title={bot ? bot.name : taskTitle}
       timestamp={thread.latestTimestamp}
-      line={statusLine}
+      line={statusKind === 'message' ? markdownPlainText(statusLine) : statusLine}
       contextIcon={<AgentStateDot state={activityThreadStatusId(thread)} size="sm" />}
       context={`${threadAgentStateLabel(thread, t)} · ${where}`}
       badge={entry.todo && !entry.gone ? t('activityInbox.toDo', 'To do') : undefined}
@@ -236,7 +239,9 @@ function AgentEntryRow({
           const item = botItemForChat(thread, botItemsLastRead(bot))
           if (item) {
             openBotItem(bot, item.uid)
-          } else {
+          } else if (
+            isWorkspaceOwnedByThisWindow(folderWorkspaceKey(bot.folderWorkspaceId), bot.hostId)
+          ) {
             showBotHomePanel()
           }
         }
@@ -279,6 +284,10 @@ function ItemEntryRow({
   const openFullInBot = (): void => {
     onClosePopover?.()
     if (!canOpenInBot) {
+      return
+    }
+    if (!isWorkspaceOwnedByThisWindow(folderWorkspaceKey(bot.folderWorkspaceId), bot.hostId)) {
+      openBotItem(bot, item.uid)
       return
     }
     openBotHomePanelFromSidebar(bot, () => openBotItem(bot, item.uid))

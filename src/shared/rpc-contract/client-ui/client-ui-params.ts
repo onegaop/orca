@@ -196,6 +196,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       uiZoomLevel: z.number().finite().optional(),
       sidebarZoomLevel: z.number().finite().optional(),
       editorFontZoomLevel: z.number().finite().optional(),
+      nativeChatFontSize: z.number().finite().optional(),
       worktreeCardProperties: WorktreeCardProperties.optional(),
       _worktreeCardModeDefaulted: z.boolean().optional(),
       showAgentModels: z.boolean().optional(),

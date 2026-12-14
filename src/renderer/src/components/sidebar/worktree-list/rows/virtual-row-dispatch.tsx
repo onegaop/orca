@@ -32,6 +32,7 @@ import {
 } from './notice-rows'
 import { renderWorktreeItemRow, type WorktreeItemRowContext } from './item-row'
 import { LineageGuides } from './lineage-guides'
+import { renderProjectWindowMarkerVirtualRow } from './ProjectWindowMarkerRow'
 import { renderWorktreeSectionHeaderRow } from './SectionHeader'
 import { getCollapsibleSectionHeaderKeys } from './header-event-guards'
 import type { SectionHeaderRowContext } from './section-header-row-context'
@@ -203,6 +204,14 @@ export function renderWorktreeVirtualRow(
       onCreateForRepo: ctx.header.projectActions.onCreateForRepo,
       onCreateFolderWorkspace: ctx.header.onCreateFolderWorkspace,
       projectFrame
+    })
+  }
+
+  if (row.type === 'project-window-marker') {
+    return renderProjectWindowMarkerVirtualRow({
+      row,
+      vItem,
+      measureVirtualRowElement: ctx.measureVirtualRowElement
     })
   }
 

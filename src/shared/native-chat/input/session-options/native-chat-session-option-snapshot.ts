@@ -20,6 +20,7 @@ import {
   type TrackedNativeChatSessionOption
 } from './native-chat-session-option-state'
 import { nativeChatOptionsWithoutModel } from './native-chat-session-option-values-without-model'
+import { disambiguateModelChoiceLabels } from './native-chat-model-choice-labels'
 
 export type NativeChatSessionOptionMode = 'draft' | 'live'
 
@@ -168,10 +169,10 @@ export function withTrackedNativeChatModel(
   catalog: AgentSessionOptionCatalog,
   models: readonly CatalogModel[],
   record: Pick<NativeChatSessionOptionRecord, 'agent' | 'model'>
-): CatalogModel[] {
+): readonly CatalogModel[] {
   const trackedId = typeof record.model?.value === 'string' ? record.model.value : null
   if (!trackedId || models.some((model) => model.id === trackedId)) {
-    return [...models]
+    return models
   }
   const seeded = catalog.models.find((model) => model.id === trackedId)
   return [
@@ -234,15 +235,15 @@ export function nativeChatSessionOptionDescriptors(args: {
   const { agent, catalog, models, mode, modelLabel, liveTransport, model } = args
   // Legacy rows fold away like the launch picker's; a picker opens the section when the chat is on one.
   const { legacy, hidden } = classifyAgentModels(agent, args.legacyInventory ?? models)
-  const modelChoices = models
-    .filter(({ id }) => isSelectableAgentModel(agent, id))
-    .map(({ id, label, description }) => ({
-      value: id,
-      label,
-      ...(description ? { description } : {}),
-      ...(legacy.has(id) ? { legacy: true as const } : {}),
-      ...(hidden.has(id) && id !== model.currentId ? { hidden: true as const } : {})
-    }))
+  const selectable = models.filter(({ id }) => isSelectableAgentModel(agent, id))
+  const labels = disambiguateModelChoiceLabels(selectable)
+  const modelChoices = selectable.map(({ id, description }, index) => ({
+    value: id,
+    label: labels[index] ?? id,
+    ...(description ? { description } : {}),
+    ...(legacy.has(id) ? { legacy: true as const } : {}),
+    ...(hidden.has(id) && id !== model.currentId ? { hidden: true as const } : {})
+  }))
   const modelAction = actionForApply(catalog.modelApply, model.tracked, mode, liveTransport)
   const snapshot: SessionOptionDescriptor[] = [
     {

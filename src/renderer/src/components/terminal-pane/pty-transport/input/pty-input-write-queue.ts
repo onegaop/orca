@@ -6,116 +6,53 @@ import {
 } from '../../../../../../shared/terminal/input/terminal-input'
 import {
   isCoalesciblePtyInput,
-  PTY_INPUT_WRITE_QUEUE_MAX_PENDING_REPLIES,
-  PTY_INPUT_WRITE_QUEUE_MAX_PENDING_REPLY_CODE_UNITS,
-  TERMINAL_INPUT_COALESCE_MAX_CODE_UNITS,
   type PendingPtyInputWrite,
   type PtyInputWriteQueue,
   type PtyInputWriteQueueDeps
 } from './pty-input-write-queue-contract'
 import type { TerminalInputKind } from '../../../../../../shared/terminal/input/terminal-input-kind'
 import {
-  createHeadQueue,
-  peekHeadQueue,
-  resetHeadQueue,
-  shiftHeadQueue
-} from './pty-input-write-head-queue'
+  coalescePendingSmallWrites,
+  createAcceptedWriteRunner,
+  drainHeldMultiChunkItem
+} from './pty-input-write-accepted'
+import { createPendingPtyWriteStore } from './pty-input-write-head-queue'
 
 export function createPtyInputWriteQueue(deps: PtyInputWriteQueueDeps): PtyInputWriteQueue {
   const yieldBetweenWrites = deps.yieldBetweenWrites ?? yieldToEventLoop
-  const pendingOrdinary = createHeadQueue()
-  const pendingReplies = createHeadQueue()
-  let pendingReplyCount = 0
-  let pendingReplyCodeUnits = 0
-  let nextSequence = 0
+  const pending = createPendingPtyWriteStore()
+  const firstPending = (): PendingPtyInputWrite | undefined => pending.first()
+  const removePending = (item: PendingPtyInputWrite, accepted?: boolean): void =>
+    pending.remove(item, accepted)
+  const clearPending = (): void => pending.clear()
   let generation = 0
   let failedGeneration: number | null = null
   let drainPromise: Promise<void> | null = null
   let microtaskDrainScheduled = false
-  const pendingAcceptedCancels = new Set<() => void>()
+  const acceptedRunner = createAcceptedWriteRunner(deps)
 
-  function resetSequenceIfEmpty(): void {
-    if (pendingOrdinary.items.length === 0 && pendingReplies.items.length === 0) {
-      nextSequence = 0
+  async function yieldIfMorePending(): Promise<void> {
+    if (firstPending()) {
+      await yieldBetweenWrites()
     }
   }
 
-  function firstPending(): PendingPtyInputWrite | undefined {
-    const ordinary = peekHeadQueue(pendingOrdinary)
-    const reply = peekHeadQueue(pendingReplies)
-    if (!ordinary || !reply) {
-      return ordinary ?? reply
+  async function drainAcceptedBatch(
+    next: PendingPtyInputWrite,
+    chunks: readonly string[]
+  ): Promise<'continue' | 'stop'> {
+    const writeGeneration = generation
+    const accepted = await acceptedRunner.writeBatch(next.id, chunks, next.inputKind)
+    if (generation !== writeGeneration || firstPending() !== next) {
+      return 'continue'
     }
-    return ordinary.sequence < reply.sequence ? ordinary : reply
-  }
-
-  function shiftOrdinary(): PendingPtyInputWrite | undefined {
-    const removed = shiftHeadQueue(pendingOrdinary)
-    resetSequenceIfEmpty()
-    return removed
-  }
-
-  function shiftReply(): PendingPtyInputWrite | undefined {
-    const removed = shiftHeadQueue(pendingReplies)
-    if (removed) {
-      pendingReplyCount -= 1
-      pendingReplyCodeUnits -= removed.text.length
+    if (!accepted) {
+      clearPending()
+      return 'stop'
     }
-    resetSequenceIfEmpty()
-    return removed
-  }
-
-  function removePending(item: PendingPtyInputWrite, accepted?: boolean): void {
-    void (item.replyOnly ? shiftReply() : shiftOrdinary())
-    if (accepted !== undefined) {
-      item.resolveAccepted?.(accepted)
-    }
-  }
-
-  function admitReply(text: string): boolean {
-    if (text.length > PTY_INPUT_WRITE_QUEUE_MAX_PENDING_REPLY_CODE_UNITS) {
-      return false
-    }
-    while (
-      pendingReplyCount >= PTY_INPUT_WRITE_QUEUE_MAX_PENDING_REPLIES ||
-      pendingReplyCodeUnits + text.length > PTY_INPUT_WRITE_QUEUE_MAX_PENDING_REPLY_CODE_UNITS
-    ) {
-      if (!shiftReply()) {
-        return false
-      }
-    }
-    return true
-  }
-
-  function clearPending(): void {
-    for (let index = pendingOrdinary.head; index < pendingOrdinary.items.length; index += 1) {
-      pendingOrdinary.items[index]?.resolveAccepted?.(false)
-    }
-    resetHeadQueue(pendingOrdinary)
-    resetHeadQueue(pendingReplies)
-    pendingReplyCount = 0
-    pendingReplyCodeUnits = 0
-    nextSequence = 0
-  }
-
-  // Use per-write cancellation; queue-lifetime promise reactions retain every acknowledged write until teardown.
-  async function writeAcceptedChunk(item: PendingPtyInputWrite, data: string): Promise<boolean> {
-    let cancel = (): void => undefined
-    const cancelled = new Promise<boolean>((resolve) => {
-      cancel = () => resolve(false)
-    })
-    // Install cancellation before writes because synchronous accepted callbacks may clear the queue reentrantly.
-    pendingAcceptedCancels.add(cancel)
-    try {
-      return await Promise.race([
-        cancelled,
-        Promise.resolve(deps.writeAccepted?.(item.id, data, item.inputKind) ?? false).catch(
-          () => false
-        )
-      ])
-    } finally {
-      pendingAcceptedCancels.delete(cancel)
-    }
+    removePending(next, true)
+    await yieldIfMorePending()
+    return 'continue'
   }
 
   async function drain(): Promise<void> {
@@ -143,26 +80,17 @@ export function createPtyInputWriteQueue(deps: PtyInputWriteQueueDeps): PtyInput
         }
         // Coalesce validated small entries without changing bytes; per-item nested timers throttle dense wheel/repeat input to ≥4ms and replay gestures seconds late.
         if (next.chunks === undefined && isCoalesciblePtyInput(next)) {
-          let payload = next.text
-          removePending(next)
-          let peek: PendingPtyInputWrite | undefined
-          while ((peek = firstPending())) {
-            if (
-              peek.id !== next.id ||
-              peek.tooLarge !== false ||
-              peek.chunks !== undefined ||
-              !isCoalesciblePtyInput(peek) ||
-              peek.inputKind !== next.inputKind ||
-              payload.length + peek.text.length > TERMINAL_INPUT_COALESCE_MAX_CODE_UNITS
-            ) {
-              break
-            }
-            payload += peek.text
-            removePending(peek)
-          }
-          deps.write(next.id, payload, next.inputKind)
-          if (firstPending()) {
-            await yieldBetweenWrites()
+          deps.write(
+            next.id,
+            coalescePendingSmallWrites(next, firstPending, removePending),
+            next.inputKind
+          )
+          await yieldIfMorePending()
+          continue
+        }
+        if (next.batchChunks !== undefined) {
+          if ((await drainAcceptedBatch(next, next.batchChunks)) === 'stop') {
+            return
           }
           continue
         }
@@ -174,10 +102,31 @@ export function createPtyInputWriteQueue(deps: PtyInputWriteQueueDeps): PtyInput
           removePending(next, true)
           continue
         }
+        if (deps.isHeldForOwnershipRelease?.(next.id)) {
+          // Keep multi-chunk items atomic in the hold buffer so detach cannot split a bracketed paste.
+          const heldStatus = await drainHeldMultiChunkItem({
+            next,
+            firstChunk: chunk.value,
+            rest: next.chunks,
+            deps,
+            removePending,
+            drainAcceptedBatch,
+            yieldIfMorePending
+          })
+          if (heldStatus === 'stop') {
+            return
+          }
+          if (heldStatus === 'handled') {
+            continue
+          }
+        }
         const writeGeneration = generation
+        const { id, inputKind } = next
         const accepted = next.resolveAccepted
-          ? await writeAcceptedChunk(next, chunk.value)
-          : (deps.write(next.id, chunk.value, next.inputKind), true)
+          ? await acceptedRunner.run(() =>
+              deps.writeAccepted ? deps.writeAccepted(id, chunk.value, inputKind) : false
+            )
+          : (deps.write(id, chunk.value, inputKind), true)
         if (generation !== writeGeneration || firstPending() !== next) {
           continue
         }
@@ -253,7 +202,8 @@ export function createPtyInputWriteQueue(deps: PtyInputWriteQueueDeps): PtyInput
         return false
       }
       // Every query reply stays atomic so host-side ordering can classify it (#13892).
-      if (queryReply && !admitReply(text)) {
+      const replyOnly = queryReply
+      if (replyOnly && !pending.admitReply(text)) {
         return false
       }
       const tooLarge = queryReply ? false : isTerminalInputTooLargeWithDeferredMeasurement(text)
@@ -261,23 +211,7 @@ export function createPtyInputWriteQueue(deps: PtyInputWriteQueueDeps): PtyInput
         resolveAccepted?.(false)
         return false
       }
-      const item = {
-        sequence: nextSequence,
-        id,
-        text,
-        replyOnly: queryReply,
-        inputKind,
-        tooLarge,
-        resolveAccepted
-      }
-      nextSequence += 1
-      if (queryReply) {
-        pendingReplies.items.push(item)
-        pendingReplyCount += 1
-        pendingReplyCodeUnits += text.length
-      } else {
-        pendingOrdinary.items.push(item)
-      }
+      pending.push({ id, text, replyOnly, inputKind, tooLarge, resolveAccepted })
       const coalesceMicrotask = !queryReply && !resolveAccepted && isXtermMouseReport(text)
       void (coalesceMicrotask ? scheduleMicrotaskDrain() : scheduleDrain())
       return true
@@ -295,6 +229,28 @@ export function createPtyInputWriteQueue(deps: PtyInputWriteQueueDeps): PtyInput
         enqueueInput(id, data, false, inputKind, resolve)
       }),
 
+    enqueueBatchAccepted: (id, chunks, inputKind) =>
+      new Promise((resolve) => {
+        if (failedGeneration === generation) {
+          resolve(false)
+          return
+        }
+        if (chunks.length === 0) {
+          resolve(true)
+          return
+        }
+        pending.push({
+          id,
+          text: '',
+          batchChunks: chunks,
+          replyOnly: false,
+          inputKind,
+          tooLarge: false,
+          resolveAccepted: resolve
+        })
+        scheduleDrain()
+      }),
+
     async waitForDrain(): Promise<void> {
       while (microtaskDrainScheduled || drainPromise) {
         if (microtaskDrainScheduled && !drainPromise) {
@@ -310,10 +266,7 @@ export function createPtyInputWriteQueue(deps: PtyInputWriteQueueDeps): PtyInput
       failedGeneration = null
       microtaskDrainScheduled = false
       clearPending()
-      for (const cancel of pendingAcceptedCancels) {
-        cancel()
-      }
-      pendingAcceptedCancels.clear()
+      acceptedRunner.cancelAll()
     }
   }
 }

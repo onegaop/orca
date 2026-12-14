@@ -117,7 +117,37 @@ export function NavBar({
 }: NavBarProps) {
   const styles = useThemedStyles(stylesSheet)
   const onSheet = useContext(NavBarButtonOnSheetContext)
-  const Center = titleOpacity ? Animated.View : View
+  const centerContent = center ?? (
+    <>
+      {title !== undefined && titleLeading ? (
+        <View style={styles.titleRow}>
+          {titleLeading}
+          <Text
+            style={[styles.title, styles.titleButtonText]}
+            numberOfLines={1}
+            accessibilityRole="header"
+          >
+            {title}
+          </Text>
+        </View>
+      ) : title !== undefined && fileTitle ? (
+        <NavBarFileTitle title={title} />
+      ) : title !== undefined ? (
+        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+          {title}
+        </Text>
+      ) : null}
+      {subtitle !== undefined ? (
+        typeof subtitle === 'string' ? (
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : (
+          <View style={styles.subtitleRow}>{subtitle}</View>
+        )
+      ) : null}
+    </>
+  )
   return (
     <NavBarButtonOnSheetContext value={grouped || onSheet}>
       <View
@@ -130,39 +160,13 @@ export function NavBar({
       >
         <View style={styles.bar}>
           <View style={[styles.side, styles.leading]}>{leading}</View>
-          <Center style={[styles.center, titleOpacity && { opacity: titleOpacity }]}>
-            {center ?? (
-              <>
-                {title !== undefined && titleLeading ? (
-                  <View style={styles.titleRow}>
-                    {titleLeading}
-                    <Text
-                      style={[styles.title, styles.titleButtonText]}
-                      numberOfLines={1}
-                      accessibilityRole="header"
-                    >
-                      {title}
-                    </Text>
-                  </View>
-                ) : title !== undefined && fileTitle ? (
-                  <NavBarFileTitle title={title} />
-                ) : title !== undefined ? (
-                  <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
-                    {title}
-                  </Text>
-                ) : null}
-                {subtitle !== undefined ? (
-                  typeof subtitle === 'string' ? (
-                    <Text style={styles.subtitle} numberOfLines={1}>
-                      {subtitle}
-                    </Text>
-                  ) : (
-                    <View style={styles.subtitleRow}>{subtitle}</View>
-                  )
-                ) : null}
-              </>
-            )}
-          </Center>
+          {titleOpacity ? (
+            <Animated.View style={[styles.center, { opacity: titleOpacity }]}>
+              {centerContent}
+            </Animated.View>
+          ) : (
+            <View style={styles.center}>{centerContent}</View>
+          )}
           <View style={[styles.side, styles.trailing]}>{trailing}</View>
         </View>
         {accessory !== undefined && accessory !== null ? (

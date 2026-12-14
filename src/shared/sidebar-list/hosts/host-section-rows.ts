@@ -1,8 +1,6 @@
 import {
   ALL_EXECUTION_HOSTS_SCOPE,
   LOCAL_EXECUTION_HOST_ID,
-  getRepoExecutionHostIdOrDefault,
-  getWorktreeExecutionHostId,
   type ExecutionHostId,
   type ExecutionHostKind,
   type ExecutionHostScope
@@ -15,7 +13,7 @@ import type { RuntimeCompatVerdict } from '../../remote-runtime/protocol/protoco
 import type { RuntimeHostBlockedReason } from '../../remote-runtime/host-status/runtime-host-status'
 import type { SshConnectionStatus } from '../../remote-runtime/ssh/ssh-types'
 import type { Row } from '../row-types'
-import { getFolderWorkspaceHostId } from './folder-workspace-host-id'
+import { getRowHostId } from './row-host-id'
 import {
   createEmittedPathTracker,
   createPendingPathCache,
@@ -58,26 +56,6 @@ export type HostSectionOption = {
   blockedReason?: RuntimeHostBlockedReason
   vmState?: ExecutionHostVmState
   connectionStatus?: SshConnectionStatus
-}
-
-function getRowHostId(row: Row, defaultHostId: ExecutionHostId): ExecutionHostId | null {
-  switch (row.type) {
-    case 'item':
-      return getWorktreeExecutionHostId(row.worktree, row.repo, defaultHostId)
-    case 'imported-worktrees-card':
-      return row.placement === 'all-projects'
-        ? row.hostId
-        : getRepoExecutionHostIdOrDefault(row.repo, defaultHostId)
-    case 'pending-creation':
-    case 'new-external-worktrees-inbox':
-      return getRepoExecutionHostIdOrDefault(row.repo, defaultHostId)
-    case 'project-chats':
-      return 'repo' in row ? getRepoExecutionHostIdOrDefault(row.repo, defaultHostId) : null
-    case 'folder-workspace':
-      return getFolderWorkspaceHostId(row.folderWorkspace, row.projectGroup, defaultHostId)
-    case 'header':
-      return row.repo ? getRepoExecutionHostIdOrDefault(row.repo, defaultHostId) : null
-  }
 }
 
 function getFallbackHost(hostId: ExecutionHostId, localHostLabel: string): HostSectionOption {

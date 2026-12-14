@@ -16,6 +16,7 @@ import {
   bareCommandAbsentFromSpawnPath,
   resolveExecutableCommandAsync
 } from '../../../shared/shell/command-resolution/node-cli-command-async-resolution'
+import { isCodexAppFallback } from '../../../shared/shell/command-resolution/codex-app-launcher'
 import {
   hasExplicitTuiLaunchCommand,
   structuredAgentCommandPlan
@@ -172,15 +173,21 @@ function finalizeOverride(
 function finalizeStockCommand(
   agent: TuiAgent | CustomAcpAgentId,
   command: string,
-  resolved: string | null
+  resolved: string | null,
+  options: CommandOptions
 ): StructuredAgentCommand {
   if (isCustomAcpAgentId(agent) && (!resolved || !isAbsolute(resolved))) {
     throw new AgentSessionPreSpawnError('The custom ACP executable was not found on this host', {
       reason: 'cliMissing'
     })
   }
-  // The user's own install wins; Orca's copy serves hosts that have none.
-  const managed = resolved === null || !isAbsolute(resolved) ? managedAgentCommandFor(agent) : null
+  // The user's own install wins; Orca's copy serves hosts that have none (and precedes desktop-app fallbacks).
+  const managed =
+    resolved === null ||
+    !isAbsolute(resolved) ||
+    (agent === 'codex' && isCodexAppFallback(resolved, options.pathEnv, options.platform))
+      ? managedAgentCommandFor(agent)
+      : null
   if (managed) {
     return { command: managed, prefixArgs: [] }
   }
@@ -211,7 +218,7 @@ export function resolveStructuredAgentCommand(
         : options,
       stock.resolve
     )
-    return finalizeStockCommand(agent, command, resolved)
+    return finalizeStockCommand(agent, command, resolved, options)
   }
   return finalizeOverride(agent, settings, options, resolveOverride(agent, settings, options))
 }
@@ -236,7 +243,7 @@ export async function resolveStructuredAgentCommandAsync(
       custom && candidate && isAbsolute(candidate)
         ? await resolveExecutableCommandAsync(candidate, options)
         : candidate
-    return finalizeStockCommand(agent, command, resolved)
+    return finalizeStockCommand(agent, command, resolved, options)
   }
   return finalizeOverride(
     agent,

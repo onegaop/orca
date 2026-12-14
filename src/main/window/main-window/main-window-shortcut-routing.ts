@@ -108,7 +108,9 @@ export function installMainWindowShortcutRouting(args: {
 
     // A held toggle chord would flicker its overlay open and shut.
     if (
-      (action.type === 'toggleQuickCommandsMenu' || action.type === 'toggleTabSearch') &&
+      (action.type === 'toggleQuickCommandsMenu' ||
+        action.type === 'toggleTabSearch' ||
+        action.type === 'toggleQuickOpen') &&
       isAutoRepeat
     ) {
       event.preventDefault()

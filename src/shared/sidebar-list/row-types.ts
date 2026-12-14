@@ -29,6 +29,7 @@ export type SidebarHeaderIcon =
   | { kind: 'project' }
   | { kind: 'pr-status'; prGroup: PRGroupKey }
   | { kind: 'workspace-status'; status: WorkspaceStatus }
+  | { kind: 'other-windows' }
 
 /** A worktree's PR lane, read by each client from its own PR facts. */
 export type SidebarPRGroupReader = (worktree: Worktree) => PRGroupKey
@@ -158,6 +159,26 @@ export type ProjectChatsRow = {
     }
   | { section: 'group-chats'; projectGroup: ProjectGroup }
 )
+export type ProjectWindowMarkerWorktreeRef = {
+  readonly worktreeId: string
+  readonly hostId: ExecutionHostId
+}
+
+/** A popped-out project collapsed to one clickable row with aggregate status and its window label. */
+export type ProjectWindowMarkerRow = {
+  type: 'project-window-marker'
+  key: string
+  windowKey: string
+  windowNumber: number
+  hostId: ExecutionHostId
+  repoId: string
+  repo: Repo | undefined
+  label: string
+  projectGroupDepth?: number
+  hostContextLabel?: string
+  /** Visible member workspaces owned by this project window (post-filter, for aggregate status). */
+  worktreeRefs: readonly ProjectWindowMarkerWorktreeRef[]
+}
 
 /** Stable create/repo identity only: subscribing to full progress records would rebuild the list on phase/loader churn. */
 export type PendingCreationRef = { creationId: string; repoId: string }
@@ -170,6 +191,7 @@ export type Row =
   | PendingCreationRow
   | FolderWorkspaceRow
   | ProjectChatsRow
+  | ProjectWindowMarkerRow
 
 /** The registration a project header reorders by, or none for a repeated copy. */
 export function getHeaderDragRepo(row: GroupHeaderRow): Repo | undefined {
