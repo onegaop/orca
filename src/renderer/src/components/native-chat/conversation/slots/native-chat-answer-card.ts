@@ -16,6 +16,7 @@ export function nativeChatSlotTucksNextRow(
   return (
     slot.kind === 'message' &&
     slot.continuesTurn === true &&
+    !slot.endsBlock &&
     !(slot.endsResponse && !slot.activeTurnIsWorking) &&
     !newRowsMarkerBelow
   )

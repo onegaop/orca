@@ -1,5 +1,6 @@
+import { agentSessionAccountHomePath } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
-import { codexLaunchedAccountHome } from '../launch/codex-structured-launch-resolution'
+import { codexRunAccount, withLaunchModel } from '../launch/codex-structured-launch-resolution'
 import {
   CODEX_STRUCTURED_HANDLE_NAMESPACE,
   isAgentSessionProviderHandleInNamespace
@@ -39,7 +40,6 @@ import type { deliverCodexServerRequest } from '../session-lifecycle/codex-struc
 import { codexAcquisitionNotificationHandler } from './codex-structured-acquisition-notification'
 import { codexStartFailure } from '../../app-server/codex-startup-outcome'
 import { codexEchoedSend } from '../journal/codex-structured-journal-translation-turns'
-import { withCodexSubmittedThreadModel } from '../launch/codex-thread-model-selection'
 
 export async function acquireCodexStructuredSession(input: {
   input: StructuredAgentSessionAcquireInput
@@ -130,11 +130,8 @@ export async function acquireCodexStructuredSession(input: {
       .catch((error: unknown) => {
         throw launchPreparationFailure(error)
       })
-    const launch = acquireInput.options
-      ? withCodexSubmittedThreadModel(resolvedLaunch, acquireInput.options.model)
-      : resolvedLaunch
+    const launch = withLaunchModel(resolvedLaunch, acquireInput.options)
     acquisitions.assertCurrent(sessionId, attempt)
-    account = launch.codexHome ? deps.resolveAccountKind?.(launch.codexHome) : undefined
     const startup = { attempt, signal: acquireInput.signal }
     const open = codexConnectionOpener(deps, sessionId, launch, startup)
     // Read at spawn: a Windows shared open can fall back to the chat's own server.
@@ -258,12 +255,17 @@ export async function acquireCodexStructuredSession(input: {
       acquisition.drain()
       translator?.dispose()
     }
-    attempt.open = (openInput) =>
-      openCodexStructuredSession(
+    const acquired = codexRunAccount(launch, connection.relay)
+    attempt.open = (openInput) => {
+      const codexHome = acquired.reattached
+        ? agentSessionAccountHomePath(openInput.accountHome ?? null)
+        : launch.codexHome
+      account = codexHome ? deps.resolveAccountKind?.(codexHome) : undefined
+      return openCodexStructuredSession(
         {
           input: acquireInput,
           deps,
-          launch,
+          launch: { ...launch, codexHome },
           account,
           sessions,
           acquisitions,
@@ -280,7 +282,8 @@ export async function acquireCodexStructuredSession(input: {
         },
         openInput
       )
-    return { process, acquisitionGeneration, ...codexLaunchedAccountHome(launch) }
+    }
+    return { process, acquisitionGeneration, ...acquired }
   } catch (error) {
     acquisitions.endings.retire(sessionId, acquisitionGeneration)
     if (sessions.get(sessionId)?.connection !== acquisition.connection) {

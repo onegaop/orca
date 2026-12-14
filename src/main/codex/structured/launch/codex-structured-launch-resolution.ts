@@ -1,3 +1,4 @@
+import { withCodexSubmittedThreadModel } from './codex-thread-model-selection'
 import { deliverHostMcpServers } from '../../../mcp-servers/session-host-mcp-delivery'
 import { codexPooledRunOf } from '../../app-server/shared-servers/codex-shared-server-kept-runs'
 import { pinProviderRelayFront } from '../../../provider-relay/provider-relay-front-pins'
@@ -131,12 +132,30 @@ async function readCodexStructuredInvocation(
 }
 
 /** The host compares this with the selection to move an idle chat to a newly picked account. */
-export function codexLaunchedAccountHome(launch: Pick<CodexStructuredLaunch, 'codexHome'>): {
+export function codexRunAccount(
+  launch: Pick<CodexStructuredLaunch, 'codexHome'>,
+  relay?: { readonly reattached: boolean; readonly rebuilt?: boolean }
+): {
   accountHome?: AgentSessionAccountHome
+  reattached?: true
 } {
+  const reattached = relay?.reattached === true || relay?.rebuilt === true
+  if (reattached) {
+    return { reattached: true }
+  }
   return launch.codexHome
     ? { accountHome: agentSessionAccountHome(CODEX_STRUCTURED_AGENT, launch.codexHome) }
     : {}
+}
+
+export function withLaunchModel(
+  resolved: CodexStructuredLaunch,
+  options: Readonly<Record<string, string>> | undefined
+): CodexStructuredLaunch {
+  if (options === undefined) {
+    return resolved
+  }
+  return withCodexSubmittedThreadModel(resolved, options.model)
 }
 
 /** Derive resume identity from the durable record and the account from the selection. */
