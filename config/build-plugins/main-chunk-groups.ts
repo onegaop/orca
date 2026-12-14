@@ -94,10 +94,9 @@ export function createMainChunkGrouping(): MainChunkGrouping {
           .map((name) => entryIdByName.get(name))
           .filter((id): id is string => typeof id === 'string')
 
-      const indexId = entryIdByName.get('index')
-      const rawMainStaticIds = indexId
-        ? collectReachableModules([indexId], getModuleInfo, false)
-        : new Set<string>()
+      const staticFor = (names: readonly string[]): Set<string> =>
+        collectReachableModules(idsFor(names), getModuleInfo, false)
+      const rawMainStaticIds = staticFor(['index'])
 
       // Track entry share count and dynamic reachability so single-entry static-only modules
       // stay inlined inside their own entry instead of inflating shared chunks.
@@ -134,23 +133,17 @@ export function createMainChunkGrouping(): MainChunkGrouping {
       const zodFreeWorkerIds = reachableFor(ZOD_FREE_WORKER_ENTRY_NAMES)
       const zodLightWorkerIds = reachableFor(ZOD_LIGHT_WORKER_ENTRY_NAMES)
       const zodIsolatedWorkerIds = reachableFor(ZOD_ISOLATED_WORKER_ENTRY_NAMES)
-      const zodIsolatedStaticIds = collectReachableModules(
-        idsFor(ZOD_ISOLATED_WORKER_ENTRY_NAMES),
-        getModuleInfo,
-        false
-      )
+      const zodIsolatedStaticIds = staticFor(ZOD_ISOLATED_WORKER_ENTRY_NAMES)
       const daemonIds = reachableFor(['daemon-entry'])
       const cliIds = reachableFor(CLI_ENTRY_SET)
+      // Reading the profile index should not pull in every CLI startup command.
+      const profileStaticIds = staticFor(['orca-profiles/profile-index-store'])
       const unpackedWorkerIds = reachableFor(
         UNPACKED_MAIN_WORKER_ENTRY_NAMES.filter((name) => name !== 'daemon-entry')
       )
       const packedWorkerIds = reachableFor(PACKED_WORKER_ENTRY_NAMES)
       const backendIds = reachableFor(['backend-entry'])
-      const backendStaticIds = collectReachableModules(
-        idsFor(['backend-entry']),
-        getModuleInfo,
-        false
-      )
+      const backendStaticIds = staticFor(['backend-entry'])
       const usageServiceModuleId = [...backendIds].find((id) =>
         normalizeModulePath(id).endsWith('/src/main/backend/usage-service.ts')
       )
@@ -259,6 +252,8 @@ export function createMainChunkGrouping(): MainChunkGrouping {
                 ? `${UNPACKED_CHUNK_PREFIX}workers-zod`
                 : `${UNPACKED_CHUNK_PREFIX}workers-zod-lazy`
           )
+        } else if (profileStaticIds.has(id)) {
+          chunkNameByModuleId.set(id, `${UNPACKED_CHUNK_PREFIX}cli-profile`)
         } else if (cliIds.has(id)) {
           chunkNameByModuleId.set(
             id,
