@@ -48,9 +48,12 @@ export function AppShellLeftColumn({
         className={
           railOn
             ? // Why: first in the DOM so Tab follows the screen (titlebar, rail, list); spans rail and list from this
-              // column's live width, so drag resizes still track.
-              `titlebar-left absolute top-0 left-0 z-10${
-                isFloating ? ' titlebar-left-floating w-max border-r border-border' : ' right-0'
+              // column's live width, so drag resizes still track. Only lift above the content card when floating so a
+              // docked tinted header's corner-fill shadow paints behind [data-workspace-shell-content], not over it.
+              `titlebar-left absolute top-0 left-0${
+                isFloating
+                  ? ' titlebar-left-floating z-10 w-max border-r border-border'
+                  : ' right-0'
               }`
             : `titlebar-left${
                 isFloating
