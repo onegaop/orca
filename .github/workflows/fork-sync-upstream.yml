@@ -1,9 +1,6 @@
 name: Sync Orca upstream main
 
 on:
-  schedule:
-    # 09:37 Asia/Shanghai.
-    - cron: '37 1 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
