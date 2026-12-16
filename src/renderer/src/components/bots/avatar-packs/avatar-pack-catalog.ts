@@ -1,6 +1,6 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect, useSyncExternalStore } from 'react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { useAppStore } from '@/store'
 import { avatarPackAssetUrl } from '../../../../../shared/avatar-pack-scheme'
 import {
   isAvatarPackCatalogIndex,
@@ -102,7 +102,7 @@ export function useAvatarPackCatalog(enabled = true): {
   version: number
 } {
   const canRead = enabled && !isWebClientLocation()
-  const customDir = useAppStore((s) => s.settings?.avatarPacksDir ?? '')
+  const customDir = useAppStoreKey('settings', (value) => value?.avatarPacksDir ?? '')
   const version = useSyncExternalStore(subscribeCatalog, getCatalogSnapshot, getCatalogSnapshot)
 
   useEffect(() => {

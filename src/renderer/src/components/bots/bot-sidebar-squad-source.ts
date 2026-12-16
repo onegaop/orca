@@ -1,10 +1,11 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useMemo, useSyncExternalStore } from 'react'
 import { readPairedBotSquads, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { useAppStore } from '@/store'
 import { squadIdForEntryKey, type BotSquad } from '../../../../shared/bots/bot-squads'
 
 export function useBotSidebarSquads(): readonly BotSquad[] {
-  const local = useAppStore((s) => s.botSquads)
+  const local = useAppStoreKey('botSquads')
   const paired = useSyncExternalStore(
     subscribeToBotChanges,
     readPairedBotSquads,

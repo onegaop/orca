@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { usePierreDiffLineCount } from './use-pierre-diff-line-count'
 import { buildPierreDiffSelectionStyle, resolvePierreDiffTheme } from './pierre-diff-theme'
@@ -18,7 +19,6 @@ import type {
 } from '@pierre/diffs'
 import type { Editor, EditorOptions } from '@pierre/diffs/edit'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import type { DecoratedDiffComment } from '../../diff-comments/decorated-diff-comment'
 import {
@@ -137,10 +137,10 @@ export function PierreDiffSurface({
   const editorBase = useCodeEditorThemeStore((s) => s.override?.base)
   const themeType = editorBase ?? (documentDark ? 'dark' : 'light')
   const narrowLayout = useContext(PierreDiffNarrowLayoutContext)
-  const editorFontZoomLevel = useAppStore((s) => s.editorFontZoomLevel)
+  const editorFontZoomLevel = useAppStoreKey('editorFontZoomLevel')
   const clearDeliveredDiffComments = appStoreActions.clearDeliveredDiffComments
-  const activeGroupId = useAppStore((s) =>
-    worktreeId ? (s.activeGroupIdByWorktree[worktreeId] ?? worktreeId) : worktreeId
+  const activeGroupId = useAppStoreKey('activeGroupIdByWorktree', (value) =>
+    worktreeId ? (value[worktreeId] ?? worktreeId) : worktreeId
   )
   const containerRef = useRef<HTMLDivElement | null>(null)
   const { lineCount: annotationLineCount, rememberLineCount } = usePierreDiffLineCount(fileDiff)

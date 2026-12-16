@@ -1,3 +1,6 @@
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { findKnownWorktreeById } from '@/store/slices/worktrees/listing/detected-worktree-meta'
 import type { JSX } from 'react'
 import { LayoutGrid } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -11,8 +14,10 @@ import {
   isWorkspaceGridViewFull,
   WORKSPACE_GRID_VIEW_MAX_MEMBERS
 } from '@/lib/workspace/grid-view/workspace-grid-view-membership'
-import { useAppStore } from '@/store'
-import { isKnownGridViewWorkspace } from '@/store/slices/workspace-grid-view/workspace-grid-view'
+import {
+  isKnownGridViewWorkspace,
+  gridWorkspaceKeys
+} from '@/store/slices/workspace-grid-view/workspace-grid-view'
 
 export function WorkspaceGridViewMenuItems({
   workspaceId,
@@ -22,10 +27,18 @@ export function WorkspaceGridViewMenuItems({
   disabled: boolean
 }): JSX.Element {
   const t = useTranslate()
-  const isMember = useAppStore((state) => state.workspaceGridViewMemberIds.includes(workspaceId))
-  const isFull = useAppStore((state) =>
+  const isMember = useAppStoreKey('workspaceGridViewMemberIds', (value) =>
+    value.includes(workspaceId)
+  )
+  const isFull = useAppStoreFields([...gridWorkspaceKeys, 'workspaceGridViewMemberIds'], (state) =>
     isWorkspaceGridViewFull(state.workspaceGridViewMemberIds, (memberId) =>
-      isKnownGridViewWorkspace(state, memberId)
+      isKnownGridViewWorkspace(
+        {
+          folderWorkspaces: selectFolderWorkspaces(state),
+          getKnownWorktreeById: (id) => findKnownWorktreeById(state, id)
+        },
+        memberId
+      )
     )
   )
 

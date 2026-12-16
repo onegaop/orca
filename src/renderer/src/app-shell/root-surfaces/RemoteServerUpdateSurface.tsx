@@ -1,6 +1,6 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
-import { useAppStore } from '@/store'
 import { OverlayBoundary } from './app-root-surface-boundaries'
 
 const RemoteServerUpdateDialog = lazy(
@@ -8,7 +8,7 @@ const RemoteServerUpdateDialog = lazy(
 )
 
 export function RemoteServerUpdateSurface(): React.JSX.Element | null {
-  const open = useAppStore((state) => state.remoteServerUpdateDialogOpen)
+  const open = useAppStoreKey('remoteServerUpdateDialogOpen')
   return open ? (
     <Suspense fallback={null}>
       <OverlayBoundary boundaryId="overlay.remote-server-update-dialog">

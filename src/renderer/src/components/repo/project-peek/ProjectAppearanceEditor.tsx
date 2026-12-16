@@ -1,7 +1,7 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React from 'react'
 import { Layers } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useAppStore } from '@/store'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useTranslate } from '@/i18n/use-translate'
 import { useLatestHandler } from '@/lib/use-latest-handler'
@@ -63,7 +63,9 @@ export function ProjectAppearanceEditor({
   updateRepo: (repoId: string, updates: RepoAppearanceUpdate) => Promise<unknown>
 }): React.JSX.Element {
   const t = useTranslate()
-  const defaultStyle = useAppStore(selectDefaultProjectBadgeStyle)
+  const defaultStyle = useAppStoreKey('settings', (settings) =>
+    selectDefaultProjectBadgeStyle({ settings })
+  )
   const { canApplyToAll, applyToAll } = useBulkRepoAppearance(repo)
   // Why: opening Letters previews a suggestion; browsing away untouched must give the old icon back.
   const previewedFromRef = React.useRef<{ icon: RepoIcon | null; epoch: number } | null>(null)

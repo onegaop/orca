@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import type { PostRenderPhase } from '@pierre/diffs'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { DecoratedDiffComment } from '@/components/diff-comments/decorated-diff-comment'
 import { isDiffComment } from '@/lib/source-control/review/comments/diff-comment-compat'
 import { installEditorSaveShortcut } from '@/components/editor/commands/editor-shortcuts'
@@ -56,9 +56,12 @@ export default function DiffViewer({
   largeDiffRenderLimit,
   largeDiffSaveContentAvailable
 }: DiffViewerProps): React.JSX.Element {
-  const diffWordWrap = useAppStore((s) => s.settings?.diffWordWrap)
-  const diffShowWhitespace = useAppStore((s) => s.settings?.diffShowWhitespace)
-  const diffCollapseUnchangedRegions = useAppStore((s) => s.settings?.diffCollapseUnchangedRegions)
+  const diffWordWrap = useAppStoreKey('settings', (settings) => settings?.diffWordWrap)
+  const diffShowWhitespace = useAppStoreKey('settings', (settings) => settings?.diffShowWhitespace)
+  const diffCollapseUnchangedRegions = useAppStoreKey(
+    'settings',
+    (settings) => settings?.diffCollapseUnchangedRegions
+  )
   const settings = useMemo(
     () => ({ diffWordWrap, diffShowWhitespace }),
     [diffWordWrap, diffShowWhitespace]
@@ -171,7 +174,7 @@ export default function DiffViewer({
     unregisterDiffNavigator
   ])
 
-  const requestedCommentId = useAppStore((s) => s.scrollToDiffCommentId)
+  const requestedCommentId = useAppStoreKey('scrollToDiffCommentId')
   const pendingScrollCommentId = diffComments.some((comment) => comment.id === requestedCommentId)
     ? requestedCommentId
     : null

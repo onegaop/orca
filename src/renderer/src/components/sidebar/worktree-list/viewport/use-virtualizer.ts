@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useCallback, useMemo, useReducer, useRef } from 'react'
 import type React from 'react'
 import {
@@ -19,7 +20,6 @@ import type { RenderRow } from '../listing/render-row'
 import { getWorktreeSidebarRevealTopInset } from '../navigation/worktree-sidebar-reveal'
 import type { ProgrammaticScrollMarks } from '@/lib/list-interaction/virtualized-scrolling/programmatic-scroll-marks'
 import { createSidebarSmoothReveal } from './sidebar-smooth-reveal'
-import { useAppStore } from '@/store/index'
 import { isProjectTreeOn } from '../../../../../../shared/sidebar-list/project-tree-settings'
 import {
   isSeparatedTreeHeader,
@@ -62,7 +62,7 @@ export function useWorktreeListVirtualizer(args: {
     groupPush: null
   })
   const stickyRangeStartIndexRef = useRef(0)
-  const projectTree = useAppStore((s) => isProjectTreeOn(s.settings))
+  const projectTree = useAppStoreKey('settings', (value) => isProjectTreeOn(value))
   const estimateRowSize = useCallback(
     (index: number) => {
       const type = renderRows[index]?.type

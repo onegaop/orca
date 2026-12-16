@@ -1,7 +1,7 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { RepoIcon } from '../../../../../../shared/repository/appearance/repo-icon'
 import { Layers, RotateCcw } from 'lucide-react'
-import { useAppStore } from '@/store'
 import { Button } from '../../../ui/button'
 import { Label } from '../../../ui/label'
 import { getRepoLucideIconOptions } from '../../../repo/repo-icon'
@@ -62,7 +62,9 @@ export function RepositoryIconPicker({
   updateRepo: (repoId: string, updates: RepoAppearanceUpdate) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const defaultStyle = useAppStore(selectDefaultProjectBadgeStyle)
+  const defaultStyle = useAppStoreKey('settings', (settings) =>
+    selectDefaultProjectBadgeStyle({ settings })
+  )
   const actions = useRepositoryIconActions(repo, updateRepo)
   const { canApplyToAll, applyToAll } = useBulkRepoAppearance(repo)
   const appearance = useRepoMarkAppearance(repo)

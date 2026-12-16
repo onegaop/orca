@@ -41,6 +41,7 @@ import { requestGitLabMrStartPoint } from '@/lib/source-control/review/gitlab-mr
 import { toast } from 'sonner'
 import type { SmartSourceSelection } from './source-selection-decisions'
 import { translate } from '@/i18n/i18n'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import { reviewStartPointErrorText } from '@/lib/source-control/remote/code-host-error-copy'
 
 export function useGitLabProviderSelection(input: GitLabProviderSelectionInput) {
@@ -162,9 +163,8 @@ export function useGitLabProviderSelection(input: GitLabProviderSelectionInput) 
           setCompareBaseRef(undefined)
           setPushTarget(undefined)
           toast.error(
-            error instanceof Error
-              ? error.message
-              : translate('auto.hooks.useComposerState.5f3d2c8a1b', 'Failed to resolve MR base.')
+            readIpcErrorDetail(error) ??
+              translate('auto.hooks.useComposerState.5f3d2c8a1b', 'Failed to resolve MR base.')
           )
         })
     },

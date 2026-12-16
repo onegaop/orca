@@ -1,3 +1,4 @@
+import { readCommittedSelection } from './native-chat-composer-commit-selection'
 import { Editor, type EditorOptions } from '@tiptap/core'
 import { redoDepth, undoDepth } from '@tiptap/pm/history'
 import {
@@ -17,6 +18,10 @@ import {
   isNativeChatEditDraft
 } from '../../drafts/native-chat-composer-draft-memory'
 import type { NativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-storage'
+import {
+  buildDelegatedComposerEditorProps,
+  syncComposerEditorPropsInLayout
+} from './native-chat-composer-editor-props'
 import { createNativeChatPastedTextHistory } from './native-chat-pasted-text-history'
 import { mountedEditorView } from './native-chat-mounted-editor-view'
 import { promptTextOffset, promptTextPosition } from './native-chat-prompt-document'
@@ -36,6 +41,7 @@ type OwnedEditor = {
   historyPaths: HistoryPaths
   selection: EditorSelection
   options: Options
+  appliedEditorProps: EditorOptions['editorProps'] | undefined
   swapping: boolean
   release: () => void
 }
@@ -192,12 +198,17 @@ class ComposerEditors {
     const entry: OwnedEditor = {
       scope,
       options,
+      appliedEditorProps: options.editorProps ?? {},
       swapping: false,
       release: () => {},
       historyPaths: createNativeChatPastedTextHistory(scope),
       selection: saved?.selection ?? new EditorSelection(),
       editor: new Editor({
         ...options,
+        editorProps: buildDelegatedComposerEditorProps(
+          () => entry.options,
+          options.editorProps?.attributes
+        ),
         // A view exists only while its composer is shown; see NativeChatComposerEditorView.
         element: null,
         onTransaction: (event) => {
@@ -242,6 +253,15 @@ class ComposerEditors {
 
 const ComposerEditorOwner = createContext<ComposerEditors | null>(null)
 
+type PendingCommitSelection = {
+  doc: ProseMirrorNode
+  selection: Selection
+  clear: () => void
+}
+
+// Views whose IME commit collapsed the DOM caret before ProseMirror's async selectionchange read it.
+const viewsAwaitingCommitSelection = new WeakMap<EditorView, PendingCommitSelection>()
+
 /** Gives the owned editor a view while shown; hidden, it keeps its state but no view or document listeners.
  *  Render before EditorContent so the view exists when EditorContent adopts it. */
 export function NativeChatComposerEditorView({ editor }: { editor: Editor }): null {
@@ -251,7 +271,44 @@ export function NativeChatComposerEditorView({ editor }: { editor: Editor }): nu
       return
     }
     editor.mount(document.createElement('div'))
+    const view = mountedEditorView(editor)
+    let attachedDoc: Document | null = null
+    const clearPending = (): void => {
+      if (view) {
+        viewsAwaitingCommitSelection.delete(view)
+      }
+      attachedDoc?.removeEventListener('selectionchange', clearPending)
+      attachedDoc = null
+    }
+    // Attached after ProseMirror's own listener so markPending runs before deferred flushes and React's onCompositionEnd.
+    const markPending = (): void => {
+      if (
+        view &&
+        !isNativeChatComposerEditorDisposed(editor) &&
+        !editor.isDestroyed &&
+        view.editable &&
+        view.hasFocus() &&
+        view.state.selection instanceof TextSelection
+      ) {
+        clearPending()
+        viewsAwaitingCommitSelection.set(view, {
+          doc: view.state.doc,
+          selection: view.state.selection,
+          clear: clearPending
+        })
+        // Read ownerDocument at commit time (after EditorContent adopts view.dom) and listen only until selectionchange.
+        attachedDoc = view.dom.ownerDocument
+        attachedDoc.addEventListener('selectionchange', clearPending, { once: true })
+      }
+    }
+    view?.dom.addEventListener('compositionstart', clearPending)
+    view?.dom.addEventListener('blur', clearPending)
+    view?.dom.addEventListener('compositionend', markPending)
     return () => {
+      clearPending()
+      view?.dom.removeEventListener('compositionstart', clearPending)
+      view?.dom.removeEventListener('blur', clearPending)
+      view?.dom.removeEventListener('compositionend', markPending)
       if (isNativeChatComposerEditorDisposed(editor)) {
         return
       }
@@ -336,34 +393,37 @@ export function NativeChatComposerEditorOwner({
   return <ComposerEditorOwner value={owner}>{children}</ComposerEditorOwner>
 }
 
-// An IME commit moves the caret, but ProseMirror reads it only on a later selectionchange; a props
-// update before then would write the stale selection back over the commit (#66451).
-function readCommittedSelection(view: EditorView): void {
-  const domSelection = view.dom.ownerDocument.getSelection()
-  const anchor = domSelection?.anchorNode
-  const focus = domSelection?.focusNode
-  if (
-    !domSelection ||
-    !anchor ||
-    !focus ||
-    !view.dom.contains(anchor) ||
-    !view.dom.contains(focus)
-  ) {
+function syncCommittedSelectionBeforeOptions(editor: Editor): void {
+  const view = mountedEditorView(editor)
+  const pending = view ? viewsAwaitingCommitSelection.get(view) : undefined
+  if (!view || !pending) {
     return
   }
-  const { doc } = view.state
-  // Bias 1 matches ProseMirror's selectionFromDOM, so its later selectionchange read agrees.
-  const selection = TextSelection.between(
-    doc.resolve(view.posAtDOM(anchor, domSelection.anchorOffset, 1)),
-    doc.resolve(view.posAtDOM(focus, domSelection.focusOffset, 1))
-  )
-  if (!selection.eq(view.state.selection)) {
-    view.dispatch(view.state.tr.setSelection(selection))
+  // Any doc/selection change (transaction, scope swap, domObserver flush) or focus/editability loss supersedes the pending commit.
+  if (
+    view.state.doc !== pending.doc ||
+    !view.state.selection.eq(pending.selection) ||
+    !view.editable ||
+    !view.hasFocus() ||
+    !(view.state.selection instanceof TextSelection)
+  ) {
+    pending.clear()
+    return
+  }
+  if (readCommittedSelection(view)) {
+    pending.clear()
   }
 }
 
 export function syncEditorEditable(editor: Editor | null, editable: boolean): void {
   if (editor && !isNativeChatComposerEditorDisposed(editor) && editor.isEditable !== editable) {
+    syncCommittedSelectionBeforeOptions(editor)
+    if (!editable) {
+      const view = mountedEditorView(editor)
+      if (view) {
+        viewsAwaitingCommitSelection.get(view)?.clear()
+      }
+    }
     editor.setEditable(editable, false)
   }
 }
@@ -376,24 +436,12 @@ export function useNativeChatComposerEditor(
   const local = useMemo(() => ({ scope, editors: new ComposerEditors() }), [scope])
   const entry = (owner ?? local.editors).get(scope, options)
   useEffect(() => (owner ? undefined : local.editors.retain()), [local, owner])
-  useLayoutEffect(() => {
-    if (isNativeChatComposerEditorDisposed(entry.editor)) {
-      return undefined
-    }
-    const view = mountedEditorView(entry.editor)
-    if (view?.composing) {
-      // Defer TipTap's setOptions/updateState until composition ends so Linux IBus/Fcitx5 preedit is not cut (#63011).
-      const flush = (): void => {
-        if (!isNativeChatComposerEditorDisposed(entry.editor) && !entry.editor.isDestroyed) {
-          readCommittedSelection(view)
-          entry.editor.setOptions({ editorProps: entry.options.editorProps })
-        }
-      }
-      view.dom.addEventListener('compositionend', flush, { once: true })
-      return () => view.dom.removeEventListener('compositionend', flush)
-    }
-    entry.editor.setOptions({ editorProps: entry.options.editorProps })
-    return undefined
-  })
+  useLayoutEffect(() =>
+    syncComposerEditorPropsInLayout(
+      entry,
+      isNativeChatComposerEditorDisposed,
+      syncCommittedSelectionBeforeOptions
+    )
+  )
   return entry
 }

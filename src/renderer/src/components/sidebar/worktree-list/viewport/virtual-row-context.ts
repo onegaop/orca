@@ -20,6 +20,7 @@ import type { VirtualizedWorktreeViewportProps } from './viewport-props'
 import type { WorktreeVirtualRowContext } from '../rows/virtual-row-dispatch'
 import type { RepoHeaderProjectActions } from '../rows/repo-header-project-actions'
 
+import { hasMultipleVisibleProjects } from '../../../../../../shared/project/catalog/hidden-projects'
 import type { ProjectHeaderHostContext } from '../rows/project-header-host-context'
 
 const EMPTY_DRAG_UNITS_BY_ROW: WorktreeVirtualRowContext['dragUnitsByRow'] = new Map()
@@ -122,6 +123,7 @@ export function buildWorktreeVirtualRowContext(args: BuildArgs): WorktreeVirtual
       defaultHostId: props.defaultHostId,
       ownershipIndex: args.ownershipIndex,
       groupBy: props.groupBy,
+      multipleProjects: hasMultipleVisibleProjects(props.repoMap.values()),
       groupKeyByRowKey: session.groupKeyByRowKey,
       groupIndexByRowKey: session.groupIndexByRowKey,
       agentSendTargetWorktreeId: props.agentSendTargetWorktreeId,

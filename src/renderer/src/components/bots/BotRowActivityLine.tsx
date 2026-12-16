@@ -17,6 +17,7 @@ import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { chatPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
 import type { Bot } from '../../../../shared/bot-types'
 import type { AgentStatusEntry } from '../../../../shared/agent-status/contracts/agent-status-types'
@@ -69,7 +70,8 @@ export function useBotRowLine(
     [bot.paused, bot.chatSessionId, links, chats]
   )
   // Its chats' and threads' own status rows: a settled chat has no tab, so the home's row list drops it.
-  const ownEntries = useAppStore(
+  const ownEntries = useAppStoreFields(
+    ['agentStatusByPaneKey'],
     useShallow((state) =>
       paneKeys.flatMap((paneKey) => {
         const entry = state.agentStatusByPaneKey.get(paneKey)

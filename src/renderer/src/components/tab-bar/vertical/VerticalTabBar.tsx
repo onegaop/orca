@@ -1,8 +1,8 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import React, { useCallback, useMemo } from 'react'
 import { SortableContext } from '@dnd-kit/sortable'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
 import { cn } from '@/lib/class-names'
 import { useSidebarResize } from '@/hooks/useSidebarResize'
 import type { TabBarProps } from '../tab-bar-props'
@@ -45,9 +45,9 @@ function VerticalTabBar({
   const t = useTranslate()
   const { worktreeId } = props
   const { runtime, itemProjection, itemActions, activeClientHostedBrowserRowId } = model
-  const width = useAppStore((state) => state.verticalTabListWidth)
+  const width = useAppStoreKey('verticalTabListWidth')
   const setWidth = appStoreActions.setVerticalTabListWidth
-  const collapsed = useAppStore((state) => state.verticalTabListCollapsed)
+  const collapsed = useAppStoreKey('verticalTabListCollapsed')
   const strip = resolveRenderedTabStrip({
     itemProjection,
     pinnedSortableIds: model.pinnedSortableIds,

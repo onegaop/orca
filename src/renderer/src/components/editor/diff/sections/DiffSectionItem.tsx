@@ -6,7 +6,7 @@ import {
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { PostRenderPhase } from '@pierre/diffs'
 import { detectLanguage } from '../../../../../../shared/editor-language/editor-language-detect'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isDiffComment } from '@/lib/source-control/review/comments/diff-comment-compat'
 import { installEditorSaveShortcut } from '@/components/editor/commands/editor-shortcuts'
 import { hasLayoutBox } from '@/lib/list-interaction/virtualized-hidden-row-measurement'
@@ -59,8 +59,8 @@ export const DiffSectionItem = memo(function DiffSectionItem({
   setSections,
   handleSectionSaveRef
 }: DiffSectionItemProps): React.JSX.Element {
-  const diffWordWrap = useAppStore((s) => s.settings?.diffWordWrap)
-  const diffShowWhitespace = useAppStore((s) => s.settings?.diffShowWhitespace)
+  const diffWordWrap = useAppStoreKey('settings', (settings) => settings?.diffWordWrap)
+  const diffShowWhitespace = useAppStoreKey('settings', (settings) => settings?.diffShowWhitespace)
   const settings = useMemo(
     () => ({ diffWordWrap, diffShowWhitespace }),
     [diffWordWrap, diffShowWhitespace]

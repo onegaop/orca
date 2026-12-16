@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/index'
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
@@ -16,8 +17,8 @@ export function useExpandActiveProject(
   sections: readonly SectionLike[],
   groupBy: WorktreeGroupBy
 ): void {
-  const enabled = useAppStore((s) => showsProjectChats(s.settings, groupBy))
-  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
+  const enabled = useAppStoreKey('settings', (value) => showsProjectChats(value, groupBy))
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const activeRepoId =
     enabled && activeWorktreeId ? getRepoIdFromWorktreeId(activeWorktreeId) : null
   // Only a switch opens the project; at launch the saved collapse state stands. Section

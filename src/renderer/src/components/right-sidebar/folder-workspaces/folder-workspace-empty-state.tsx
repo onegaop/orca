@@ -2,7 +2,7 @@ import { memo, useMemo, useSyncExternalStore } from 'react'
 import { FolderGit2, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { recomputeOn } from '@/lib/recompute-on'
 import { findIndexedProjectGroupOwner } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import {
@@ -37,8 +37,8 @@ export const FolderWorkspaceEmptyState = memo(function FolderWorkspaceEmptyState
   children
 }: FolderWorkspaceEmptyStateProps): React.JSX.Element {
   const t = useTranslate()
-  const repos = useAppStore((s) => s.repos)
-  const projectGroups = useAppStore((s) => s.projectGroups)
+  const repos = useAppStoreKey('repos')
+  const projectGroups = useAppStoreKey('projectGroups')
   const createsVersion = useSyncExternalStore(
     subscribeFolderRepoCreates,
     getFolderRepoCreatesVersion

@@ -4,6 +4,7 @@ import type { WorkspaceChatHistorySettings } from './workspace-chat-history-sett
 import type { ProjectGroupingClientSettings } from '../project/grouping/project-grouping-settings'
 import type { AntigravityChatAuthSettings } from '../agent-accounts/antigravity/antigravity-chat-auth-config'
 import type { EmulatorOpeningSettings } from '../emulator/emulator-opening-preferences'
+import type { EmulatorClipboardSettings } from '../emulator/emulator-clipboard-settings'
 import type { BrowserExtensionGlobalSettings } from '../browser/extensions/browser-extension-settings'
 import type { ClaudeAgentViewSettings } from '../agent-hook-listener/providers/claude/view/claude-agent-view'
 import type { WorktreeCardDisplaySettings } from '../worktree/card-display-settings-types'
@@ -58,6 +59,7 @@ type AnimationSettings = {
   /** Use continuous display-refresh rotation for spinners instead of 12 FPS stepped frames (#39119). */
   smoothSpinners?: boolean
 }
+import type { MobilePairingRelaySettings } from '../remote-runtime/pairing/mobile-pairing-relay-settings'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
 import type { AutomaticAccountSwitchSettings } from './host-owned-settings'
 import type { GeminiUsageSettings } from '../agent-usage/gemini-usage-settings'
@@ -108,6 +110,7 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   WorkspaceChatHistorySettings &
   ProjectGroupingClientSettings &
   EmulatorOpeningSettings &
+  EmulatorClipboardSettings &
   SshRemoteControlSettings &
   ClaudeAgentViewSettings &
   NativeChatGlobalSettings &
@@ -157,6 +160,7 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
   TaskPageSettings &
   ProjectBadgeAppearanceSettings &
   ProjectTreeSettings &
+  MobilePairingRelaySettings &
   FloatingWorkspaceRolloutSettings &
   WorkspaceBoardRolloutSettings &
   WslDriveLegacyGitSetting & {
@@ -173,4 +177,6 @@ export type GlobalSettingsBase = AgentStateAppearanceSettings &
     pausedAccounts?: PausedAccounts
     /** Why: a Claude rate-limit reset spends a saved reset grant on the live account; applies only when one kind fits. */
     skipClaudeRateLimitResetConfirm: boolean
+    /** Why: Force Push can overwrite others' commits on the remote; keep this skip separate from local confirmations. */
+    skipForcePushConfirm: boolean
   }

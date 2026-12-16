@@ -1,7 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
 const fetch = vi.hoisted(() => vi.fn())
-vi.mock('electron', () => ({ net: { fetch } }))
+vi.mock('../../network/http-client', () => ({
+  getMainHttpClient: () => ({ fetch, proxySession: () => null })
+}))
 
 afterEach(() => {
   fetch.mockReset()

@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import React, { useState } from 'react'
 import { FolderOpen } from 'lucide-react'
@@ -113,7 +114,7 @@ export function AvatarPackCharacterPicker({
 }): React.JSX.Element {
   const t = useTranslate()
   const { catalog, loading } = useAvatarPackCatalog(true)
-  const defaultPack = useAppStore((s) => s.settings?.avatarDefaultPack)
+  const defaultPack = useAppStoreKey('settings', (value) => value?.avatarDefaultPack)
   const updateSettings = appStoreActions.updateSettings
 
   const parsedCurrent = parseBotAvatar(currentAvatar)

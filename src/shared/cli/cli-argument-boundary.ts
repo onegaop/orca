@@ -51,6 +51,7 @@ export const CLI_BOOLEAN_FLAGS = new Set([
   'no-effects',
   'new-window',
   'no-pairing',
+  'no-screenshot',
   'screen',
   'parent-current',
   'provision',

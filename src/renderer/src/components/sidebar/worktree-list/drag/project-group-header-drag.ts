@@ -36,6 +36,7 @@ export function useProjectGroupHeaderDrag({
   rootProjectHeaderKeys,
   onCommitRootProjectOrder,
   getScrollContainer,
+  onWindowDrop,
   floatingPreview = false
 }: UseProjectGroupHeaderDragArgs): ProjectGroupHeaderDragController {
   const [state, setState] = useState<ProjectGroupDragState>(INITIAL_PROJECT_GROUP_DRAG_STATE)
@@ -57,6 +58,10 @@ export function useProjectGroupHeaderDrag({
   const autoscrollLastFrameTimeRef = useRef<number | null>(null)
   const autoscrollFrameIdRef = useRef<number | null>(null)
 
+  const windowDropRef = useRef(onWindowDrop)
+  useLayoutEffect(() => {
+    windowDropRef.current = onWindowDrop
+  }, [onWindowDrop])
   const dragSessionRef = useRef<ProjectGroupHeaderDragSession | null>(null)
   const clickSwallowTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -241,7 +246,11 @@ export function useProjectGroupHeaderDrag({
         applyDrop(session.groupId, computeDrop(event.clientY))
         ensureAutoscroll()
       },
-      onEnd: (commit) => endDrag(commit),
+      onEnd: (commit, event) => {
+        const session = dragSessionRef.current
+        const moved = commit && session?.promoted && windowDropRef.current?.(event, session.groupId)
+        endDrag(commit && !moved)
+      },
       onCancel: () => endDrag(false)
     })
     return () => {
@@ -268,6 +277,7 @@ export function useProjectGroupHeaderDrag({
     (event: React.PointerEvent<HTMLElement>, groupId: string) => {
       const session = createProjectGroupHeaderDragSession({
         event,
+        allowWindowDrop: Boolean(windowDropRef.current),
         groupId,
         rootProjectHeaderKeys: rootDragRef.current.rootProjectHeaderKeys,
         projectGroupById: projectGroupByIdRef.current,

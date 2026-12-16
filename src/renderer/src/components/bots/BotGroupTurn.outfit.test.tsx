@@ -21,6 +21,7 @@ const turn: Turn = {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -50,6 +51,24 @@ it("draws the member's outfit as it was when the turn ran", async () => {
     const file = path.startsWith(process.cwd()) ? path : join(process.cwd(), path)
     return new Response(await readFile(file))
   })
+  // Happy DOM never delivers a nonzero layout. A hidden mascot defers outfit loading.
+  vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(175)
+  vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue(undefined)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(
+        private readonly changed: (
+          entries: { target: Element; contentRect: { width: number; height: number } }[]
+        ) => void
+      ) {}
+      observe(target: Element) {
+        this.changed([{ target, contentRect: { width: 24, height: 24 } }])
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+  )
   const view = renderTurn({ ...turn, avatar: 'mascot:A1', avatarOutfit: 'tie' })
   await vi.waitFor(() =>
     expect(view.container.querySelector('img[src*="outfits/small/tie.webp"]')).not.toBeNull()

@@ -1,3 +1,4 @@
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { isTuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { useAppStore } from '@/store'
@@ -15,6 +16,8 @@ import {
 import { readStructuredAgentLaunchRecords } from '@/lib/agent-session/launch/structured-agent-session-launch-persistence'
 import { structuredAgentSessionTabId } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
+
+const SEAM_SIDE_CHAT_FIELDS = ['unifiedTabsByWorktree', 'activeWorktreeId'] as const
 
 export function isCurrentSideChat(tab: Tab): boolean {
   if (tab.contentType !== 'agent-session') {
@@ -112,7 +115,8 @@ export function groupCurrentSideChats(worktreeId: string): void {
     unsubscribe()
     grouping.delete(worktreeId)
   }
-  const unsubscribe = useAppStore.subscribe((next) => {
+  const unsubscribe = subscribeAppStoreKeys(SEAM_SIDE_CHAT_FIELDS, () => {
+    const next = useAppStore.getState()
     const moved = next.unifiedTabsByWorktree[worktreeId]?.find((tab) => tab.id === source.id)
     if (!moved || next.activeWorktreeId !== worktreeId) {
       finish()

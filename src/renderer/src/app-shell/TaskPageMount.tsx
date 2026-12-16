@@ -1,9 +1,9 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { loadAfterMonacoUiLocale } from '@/lib/editor/monaco/monaco-ui-locale'
 import { Activity, Suspense, useCallback, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { usePreloadAfterInputQuiet } from '@/app-shell/startup/use-preload-after-input-quiet'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 
 const TaskPage = lazy(() =>
@@ -13,8 +13,8 @@ const TaskPage = lazy(() =>
 /** With preloading on, Tasks is built after startup and kept while hidden; Activity pauses its effects (Esc, polling, fetches) off-screen. */
 export function TaskPageMount({ active }: { active: boolean }): React.JSX.Element | null {
   const t = useTranslate()
-  const preload = useAppStore((s) => s.settings?.preloadTaskPage === true)
-  const repoId = useAppStore((s) => s.taskPageData.preselectedRepoId) ?? null
+  const preload = useAppStoreKey('settings', (value) => value?.preloadTaskPage === true)
+  const repoId = useAppStoreKey('taskPageData', (value) => value.preselectedRepoId) ?? null
   const [warm, setWarm] = useState(false)
   const warmUp = useCallback(() => setWarm(true), [])
   usePreloadAfterInputQuiet(warmUp, preload)

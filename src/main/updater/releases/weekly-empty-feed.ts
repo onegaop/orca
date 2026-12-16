@@ -1,10 +1,10 @@
-import { net } from 'electron'
+import { getMainHttpClient } from '../../network/http-client'
 import { UPDATE_RELEASE_REPO, WEEKLY_RELEASE_BUILD } from '../../../shared/updater/release-channel'
 import { FETCH_TIMEOUT_MS } from './updater-release-readiness'
 
 async function hasNoPublicWeeklyRelease(): Promise<boolean> {
   try {
-    const response = await net.fetch(
+    const response = await getMainHttpClient().fetch(
       `https://api.github.com/repos/${UPDATE_RELEASE_REPO}/releases?per_page=1`,
       {
         headers: { Accept: 'application/vnd.github+json' },

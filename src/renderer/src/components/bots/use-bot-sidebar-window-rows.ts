@@ -1,8 +1,8 @@
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
 import { selectActiveBotGroupRoomId } from '@/lib/bot-group-catalog'
 import { useBotHomeWorkspaces } from '@/lib/bot-catalog'
 import { useWindowOwnershipIndex } from '@/lib/workspace/ownership/window-ownership-index'
-import { useAppStore } from '@/store'
 import { physicalWorkspaceOf } from '../../../../shared/workspace/identity/person-workspace-key'
 import type { BotWindowClaim } from '../../../../shared/window-ownership/window-claims'
 import {
@@ -34,19 +34,38 @@ export function useBotSidebarWindowRows(
   scopedClaims?: readonly BotWindowClaim[]
 ) {
   const squads = useBotSidebarSquads()
-  const activeWorkspaceId = useAppStore((s) =>
-    s.activeView === 'tasks' ||
-    s.activeView === 'activity' ||
-    selectActiveBotGroupRoomId(s) !== null
-      ? null
-      : getActiveSidebarWorkspaceId(s.activeWorkspaceKey, s.activeWorktreeId)
+  const activeWorkspaceId = useAppStoreFields(
+    [
+      'activeView',
+      'activeWorkspaceKey',
+      'activeWorktreeId',
+      'activeGroupIdByWorktree',
+      'groupsByWorktree',
+      'unifiedTabsByWorktree'
+    ],
+    (s) =>
+      s.activeView === 'tasks' ||
+      s.activeView === 'activity' ||
+      selectActiveBotGroupRoomId(s) !== null
+        ? null
+        : getActiveSidebarWorkspaceId(s.activeWorkspaceKey, s.activeWorktreeId)
   )
   const activeBotMatchWorkspaceId =
     tabScoped && activeWorkspaceId ? physicalWorkspaceOf(activeWorkspaceId) : activeWorkspaceId
   const { windowClaims, allBots, bots, groups, primaryBotId, primaryHostId, offlineStripDown } =
     useBotWindowScopedLists(windowScoped, scopedClaims)
   const folderWorkspaces = useBotHomeWorkspaces(bots, groups)
-  const activeRoomId = useAppStore(selectActiveBotGroupRoomId)
+  const activeRoomId = useAppStoreFields(
+    [
+      'activeView',
+      'activeWorkspaceKey',
+      'activeWorktreeId',
+      'activeGroupIdByWorktree',
+      'groupsByWorktree',
+      'unifiedTabsByWorktree'
+    ],
+    selectActiveBotGroupRoomId
+  )
   const activeGroupId = activeRoomId ? findBotGroupRoom(groups, activeRoomId)?.group.id : null
   // Bots and groups share one list and one order; the folded header shows bots only.
   const savedEntries = useMemo(

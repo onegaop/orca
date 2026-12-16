@@ -1,5 +1,5 @@
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { useMemo, useSyncExternalStore } from 'react'
-import { useAppStore } from '@/store/index'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { indexHiddenProjects } from '../../../../../../shared/project/catalog/hidden-projects'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
@@ -25,8 +25,9 @@ export function useEmptyProjectPlaceholderRepoIds(args: {
   defaultHostId: ExecutionHostId
 }): Set<string> {
   const { groupBy, repos, visibleRepos, visibleWorktrees, filterRepoIds, defaultHostId } = args
-  const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
-  const hideDefaultBranch = useAppStore(
+  const worktreesByRepo = useAppStoreFields(['worktreesByRepo'], (s) => selectWorktreesByRepo(s))
+  const hideDefaultBranch = useAppStoreFields(
+    ['settings', 'hideDefaultBranchWorkspace'],
     (s) => s.hideDefaultBranchWorkspace && isProjectTreeOn(s.settings)
   )
   const hiddenVmCheckouts = useSyncExternalStore(subscribeHiddenVmCheckouts, readHiddenVmCheckouts)

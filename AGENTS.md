@@ -4,13 +4,20 @@
 
 # Checks
 
-- Gate: `pnpm check:changed` runs format, lint, typecheck and the tests your change affects. Run it once when done. Never `--no-verify`.
-- **While iterating**: run only what you touched: `pnpm test <file.test.ts> --maxWorkers=2`, `pnpm tc:node|tc:web|tc:cli`, `pnpm exec oxlint <files>`, `pnpm exec oxfmt --write <files>`. Transitive tests and the full suite are CI's job ([details](.github/CONTRIBUTING.md#targeting-local-tests)).
+CI runs everything on every push, and this machine is shared with other agents. Local checks only catch what you'd be embarrassed to push.
+
+- Run `pnpm check:changed` once, right before pushing. Never `--no-verify`.
+- While iterating, run only what you touched: `pnpm test <file> --maxWorkers=2`, `pnpm tc:node|tc:web|tc:cli`, `oxlint`/`oxfmt` on your files. Never run the full suite or tests for code you didn't change. That's CI's job ([details](.github/CONTRIBUTING.md#targeting-local-tests)).
+- If a check fails, fix the cause before re-running. If it fails twice, stop and report.
 - **Never run raw `tsc`** (`tsc`, `npx tsc`, `node_modules/.bin/tsc`, `pnpm exec tsc`). Use `pnpm tc:node|tc:web|tc:cli` (or `node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --project=...` when avoiding `pnpm`), which runs `tsrs` locally and falls back to `bun`.
 
 # Repo Rules
 
 - **Tests are the exception.** Prove a change by running it (app via CDP screenshot, CLI, script), not by committing a test. Commit one only for logic where a silent regression is costly: parsers/codecs/round-trips, security boundaries (escaping, path traversal, auth, crypto), persistence/migrations/data loss, concurrency or state-machine invariants, cross-platform paths. It must call real code with minimal mocks, hardcode its expectations, and fail if the fix is reverted; prefer one invariant over many examples. Never test UI behavior ("button does X"), wiring/IPC glue, mock calls, copy, constants, or timing. Critical user flows belong in the golden E2E journeys (`tests/e2e/golden-journeys`), not unit tests. Delete low-value tests you touch instead of updating them. Perf contracts: `*.performance.test.*` only ([rules](./docs/agents-md-refs/test-antipatterns.md#perf-contracts)); more in [anti-patterns](./docs/agents-md-refs/test-antipatterns.md).
+
+# Renderer store
+
+Use `useAppStoreKey`, `useAppStoreEntry` or `useAppStoreFields` from `@/store/use-app-store-keys` for reactive reads and `appStoreActions` for commands. See [store guidance](src/renderer/src/store/AGENTS.md) when editing a store reader or writer, including in components.
 
 # Design System
 
@@ -59,7 +66,7 @@ For dispatch, platform assets and failure handling, read [the desktop release ru
 - Treat `stablyai/orca:main` as upstream and `onegaop/orca:main` as the only release source. Sync in an isolated workspace. Preserve the fork's Kiro V3 history, legacy GitLab 10.6.4, workspaces/project tree, and updater behavior. Resolve conflicts and test; never force-push main. Report optional upstream PRs with evidence; do not add them without approval.
 - Codex Cloud can prepare merges, resolve conflicts, and run compatible compilation and regression checks. Read the candidate's Node/pnpm pins, verify the actual binaries, run the SQLite text-key round-trip (including embedded NUL), and fetch the last verified stable tag for `ORCA_CROSS_VERSION_BASELINE_REF` before the changed-scope gate. Cloud validation does not publish and cannot replace Apple-platform build or updater installation tests.
 - Fork PR CI fetches the upstream `v1.4.199` migration fixture into its checkout and checks its pinned commit. The daemon crossing check still uses the latest released fork build.
-- Keep `.github/workflows/fork-sync-upstream.yml` as the daily upstream sync (09:37 Asia/Shanghai) and `.github/workflows/fork-mac-release.yml` as the formal dual-architecture macOS release path. Reuse existing automation; check Latest and in-flight runs before dispatch. Dispatch from main with the exact verified `source_sha`; publish at most once per source SHA and preserve the last good release if validation fails.
+- The only automatic release schedule is the daily ChatGPT task at 09:00 Asia/Shanghai. Keep `.github/workflows/fork-sync-upstream.yml` manual-only and `.github/workflows/fork-mac-release.yml` as the formal dual-architecture macOS release path. Reuse existing automation; check Latest and in-flight runs before dispatch. Dispatch from main with the exact verified `source_sha`; publish at most once per source SHA and preserve the last good release if validation fails.
 - If GitHub repeatedly cancels the Apple Silicon build before runner assignment, the manual `apple_silicon_runner=xcode-27` fallback uses a standard arm64 runner. Finish the earlier run first and build both architectures from the same verified main SHA. Ordinary releases use `macos-26`.
 - Gate formal publication on strict signature and installed-identity compatibility checks for Orca and Orca Computer Use inside the final arm64 updater ZIP, the final Intel x64 updater ZIP, and the final Intel x64 DMG (`verify-fork-mac-app-signature.sh`). Signed dry runs exercise the same checks.
 - Each macOS desktop slice carries its own Darwin ripgrep. The release verifier checks it and the Orca Agents executable against the app architecture. Remote deployment templates keep ripgrep for each target.

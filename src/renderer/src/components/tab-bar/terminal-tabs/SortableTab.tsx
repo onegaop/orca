@@ -10,7 +10,7 @@ import { TabRenameInput } from '../strip/TabRenameInput'
 import { TabHoverCard } from '../strip/TabHoverCard'
 import type { SortableTabProps } from './sortable-tab-props'
 
-import { useAppStore } from '../../../store/index'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   VERTICAL_ACTIVE_TAB_INDICATOR_CLASSES,
   getDropIndicatorClasses,
@@ -81,14 +81,18 @@ export default function SortableTab(props: SortableTabProps): React.JSX.Element 
     fork
   } = props
   const t = useTranslate()
-  const showAgentStateAccent = useAppStore((s) => s.settings?.showAgentStateAccents === true)
+  const showAgentStateAccent = useAppStoreKey(
+    'settings',
+    (settings) => settings?.showAgentStateAccents === true
+  )
   // Middle-click never closes a pinned tab; its × and menu Close ask first.
   const middleClickCloses = closable && !isPinned
   const naming = useNativeChatNamingFailure(namingFailure)
   // A chat's status and unread rows name it by its conversation's pane address.
   const statusTabId = nativeChat ? chatPaneAddressTabId(nativeChat.sessionId) : tab.id
   // Why: agent-completion unread exists even with terminal-attention off; collapse both sources to one primitive so unrelated tabs don't re-render.
-  const hasUnreadActivity = useAppStore(
+  const hasUnreadActivity = useAppStoreFields(
+    ['unreadTerminalTabs', 'unreadAgentCompletionPanes'],
     (s) =>
       unread ||
       terminalTabHasUnreadActivity({

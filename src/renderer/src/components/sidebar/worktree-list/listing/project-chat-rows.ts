@@ -1,5 +1,5 @@
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import {
@@ -26,7 +26,7 @@ import type { SectionRowsArgs } from './sidebar-list-model'
 
 /** Which of these workspaces have agents, as one stable key; re-reads when any of their agent lists change. */
 function useWorkspacesWithAgents(ids: readonly string[]): ReadonlySet<string> {
-  const projection = useAppStore((s) => s.agentStatusByPaneKey.projection)
+  const projection = useAppStoreKey('agentStatusByPaneKey', (value) => value.projection)
   const joined = ids.join('\n')
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -74,8 +74,8 @@ export function useProjectTreeRows(
   collapsedGroups: ReadonlySet<string>,
   { occurrencePlan: { sections } }: PlannedSections
 ): HostSectionRow[] {
-  const worktreesByRepo = useAppStore(selectWorktreesByRepo)
-  const enabled = useAppStore((s) => isProjectTreeOn(s.settings))
+  const worktreesByRepo = useAppStoreFields(['worktreesByRepo'], selectWorktreesByRepo)
+  const enabled = useAppStoreKey('settings', (value) => isProjectTreeOn(value))
   // Cached per repos array, so this is the same index the plan used.
   const { isRowHidden } = indexHiddenProjects(repos, defaultHostId)
   const homes = useMemo<ProjectHomes>(

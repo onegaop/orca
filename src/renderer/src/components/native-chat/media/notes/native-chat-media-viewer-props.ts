@@ -18,6 +18,7 @@ export type NativeChatMediaViewerProps = {
   offset?: number
   fallback?: React.ReactNode
   annotatable?: boolean
+  annotateHidden?: boolean
   startAnnotating?: boolean
   onInteractOutside?: React.ComponentProps<typeof DialogContent>['onInteractOutside']
   copySrc?: string

@@ -1,7 +1,7 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { useAppStore } from '@/store'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { planBulkRepoAppearanceUpdates } from '../../../../../../shared/repository/appearance/bulk-repo-appearance'
@@ -11,7 +11,7 @@ export function useBulkRepoAppearance(repo: Repo): {
   applyToAll: () => void
 } {
   const t = useTranslate()
-  const repos = useAppStore((state) => state.repos)
+  const repos = useAppStoreKey('repos')
   const storeUpdateRepo = appStoreActions.updateRepo
   const plan = useMemo(() => planBulkRepoAppearanceUpdates(repo, repos), [repo, repos])
   const [applying, setApplying] = useState(false)

@@ -2,7 +2,10 @@ import { useCallback, useLayoutEffect, useRef } from 'react'
 import type React from 'react'
 import type { DiffSection } from '../../diff/sections/diff-section-types'
 import { removeDiffSectionMeasuredHeight } from '../../diff/sections/diff-section-height-cache'
-import { shouldRequestCombinedDiffSectionLoad } from './combined-diff-section-load-state'
+import {
+  hasUnsavedEdit,
+  shouldRequestCombinedDiffSectionLoad
+} from './combined-diff-section-load-state'
 import {
   COMBINED_DIFF_SECTION_RELOAD_COALESCE_MS,
   type CombinedDiffSectionLoadRegistry
@@ -106,7 +109,12 @@ export function useCombinedDiffSectionRetry({
       if (!section || !registryLiveRef.current) {
         return
       }
-      if (section.dirty) {
+      if (hasUnsavedEdit(section)) {
+        if (!section.baselineStale) {
+          setSections((prev) =>
+            prev.map((item, i) => (i === index ? { ...item, baselineStale: true } : item))
+          )
+        }
         // Why: the git-status signature does not change for an edit inside an already-modified
         // line, so without this record nothing would ever re-drive the refused reload.
         deferredReloadKeysRef.current.add(section.key)
@@ -154,6 +162,7 @@ export function useCombinedDiffSectionRetry({
       sectionLoadTokensRef,
       sectionsRef,
       deferredReloadKeysRef,
+      setSections,
       registryLiveRef
     ]
   )
@@ -165,7 +174,7 @@ export function useCombinedDiffSectionRetry({
       const section = sectionsRef.current[index]
       if (
         section === undefined ||
-        section.dirty ||
+        hasUnsavedEdit(section) ||
         !deferredReloadKeysRef.current.has(section.key)
       ) {
         return
@@ -197,7 +206,7 @@ export function useCombinedDiffSectionRetry({
       const [key, { index }] = entry
       if (!deferred.has(key) || sections[index]?.key !== key) {
         deferredIndices.current.delete(key)
-      } else if (!sections[index].dirty) {
+      } else if (!hasUnsavedEdit(sections[index])) {
         retryDeferredSectionReload(index)
       }
     }

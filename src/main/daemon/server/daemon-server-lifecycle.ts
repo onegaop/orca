@@ -1,4 +1,6 @@
 import { listenAndPublish } from './daemon-server-rebind'
+import { inspectProcessLiveness } from '../endpoint/identity/daemon-process-inspection'
+import { releaseHostProcessKillOnCloseJob } from '../../windows/windows-pty-job'
 import type { Server, Socket } from 'node:net'
 import type { DaemonEndpointLifecycle } from '../endpoint/publication/daemon-endpoint-lifecycle'
 import type { DaemonFileLog } from '../observability/daemon-file-log'
@@ -30,6 +32,7 @@ export class DaemonServerLifecycle {
   private state: 'running' | 'handover' | 'idle-shutdown-pending' | 'shutting-down' = 'running'
   private initialAdoptionTimer: unknown = null
   private initialAdoptionDeadlineMs: number | null = null
+  private hostRelease?: Promise<void>
   private retirementRequested = false
   private rebindInFlight = false
   private shutdownPromise: Promise<void> | null = null
@@ -157,6 +160,9 @@ export class DaemonServerLifecycle {
 
   beginOrdinaryShutdownFence(): Promise<void> {
     this.options.onShutdownRequested()
+    if (this.hostRelease) {
+      this.options.onParkWithoutExit?.()
+    }
     this.state = 'shutting-down'
     this.cancelInitialAdoptionTimer()
     this.ordinaryShutdownServerClose ??= this.beginServerClose()
@@ -173,28 +179,33 @@ export class DaemonServerLifecycle {
     socket: Socket,
     serverClose: Promise<void>
   ): void {
-    const finish = () => this.finishRpcShutdown(serverClose)
+    const finish = () => this.finishOrdinaryShutdown(serverClose).then(this.options.onRpcShutdown)
     this.deferShutdownUntilReply(clientId, requestId, socket, finish)
   }
   finishRpcShutdownWithoutReply(serverClose: Promise<void>): void {
-    this.shutdownPromise ??= this.finishRpcShutdown(serverClose)
+    this.shutdownPromise ??= this.finishOrdinaryShutdown(serverClose).then(
+      this.options.onRpcShutdown
+    )
   }
-  parkAfterFailedJobRelease(serverClose: Promise<void>): void {
-    this.shutdownPromise = new Promise<void>(() => {})
+  protectAdoptedHost(pid: number | null): void {
     this.options.onParkWithoutExit?.()
-    void serverClose.finally(() => this.options.endpoint.unlinkOwnedArtifacts())
-    const hold = (): void => void setTimeout(hold, 2_147_483_647)
-    hold()
+    this.hostRelease ??= this.retryHostRelease(pid)
   }
+
+  private async retryHostRelease(pid: number | null): Promise<void> {
+    do {
+      await new Promise((resolve) => setTimeout(resolve, 5000))
+    } while (
+      !releaseHostProcessKillOnCloseJob() &&
+      (pid === null || inspectProcessLiveness(pid).status !== 'exited')
+    )
+    this.hostRelease = undefined
+  }
+
   retireAfterIdleReply(clientId: string, requestId: string, socket: Socket): void {
-    this.options.onShutdownRequested()
-    this.state = 'shutting-down'
-    this.initialAdoptionDeadlineMs = null
-    this.retirementRequested = false
-    this.cancelInitialAdoptionTimer()
-    const serverClose = this.beginServerClose()
+    const serverClose = this.beginOrdinaryShutdownFence()
     this.deferShutdownUntilReply(clientId, requestId, socket, () =>
-      this.finishIdleShutdown(serverClose)
+      this.finishOrdinaryShutdown(serverClose).then(this.options.onIdleShutdown)
     )
   }
 
@@ -227,31 +238,21 @@ export class DaemonServerLifecycle {
       this.reevaluateIdleShutdown()
       return
     }
-    this.options.onShutdownRequested()
-    this.state = 'shutting-down'
-    const serverClose = this.beginServerClose()
-    this.shutdownPromise = this.finishIdleShutdown(serverClose)
+    const serverClose = this.beginOrdinaryShutdownFence()
+    this.shutdownPromise = this.finishOrdinaryShutdown(serverClose).then(
+      this.options.onIdleShutdown
+    )
   }
 
   private async finishOrdinaryShutdown(serverClose: Promise<void>): Promise<void> {
-    this.options.endpoint.unlinkOwnedArtifacts()
-    await this.disposeResources()
-    await serverClose
-  }
-
-  private async finishRpcShutdown(serverClose: Promise<void>): Promise<void> {
-    await this.finishOrdinaryShutdown(serverClose)
-    this.options.onRpcShutdown()
-  }
-
-  private async finishIdleShutdown(serverClose: Promise<void>): Promise<void> {
-    await this.finishOrdinaryShutdown(serverClose)
-    this.options.onIdleShutdown()
-  }
-
-  private async disposeResources(): Promise<void> {
-    await this.options.disposeResources()
-    this.pendingShutdownReplies.clear()
+    try {
+      this.options.endpoint.unlinkOwnedArtifacts()
+      await this.options.disposeResources()
+      this.pendingShutdownReplies.clear()
+      await serverClose
+    } finally {
+      await this.hostRelease
+    }
   }
 
   private beginServerClose(): Promise<void> {

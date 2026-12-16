@@ -19,6 +19,8 @@ import { useCombinedDiffSectionLoader } from './use-combined-diff-section-loader
 import { useCombinedDiffSectionRetry } from './use-combined-diff-section-retry'
 import { useCombinedDiffSectionRevalidation } from './use-combined-diff-section-revalidation'
 
+const emptyViewSeed = { scrollTop: 0, scrollAnchor: null, unsavedEntries: [] }
+
 vi.mock('./combined-diff-section-connection', () => ({
   acquireCombinedDiffSectionOperation: () => ({
     context: { target: { kind: 'local' }, worktreePath: '/repo' },
@@ -123,7 +125,10 @@ async function openReview(
       file,
       gitStatusEntries,
       liveBranchEntries: [],
-      sectionsRef: registry.sectionsRef
+      sectionsRef: registry.sectionsRef,
+      viewSeed: emptyViewSeed,
+      // The harness builds its sections up front, so there is no seed left to consume.
+      viewSeedConsumed: true
     })
     useCombinedDiffSectionLoader({
       entrySet,

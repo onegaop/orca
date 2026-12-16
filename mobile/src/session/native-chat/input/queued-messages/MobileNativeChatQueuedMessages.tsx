@@ -23,7 +23,7 @@ import {
   useMobileQueuedCardActions,
   type MobileQueuedCardActions
 } from './mobile-queued-card-actions'
-import { headSteerableQueuedMessageCard } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queued-cards'
+import { headSendableQueuedMessageCard } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queued-cards'
 import { queuedMessageCardSendNowAction } from '../../../../../../src/shared/agent-session/view/queued-message-send-now-action'
 import {
   queueBatchBlockText,
@@ -187,7 +187,7 @@ export function MobileNativeChatQueuedMessages({
   const actionReason =
     sendAll?.block && !sendingAll ? queueBatchBlockText(sendAll.block, t) : undefined
   // The card the steer shortcut presses.
-  const headId = headSteerableQueuedMessageCard(cards)?.messageId
+  const headId = headSendableQueuedMessageCard(cards, agentWorking, steerInterrupts)?.messageId
   const messageIds = cards.map((card) => card.messageId)
   const clearIds = heldIds ? [...heldIds] : messageIds
   // Clear all takes every held message, so it waits for any one's own action rather than skip it.
@@ -280,7 +280,7 @@ export function MobileNativeChatQueuedMessages({
     menuCard !== undefined &&
     queuedMessageCardSendNowAction(
       menuCard,
-      agentWorking && (steerInterrupts || !menuCard.needsAttention),
+      agentWorking && (steerInterrupts || menuCard.interruptsTurn || !menuCard.needsAttention),
       steerInterrupts
     ) === 'interrupt'
   return (

@@ -101,7 +101,7 @@ export function DiffCommentDraftCard({
   const { attachDrop } = images
   const hasImageUpload = !!imageUploadAddress
   const { bind: bindRetained, restored } = retained
-  const focusTextareaRef = useCallback(
+  const setTextareaRef = useCallback(
     (textarea: HTMLTextAreaElement | null): void => {
       if (hasImageUpload) {
         attachDrop(textarea)
@@ -259,7 +259,7 @@ export function DiffCommentDraftCard({
 
         {/* Textarea */}
         <ImeTextarea
-          ref={focusTextareaRef}
+          ref={setTextareaRef}
           className="orca-diff-comment-popover-textarea"
           placeholder={
             placeholder ??

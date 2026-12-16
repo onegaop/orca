@@ -1,5 +1,5 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
 import {
   NO_ACTIVITY_STAMPS,
   selectActivityStampsFor,
@@ -39,16 +39,16 @@ export function useBotSidebarSquadRows(
   factsByBotKey: ReadonlyMap<string, ReturnType<typeof useBotPreviewFacts>[number]>,
   asleepIds: ReadonlySet<string>
 ): DesktopBotSidebarDisplayRow[] {
-  const view = useAppStore((s) => s.botSidebarView)
+  const view = useAppStoreKey('botSidebarView')
   const sharedHosts = useSharedBotHosts()
-  const visibleHostIds = useAppStore((s) => s.botsVisibleHostIds)
-  const squadFolds = useAppStore((s) => s.botSquadFolds)
+  const visibleHostIds = useAppStoreKey('botsVisibleHostIds')
+  const squadFolds = useAppStoreKey('botSquadFolds')
   const readsActivity = view.sortBy !== 'manual' && view.sortBy !== 'name'
-  const worktreeActivityStamps = useAppStore((s) =>
-    readsActivity ? s.worktreeActivityStamps : NO_ACTIVITY_STAMPS
+  const worktreeActivityStamps = useAppStoreKey('worktreeActivityStamps', (value) =>
+    readsActivity ? value : NO_ACTIVITY_STAMPS
   )
-  const folderActivityStamps = useAppStore((s) =>
-    readsActivity ? s.folderActivityStamps : NO_ACTIVITY_STAMPS
+  const folderActivityStamps = useAppStoreKey('folderActivityStamps', (value) =>
+    readsActivity ? value : NO_ACTIVITY_STAMPS
   )
   const indexById = useMemo(
     () => new Map(entries.map((entry, index) => [entry.id, index])),

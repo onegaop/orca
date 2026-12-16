@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 // A new bot's picture before it exists: a random mascot, or an upload saved once the bot is made.
 // New bot and Import from another app share it.
 import { useState } from 'react'
@@ -29,7 +30,6 @@ import { pictureMascotIndex, type BotPictureCustom, type BotPictureValue } from 
 import { noteBotPictureChoice } from './bot-picture-ops'
 import { newAvatarDraftKey } from './use-avatar-generation'
 import type { GenerateFaceDraft } from './AvatarGenerateFace'
-import { useAppStore } from '@/store'
 import {
   resolveAvatarPackCharacterIndex,
   resolveAvatarPackId,
@@ -116,7 +116,7 @@ export function useNewBotPicture(
   look?: { color?: string; outfit?: string }
 ): NewBotPicture {
   const t = useTranslate()
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
   const packsEnabled = settings?.avatarPacksEnabled ?? false
   const defaultPack = settings?.avatarDefaultPack
   const canAutoDefaultPack = !initialUpload && !mascot && !look && packsEnabled

@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import React, { useMemo, useRef, useState } from 'react'
 import { Check, MessageSquare } from 'lucide-react'
@@ -14,7 +15,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import {
@@ -49,7 +49,7 @@ export function BotSquadDialog({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const squads = useAppStore((s) => s.botSquads)
+  const squads = useAppStoreKey('botSquads')
   const setBotSquads = appStoreActions.setBotSquads
   const editing = mode.kind === 'edit' ? mode.squad : null
 

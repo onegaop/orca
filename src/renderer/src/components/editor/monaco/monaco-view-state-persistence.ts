@@ -1,6 +1,7 @@
 import { isUnfocusedGridViewMember as isUnfocusedGridMember } from '@/lib/workspace/grid-view/workspace-grid-view-membership'
+import { matchesPendingEditorFocusRequest } from '../commands/pending-editor-focus-request'
 import { useAppStore } from '@/store/index'
-import type { MutableRefObject } from 'react'
+import type { MutableRefObject, RefObject } from 'react'
 import type { editor } from 'monaco-editor'
 import {
   editorSelectionCache,
@@ -120,5 +121,46 @@ export function snapshotMonacoViewState(
     if (selections) {
       setWithLRU(editorSelectionCache, viewStateKey, selections)
     }
+  }
+}
+
+/** Checks and retires any matching pending focus handoff, returning whether this mount may take focus. */
+export function resolveMountedEditorAutoFocus(params: {
+  fileId: string
+  worktreeId: string | undefined
+  viewStateId: string | undefined
+  suppressedBySiblingReveal: boolean
+  autoFocusOwnerRef: RefObject<boolean>
+}): () => boolean {
+  const state = useAppStore.getState()
+  const focusRequest = state.pendingEditorFocusRequest
+  const matchedRequest =
+    focusRequest &&
+    matchesPendingEditorFocusRequest(focusRequest, {
+      fileId: params.fileId,
+      worktreeId: params.worktreeId,
+      viewStateId: params.viewStateId
+    })
+      ? focusRequest
+      : null
+  if (matchedRequest) {
+    state.consumeEditorFocusRequest(matchedRequest.token)
+  }
+  return () => {
+    if (params.suppressedBySiblingReveal) {
+      return false
+    }
+    if (matchedRequest) {
+      if (matchedRequest.expiresAt <= Date.now()) {
+        return false
+      }
+      const active = typeof document !== 'undefined' ? document.activeElement : null
+      return (
+        active === null ||
+        active === document.body ||
+        active === matchedRequest.focusedAtOpen?.deref()
+      )
+    }
+    return params.autoFocusOwnerRef.current !== false
   }
 }

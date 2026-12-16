@@ -150,6 +150,14 @@ export function routeNativeChatHref(href: string | null | undefined): NativeChat
   if (WEB_SCHEME_PATTERN.test(trimmed)) {
     return { kind: 'web', url: trimmed }
   }
+  // Codex links files as `sandbox:/abs/path`; read it as the file: URL it names.
+  if (/^sandbox:\/(?!\/)/i.test(trimmed)) {
+    // Validate the authored path before URL removes dot segments or decodes separators.
+    if (!nativeChatSandboxFilePath(trimmed.replace(/#L\d+(?:C\d+)?$/i, ''))) {
+      return { kind: 'none' }
+    }
+    trimmed = `file://${trimmed.slice('sandbox:'.length)}`
+  }
   if (/^file:/i.test(trimmed)) {
     let url: URL
     try {

@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useLayoutEffect } from 'react'
 import { useAppStore } from '@/store/index'
 import {
@@ -26,9 +27,9 @@ export function changeRegionZoom(region: UIZoomRegion, direction: UIZoomDirectio
 }
 
 export function useRegionZoom(): void {
-  const ready = useAppStore((state) => state.persistedUIReady)
-  const panel = useAppStore((state) => state.uiZoomLevel)
-  const sidebar = useAppStore((state) => state.sidebarZoomLevel)
+  const ready = useAppStoreKey('persistedUIReady')
+  const panel = useAppStoreKey('uiZoomLevel')
+  const sidebar = useAppStoreKey('sidebarZoomLevel')
 
   useLayoutEffect(() => {
     if (ready) {

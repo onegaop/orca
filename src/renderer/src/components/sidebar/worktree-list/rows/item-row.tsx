@@ -28,6 +28,7 @@ export type WorktreeItemRowContext = {
   defaultHostId: ExecutionHostId
   ownershipIndex: WindowOwnershipLookup
   groupBy: WorktreeGroupBy
+  multipleProjects: boolean
   groupKeyByRowKey: ReadonlyMap<string, string>
   groupIndexByRowKey: ReadonlyMap<string, number>
   agentSendTargetWorktreeId: string | null
@@ -166,6 +167,7 @@ export function renderWorktreeItemRow(
         showProjectName={itemRow.showProjectName}
         compactLine={isProjectTreeOn(ctx.settings)}
         lineTime
+        showProjectNameBadge={ctx.groupBy !== 'repo' && ctx.multipleProjects}
         inPinnedSection={itemRow.sectionKey === PINNED_GROUP_KEY}
         renameRowKey={itemRow.rowKey}
         lineageChildCount={itemRow.lineageChildCount}

@@ -9,7 +9,7 @@ import {
   AddRemoteHostDialog,
   type AddRemoteHostMode
 } from '@/components/sidebar/host-admission/ssh/AddRemoteHostDialog'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   Dialog,
   DialogContent,
@@ -129,7 +129,10 @@ export function NewBotDialog({
   const purposeTooLong = identityTooLong(proposal, draft, t)
   const nameInvalid = submitted && !trimmedName
   // From Bot templates itself (Blank bot), the row would only lead back to it.
-  const fromTemplates = useAppStore((state) => state.activeModal === 'bot-templates')
+  const fromTemplates = useAppStoreKey(
+    'activeModal',
+    (activeModal) => activeModal === 'bot-templates'
+  )
   // From a template: what it comes with, its skills kept unless switched off; an older host takes the seed only.
   const template = botTemplate(proposal?.templateId)
   const templatePackages = useBotHostHas(hostId, BOTS_TEMPLATES_RUNTIME_CAPABILITY)
@@ -267,11 +270,8 @@ export function NewBotDialog({
   const shownOrigin = useShareOrigin(fromShare) ?? origin
   const pictureButton = { picture, intake, submitted, generate: face, disabled: creating }
   const showTemplateLink = !proposal && !fromShare && !fromTemplates && !name && !draft.purpose
-  const band = picture.shownUpload
-    ? pictureTintFor(picture.shownUpload)
-    : picture.animatedAvatar
-      ? null
-      : (picture.color ?? DEFAULT_BOT_AVATAR_COLOR)
+  const tint = picture.animatedAvatar ? null : (picture.color ?? DEFAULT_BOT_AVATAR_COLOR)
+  const band = picture.shownUpload ? pictureTintFor(picture.shownUpload) : tint
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>

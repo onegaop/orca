@@ -1,3 +1,5 @@
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 // New-tab menu rows for the custom ACP agents the workspace's host defines; they open only chats.
 
 import React, { useCallback } from 'react'
@@ -7,7 +9,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut
 } from '@/components/ui/dropdown-menu'
-import { useAppStore } from '@/store/index'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { customAcpDefaultAgentForWorktree } from '@/lib/agent-session/launch/shortcuts/custom-acp-default-agent'
 import { useTranslate } from '@/i18n/use-translate'
@@ -62,7 +63,8 @@ export function CustomAcpAgentMenuItems({
   const t = useTranslate()
   const launch = useCustomAcpAgentMenuLaunch(target, disabled)
   // New Agent's shortcut opens the default, so its row shows the chord as a built-in default does.
-  const defaultId = useAppStore(
+  const defaultId = useAppStoreFields(
+    workspaceOwnerKeys,
     (state) => customAcpDefaultAgentForWorktree(state, target.worktreeId)?.id ?? null
   )
   const newAgentShortcut = useOptionalShortcutLabel('tab.newAgent')

@@ -50,7 +50,8 @@ export function summarizeApprovalInput(toolInput: unknown): string {
 export function deriveInteractivePrompt(
   toolName: string | undefined,
   toolInput: unknown,
-  eventName?: unknown
+  eventName?: unknown,
+  approvalFacts?: { noAlways?: true }
 ): string | undefined {
   // Normalize provider casing; post-tool events must not recreate an answered card.
   const normalizedEventName = normalizeHookEventName(eventName)
@@ -77,7 +78,7 @@ export function deriveInteractivePrompt(
   ) {
     try {
       return JSON.stringify({
-        approval: { tool: toolName, summary: summarizeApprovalInput(toolInput) }
+        approval: { tool: toolName, summary: summarizeApprovalInput(toolInput), ...approvalFacts }
       })
     } catch {
       return undefined

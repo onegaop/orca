@@ -1,8 +1,8 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useSyncExternalStore } from 'react'
 import { readBotHostAvatarDefaultPack, subscribeToBotChanges } from '@/lib/bot-catalog-snapshot'
 import { hashBotAvatarCharacter } from '../../../../../shared/bots/avatar-packs/avatar-pack-catalog-selection'
-import { useAppStore } from '@/store'
 import { parseBotAvatar } from '../../../../../shared/bot-avatar'
 import {
   LOCAL_EXECUTION_HOST_ID,
@@ -31,7 +31,7 @@ export function useResolvedAvatarPack(
   },
   animationState?: AvatarAnimationState
 ): ResolvedAvatarPack | null {
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
   const packsEnabled = settings?.avatarPacksEnabled ?? false
   const defaultPack = settings?.avatarDefaultPack
 

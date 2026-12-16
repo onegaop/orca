@@ -299,3 +299,7 @@ function antigravityServing(
 function tokenCount(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 }
+
+export function isAntigravitySystemMessageRecord(record: Record<string, unknown>): boolean {
+  return extractString(record.type) === 'SYSTEM_MESSAGE'
+}

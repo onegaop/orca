@@ -1,6 +1,6 @@
 # Orca fork desktop release runbook
 
-`onegaop/orca:main` is the release source. Upstream sync uses `fork-sync-upstream.yml` (09:37 Asia/Shanghai); it dispatches `fork-mac-release.yml` for the verified source. Do not create another publishing schedule. Check published versions and running jobs before dispatching manually.
+`onegaop/orca:main` is the release source. The only automatic release schedule is the daily ChatGPT task at 09:00 Asia/Shanghai. `fork-sync-upstream.yml` is manual-only. Use `fork-mac-release.yml` for formal releases from the verified source. Do not create another publishing schedule. Check published versions and running jobs before dispatching manually.
 
 | Platform                    | Installer in GitHub Release | Update method                                                                                                                                                                           |
 | --------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,6 +27,6 @@ The arm64 Actions artifact keeps release notes at its root and five files in `or
 
 If a build fails, keep the previous Latest and its update feed. For a job cancelled before runner assignment, check the annotations and retry the affected job only after the run finishes, provided nothing else is publishing the source. If main advances before publication, validate the new SHA and rerun for that SHA; never publish stale or mixed artifacts. Keep signing identities and the existing update feed unchanged.
 
-After repeated Apple Silicon cancellations before runner assignment, a manual dispatch can set `apple_silicon_runner=xcode-27` to use GitHub's standard arm64 Xcode 27 image. The default `macos-26` applies to the daily sync and tag-triggered releases. Start the fallback only after the earlier run has finished, and build both architectures from the verified main SHA.
+After repeated Apple Silicon cancellations before runner assignment, a manual dispatch can set `apple_silicon_runner=xcode-27` to use GitHub's standard arm64 Xcode 27 image. The default `macos-26` applies to manual syncs and tag-triggered releases. Start the fallback only after the earlier run has finished, and build both architectures from the verified main SHA.
 
 When changing the release workflow, update this runbook and the corresponding AGENTS.md guidance in the same change.

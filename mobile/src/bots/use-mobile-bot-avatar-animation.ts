@@ -32,7 +32,7 @@ const readAnimation = bindDeferredRpcOperation(
 export function useMobileBotAvatarAnimation(
   avatar: Extract<MobileBotAvatarSource, { kind: 'avatar-pack' }>
 ): AvatarPackAnimationResponse | null | undefined {
-  const host = useBotAvatarHost(avatar.botId)
+  const host = useBotAvatarHost(avatar.botId, avatar.hostKey)
   const status = useHostBotStatus(avatar.botId)
   const state: AvatarAnimationState =
     avatar.paused || status === 'inactive'

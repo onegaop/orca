@@ -1,5 +1,8 @@
-import { useAppStore } from '../../../store/index'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 
 export function useNativeChatMessagingStyle(): boolean {
-  return useAppStore((state) => state.settings?.nativeChatAppearance?.messageStyle === 'messaging')
+  return useAppStoreKey(
+    'settings',
+    (value) => value?.nativeChatAppearance?.messageStyle === 'messaging'
+  )
 }

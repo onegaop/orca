@@ -1,6 +1,6 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import React, { useMemo } from 'react'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store/index'
 import type { HostSectionRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
 import { isProjectTreeOn } from '../../../../../../shared/sidebar-list/project-tree-settings'
 import { getRepoIdFromWorktreeId } from '../../../../../../shared/worktree/id'
@@ -94,7 +94,7 @@ export function useProjectFrames(
   rows: readonly HostSectionRow[],
   activeWorktreeId: string | null
 ): ReadonlyMap<number, ProjectFramePiece> | undefined {
-  const enabled = useAppStore((s) => isProjectTreeOn(s.settings))
+  const enabled = useAppStoreKey('settings', (value) => isProjectTreeOn(value))
   const activeRepoId = activeWorktreeId ? getRepoIdFromWorktreeId(activeWorktreeId) : null
   return useMemo(
     () => (enabled ? computeProjectFrames(rows, activeRepoId) : undefined),

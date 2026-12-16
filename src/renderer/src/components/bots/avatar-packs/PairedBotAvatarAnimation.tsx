@@ -1,10 +1,10 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import * as z from 'zod'
 import { botTarget, callBotRpc, type BotRef } from '@/lib/bot-hosts'
 import { useBotHostGeneration } from '@/lib/bot-host-link-read'
 import { onRuntimeEnvironmentRevisionsPublished } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
 import { botReadAuthorityKey, captureBotReadAuthority } from '../bot-read-authority'
-import { useAppStore } from '@/store'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import { BoundedMap } from '../../../../../shared/collections/bounded-map'
 import { AnimatedBotAvatarRenderer } from './AnimatedBotAvatarRenderer'
@@ -66,7 +66,7 @@ export function PairedBotAvatarAnimation({
   const authority = useSyncExternalStore(onRuntimeEnvironmentRevisionsPublished, () =>
     botReadAuthorityKey(captureBotReadAuthority(botTarget(bot)))
   )
-  const packsDir = useAppStore((s) => s.settings?.avatarPacksDir)
+  const packsDir = useAppStoreKey('settings', (value) => value?.avatarPacksDir)
   const key = JSON.stringify([authority, id, bot.avatar, state, generation, packsDir, defaultPack])
   const [loaded, setLoaded] = useState<{ key: string; data: AvatarPackAnimationResponse } | null>(
     null

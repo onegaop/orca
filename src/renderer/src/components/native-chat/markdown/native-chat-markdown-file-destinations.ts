@@ -16,7 +16,7 @@ type MarkdownNode = {
   alt?: string
   identifier?: string
   title?: string | null
-  data?: unknown
+  data?: { hProperties?: object }
   children?: MarkdownNode[]
 }
 
@@ -24,6 +24,9 @@ const SCHEME_PREFIX_PATTERN = /^[A-Za-z][A-Za-z0-9+.-]*:/
 const NETWORK_PATH_PATTERN = /^[\\/]{2}/
 
 type FileRewrite = { link: string; image?: string }
+
+/** Set on a link whose image is drawn under its paragraph, so no hover card repeats it. */
+export const NATIVE_CHAT_PREVIEWED_LINK_PROPERTY = 'dataNativeChatImagePreviewed'
 
 /** A definition's destination, resolved once however many references share it. */
 type ResolvedDefinition = {
@@ -42,6 +45,9 @@ function containsImage(node: MarkdownNode): boolean {
 
 /** The host file a destination names, as the literal chat file href images read it through. */
 function hostImageHref(url: string | undefined): string | null {
+  if (/^sandbox:/i.test(url ?? '')) {
+    return null
+  }
   const route = routeNativeChatHref(url)
   return route.kind === 'file' &&
     !NETWORK_PATH_PATTERN.test(route.pathText) &&
@@ -71,6 +77,7 @@ function linkedImagePreviews(
 ): MarkdownNode | null {
   const shown = new Set<string>()
   const linked = new Set<string>()
+  const links: MarkdownNode[] = []
   function visit(node: MarkdownNode): void {
     for (const child of node.children ?? []) {
       const definition = child.identifier
@@ -89,12 +96,20 @@ function linkedImagePreviews(
         const href = previewHref(child, definition)
         if (href) {
           linked.add(href)
+          links.push(child)
         }
       }
       visit(child)
     }
   }
   visit(paragraph)
+  // Every collected link's image is drawn: below, or already in the paragraph.
+  for (const node of links) {
+    node.data = {
+      ...node.data,
+      hProperties: { ...node.data?.hProperties, [NATIVE_CHAT_PREVIEWED_LINK_PROPERTY]: '' }
+    }
+  }
   const previews = [...linked].filter((href) => !shown.has(href))
   return previews.length > 0
     ? {
@@ -138,6 +153,10 @@ function rewriteFileDestinations(
     : node.type === 'link' || node.type === 'image'
       ? fileRewrite(node.url)
       : null
+  if (node.type === 'image' && /^sandbox:/i.test(node.url ?? '')) {
+    delete node.url
+    return
+  }
   const href = isImageNode(node) ? rewrite?.image : rewrite?.link
   if (href) {
     if (definition) {

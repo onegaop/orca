@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import type React from 'react'
 import { PanelLeft, PanelLeftClose, PanelLeftOpen, PanelTop } from 'lucide-react'
@@ -9,14 +10,13 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store/index'
 import {
   normalizeTabStripPosition,
   type TabStripPosition
 } from '../../../../../shared/workspace-layout/tab-strip-position'
 
 export function useTabStripPosition(): TabStripPosition {
-  return useAppStore((state) => normalizeTabStripPosition(state.settings?.tabStripPosition))
+  return useAppStoreKey('settings', (value) => normalizeTabStripPosition(value?.tabStripPosition))
 }
 
 /**
@@ -31,7 +31,7 @@ export function TabStripPositionMenu({
   const t = useTranslate()
   const position = useTabStripPosition()
   const updateSettings = appStoreActions.updateSettings
-  const collapsed = useAppStore((state) => state.verticalTabListCollapsed)
+  const collapsed = useAppStoreKey('verticalTabListCollapsed')
   const setCollapsed = appStoreActions.setVerticalTabListCollapsed
   return (
     <ContextMenu modal={false}>

@@ -2,6 +2,7 @@ import { editorViewPlacement } from '@/store/slices/editor/tabs/editor-view-plac
 import React, { useCallback, useRef, useState } from 'react'
 import { useCombinedDiffSectionsState } from './use-combined-diff-sections-state'
 import { useAppStore } from '@/store'
+import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
 import { createProgrammaticScrollMarks } from '@/lib/list-interaction/virtualized-scrolling/programmatic-scroll-marks'
 import { useWorkspaceFileBrowserActionPredicate } from '@/lib/browser/documents/file-preview'
 import { useVisibleWorktreeDiffComments } from '../../diff-comments/use-visible-worktree-diff-comments'
@@ -17,9 +18,12 @@ import { useCombinedDiffSectionRowKeys } from './resolve-changes/use-combined-di
 import { useCombinedDiffSectionLoadRegistry } from './load-sections/combined-diff-section-load-registry'
 import { useCombinedDiffSectionLoader } from './load-sections/use-combined-diff-section-loader'
 import { useCombinedDiffSectionRetry } from './load-sections/use-combined-diff-section-retry'
+import { useCombinedDiffStaleBaselineRefresh } from './load-sections/use-combined-diff-stale-baseline-refresh'
 import { useCombinedDiffSectionRevalidation } from './load-sections/use-combined-diff-section-revalidation'
 import { useCombinedDiffViewPersist } from './remember-view/use-combined-diff-view-persist'
 import { useCombinedDiffViewRestore } from './remember-view/use-combined-diff-view-restore'
+import { buildCombinedDiffViewTabSuccession } from './remember-view/combined-diff-view-tab-scope'
+import { readCombinedDiffViewSeed } from './remember-view/combined-diff-view-seed'
 import { useCombinedDiffDirectScrollInput } from './scroll-viewport/use-combined-diff-direct-scroll-input'
 import { useCombinedDiffScrollAnchors } from './scroll-viewport/use-combined-diff-scroll-anchors'
 import { useCombinedDiffScrollPersistence } from './scroll-viewport/use-combined-diff-scroll-persistence'
@@ -37,7 +41,6 @@ import {
 } from './review-controls/combined-diff-skipped-conflicts'
 import { useCombinedDiffSectionActions } from './review-controls/use-combined-diff-section-actions'
 import { useCombinedDiffViewPreferences } from './review-controls/use-combined-diff-view-preferences'
-import { buildCombinedDiffViewTabSuccession } from './remember-view/combined-diff-view-tab-scope'
 import { PierreDiffProviders } from '../pierre-diff/PierreDiffProviders'
 import { appStoreActions } from '@/store/actions'
 
@@ -52,24 +55,29 @@ export default function CombinedDiffViewer({
   viewStateKey: string
   viewStateScopeId?: string
 }): React.JSX.Element {
-  const combinedDiffFileTreeVisibleByDefault = useAppStore(
-    (s) => s.settings?.combinedDiffFileTreeVisibleByDefault
+  const combinedDiffFileTreeVisibleByDefault = useAppStoreKey(
+    'settings',
+    (settings) => settings?.combinedDiffFileTreeVisibleByDefault
   )
-  const diffDefaultView = useAppStore((s) => s.settings?.diffDefaultView)
-  const diffShowWhitespace = useAppStore((s) => s.settings?.diffShowWhitespace)
-  const diffWordWrap = useAppStore((s) => s.settings?.diffWordWrap)
-  const gitStatusEntries = useAppStore(
-    (s) => s.gitStatusByWorktree[file.worktreeId] ?? EMPTY_GIT_STATUS_ENTRIES
+  const diffDefaultView = useAppStoreKey('settings', (settings) => settings?.diffDefaultView)
+  const diffShowWhitespace = useAppStoreKey('settings', (settings) => settings?.diffShowWhitespace)
+  const diffWordWrap = useAppStoreKey('settings', (settings) => settings?.diffWordWrap)
+  const gitStatusEntries = useAppStoreEntry(
+    'gitStatusByWorktree',
+    file.worktreeId,
+    (entry) => entry ?? EMPTY_GIT_STATUS_ENTRIES
   )
-  const liveBranchEntries = useAppStore(
-    (s) => s.gitBranchChangesByWorktree[file.worktreeId] ?? EMPTY_GIT_BRANCH_ENTRIES
+  const liveBranchEntries = useAppStoreEntry(
+    'gitBranchChangesByWorktree',
+    file.worktreeId,
+    (entry) => entry ?? EMPTY_GIT_BRANCH_ENTRIES
   )
-  const branchSummary = useAppStore((s) => s.gitBranchCompareSummaryByWorktree[file.worktreeId])
+  const branchSummary = useAppStoreEntry('gitBranchCompareSummaryByWorktree', file.worktreeId)
   const openConflictReview = appStoreActions.openConflictReview
   const updateSettings = appStoreActions.updateSettings
   // The notes of the copy this diff was read from (the file's server when it names one).
   const notesView = useVisibleWorktreeDiffComments(file.worktreeId, file)
-  const activeGroupId = useAppStore((s) => s.activeGroupIdByWorktree[file.worktreeId])
+  const activeGroupId = useAppStoreEntry('activeGroupIdByWorktree', file.worktreeId)
   const canOpenWorkspaceFileBrowserForPath = useWorkspaceFileBrowserActionPredicate(file.worktreeId)
 
   const { sections, sectionsRef, setSections } = useCombinedDiffSectionsState()
@@ -81,11 +89,21 @@ export default function CombinedDiffViewer({
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   const registry = useCombinedDiffSectionLoadRegistry(sectionsRef)
+  const succession = buildCombinedDiffViewTabSuccession(file.id, viewStateScopeId)
+  // One read seeds both hooks from the same remembered view.
+  const [viewSeed] = useState(() =>
+    readCombinedDiffViewSeed(viewStateKey, file.worktreeId, succession)
+  )
+  // Without remembered drafts the seed and the empty pre-build sections list the same rows.
+  const [viewSeedConsumed, setViewSeedConsumed] = useState(viewSeed.unsavedEntries.length === 0)
+  const markViewSeedConsumed = useCallback(() => setViewSeedConsumed(true), [])
   const entrySet = useCombinedDiffEntrySet({
     file,
     gitStatusEntries,
     liveBranchEntries,
-    sectionsRef: registry.sectionsRef
+    sectionsRef: registry.sectionsRef,
+    viewSeed,
+    viewSeedConsumed
   })
   const preferences = useCombinedDiffViewPreferences({
     combinedDiffFileTreeVisibleByDefault,
@@ -104,7 +122,9 @@ export default function CombinedDiffViewer({
     setGeneration,
     setSectionHeights,
     setSections,
-    succession: buildCombinedDiffViewTabSuccession(file.id, viewStateScopeId),
+    succession,
+    viewSeed,
+    onViewSeedConsumed: markViewSeedConsumed,
     viewStateKey
   })
   const { loadSection, loadDeferredSection } = useCombinedDiffSectionLoader({
@@ -127,6 +147,7 @@ export default function CombinedDiffViewer({
 
   // Share one incremental scan across virtualizer keys, restore signals and toolbar collapse state.
   const sectionRowKeys = useCombinedDiffSectionRowKeys({ generation, sections })
+  useCombinedDiffStaleBaselineRefresh({ baselineReloads: sectionRowKeys.baselineReloads, registry })
   const sectionIndexByKey = useCombinedDiffSectionIndexMap({
     entrySignature: entrySet.entrySignature,
     sections

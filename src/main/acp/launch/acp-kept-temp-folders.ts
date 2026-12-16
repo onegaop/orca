@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, rm, rmdir } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, rmdir } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -109,7 +109,15 @@ async function createKeptRunFolder(root: string): Promise<string> {
     } catch (error) {
       // The previous attempt may remove its empty root while we allocate the next run.
       const code = (error as NodeJS.ErrnoException).code
-      if (attempt === 2 || (code !== 'ENOENT' && code !== 'EEXIST')) {
+      // Darwin can report EINVAL instead of ENOENT when rmdir races mkdtemp.
+      const removed =
+        code === 'EINVAL' &&
+        process.platform === 'darwin' &&
+        (await lstat(root).then(
+          () => false,
+          (cause: NodeJS.ErrnoException) => cause.code === 'ENOENT'
+        ))
+      if (attempt === 2 || (code !== 'ENOENT' && code !== 'EEXIST' && !removed)) {
         throw error
       }
     }

@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { normalizeNativeChatMarkdownImageSize } from '../../../../../shared/native-chat/settings/native-chat-markdown-image-size'
 import { useTranslate } from '@/i18n/use-translate'
@@ -6,7 +7,6 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { Label } from '../../ui/label'
-import { useAppStore } from '../../../store/index'
 import { getChatMarkdownImageSizeSearchEntry } from './chat-markdown-image-size-search'
 
 type NativeChatMarkdownImageSizeSettingProps = {
@@ -22,7 +22,7 @@ export function NativeChatMarkdownImageSizeSetting({
 }: NativeChatMarkdownImageSizeSettingProps): React.JSX.Element | null {
   const t = useTranslate()
   const entry = getChatMarkdownImageSizeSearchEntry()
-  const query = useAppStore((state) => state.settingsSearchQuery)
+  const query = useAppStoreKey('settingsSearchQuery')
   const size = normalizeNativeChatMarkdownImageSize(settings.nativeChatMarkdownImageSize)
   if (!forceVisible && !matchesSettingsSearch(query, [entry])) {
     return null

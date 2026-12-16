@@ -1,11 +1,10 @@
 import { MessagesSquare } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
-import { useBots, useBotsEnabled } from '@/lib/bot-catalog'
-import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
+import { useBotsEnabled } from '@/lib/bot-catalog'
 import { projectGroupIdFromRepoId } from '../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import type { Worktree } from '../../../../../shared/worktree/types'
-import { botOfFolders, selectFolderAncestors } from '../use-worktree-bot'
+import { useWorktreeBot } from '../use-worktree-bot'
 import { openMoveToChat } from './move-to-chat-open'
 
 export function WorktreeMoveToChatMenuItem({
@@ -19,11 +18,7 @@ export function WorktreeMoveToChatMenuItem({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const enabled = useBotsEnabled()
-  const bots = useBots(enabled)
-  const folders = useAppStoreWithHostStatuses((state, statuses) =>
-    selectFolderAncestors(state, statuses, worktree)
-  )
-  const bot = enabled ? botOfFolders(folders, bots) : null
+  const bot = useWorktreeBot(worktree, enabled)
   if (!bot || projectGroupIdFromRepoId(worktree.repoId) !== null) {
     return null
   }

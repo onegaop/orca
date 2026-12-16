@@ -1,3 +1,4 @@
+import { subscribeAppStoreKeys, useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '@/store/index'
@@ -18,10 +19,12 @@ import { searchTabSearchIndex } from './tab-search-results'
 import { activateTabSearchItem, closeTabSearchItem } from './tab-search-actions'
 import { TabSearchRow } from './TabSearchRow'
 
+const SEAM_TAB_SEARCH_FIELDS = ['unifiedTabsByWorktree', 'browserPagesByWorkspace'] as const
+
 const TAB_SEARCH_CLOSE_LINGER_MS = 300
 
 export default function TabSearch(): React.JSX.Element | null {
-  const visible = useAppStore((s) => s.activeModal === 'tab-search')
+  const visible = useAppStoreKey('activeModal', (value) => value === 'tab-search')
   const [lingering, setLingering] = useState(visible)
   useEffect(() => {
     if (visible) {
@@ -85,15 +88,19 @@ function TabSearchContent({ visible }: { visible: boolean }): React.JSX.Element 
     if (!visible) {
       return
     }
-    return useAppStore.subscribe((state, previous) => {
+    let { unifiedTabsByWorktree, browserPagesByWorkspace } = useAppStore.getState()
+    return subscribeAppStoreKeys(SEAM_TAB_SEARCH_FIELDS, () => {
+      const state = useAppStore.getState()
       if (
         pendingCloseRefreshRef.current &&
-        (state.unifiedTabsByWorktree !== previous.unifiedTabsByWorktree ||
-          state.browserPagesByWorkspace !== previous.browserPagesByWorkspace)
+        (state.unifiedTabsByWorktree !== unifiedTabsByWorktree ||
+          state.browserPagesByWorkspace !== browserPagesByWorkspace)
       ) {
         pendingCloseRefreshRef.current = false
         setSession((current) => ({ ...current, index: buildTabSearchIndex(state) }))
       }
+      unifiedTabsByWorktree = state.unifiedTabsByWorktree
+      browserPagesByWorkspace = state.browserPagesByWorkspace
     })
   }, [visible])
 

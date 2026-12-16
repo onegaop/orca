@@ -1,8 +1,8 @@
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
 import { changeRegionZoom } from '@/app-shell/chrome/region-zoom'
 import { useTranslate } from '@/i18n/use-translate'
 import { useShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
-import { useAppStore } from '@/store/index'
 import {
   UI_ZOOM_MIN,
   UI_ZOOM_MAX,
@@ -21,7 +21,7 @@ export function UIZoomControl({
   label: string
 }): React.JSX.Element {
   const t = useTranslate()
-  const level = useAppStore((state) =>
+  const level = useAppStoreFields(['uiZoomLevel', 'sidebarZoomLevel'], (state) =>
     region === 'sidebar' ? state.sidebarZoomLevel : state.uiZoomLevel
   )
   const zoomOut = t('settings.appearance.uiZoom.zoomOut', 'Zoom out')

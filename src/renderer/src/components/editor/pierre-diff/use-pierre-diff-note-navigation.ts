@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { PostRenderPhase } from '@pierre/diffs'
 import { useAppStore } from '@/store'
@@ -14,7 +15,7 @@ export function usePierreDiffNoteNavigation({
   filePath: string
   comments: readonly DecoratedDiffComment[]
 }) {
-  const requestedId = useAppStore((state) => state.scrollToDiffCommentId)
+  const requestedId = useAppStoreKey('scrollToDiffCommentId')
   const target =
     worktreeId && requestedId
       ? comments.find(

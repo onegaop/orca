@@ -10,7 +10,7 @@ import { resolveStructuredAgentSessionOwner } from '@/runtime/native-chat/sessio
 
 /** Custom agents are defined in this machine's settings, so only its own workspaces run them. */
 export function customAcpDefaultAgentForWorktree(
-  state: AppState,
+  state: Pick<AppState, 'settings'> & Parameters<typeof resolveStructuredAgentSessionOwner>[0],
   worktreeId: string
 ): CustomAcpAgent | null {
   const agent = savedCustomAcpDefaultAgent(state.settings)

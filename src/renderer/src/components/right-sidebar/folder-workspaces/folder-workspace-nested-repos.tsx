@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { FolderGit2, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -65,7 +66,7 @@ export const FolderWorkspaceNestedRepos = memo(function FolderWorkspaceNestedRep
   className
 }: FolderWorkspaceNestedReposProps): React.JSX.Element | null {
   const t = useTranslate()
-  const repos = useAppStore((state) => state.repos)
+  const repos = useAppStoreKey('repos')
   const owner = getNestedScanHostOwner(folderWorkspace)
   const ownerId = owner?.id ?? null
   const runtimeEnvironmentId = owner?.runtimeEnvironmentId ?? null

@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type React from 'react'
 import { ArrowUpToLine, Check, Layers, Plus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -27,7 +28,7 @@ export function BotMoveToSquadSubmenu({
   onCreateSquadWithBot?: (botKey: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const squads = useAppStore((s) => s.botSquads)
+  const squads = useAppStoreKey('botSquads')
   const setBotSquads = appStoreActions.setBotSquads
   const botKey = botSidebarEntryKey(bot)
   const currentSquad = squadForBotKey(squads, botKey)

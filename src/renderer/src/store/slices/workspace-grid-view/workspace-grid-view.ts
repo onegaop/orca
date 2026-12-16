@@ -11,6 +11,15 @@ import {
   saveWorkspaceGridViewMemberIds
 } from './workspace-grid-view-storage'
 
+export const gridWorkspaceKeys = [
+  'worktreesByRepo',
+  'folderWorkspaces',
+  'repos',
+  'projectGroups',
+  'detectedWorktreesByRepo',
+  'floatingWorkspacePath'
+] as const
+
 export type WorkspaceGridViewSlice = {
   /** Workspaces shown together on the grid view, in cell order. Window presentation only: never
    *  sent to paired hosts or mobile clients. */

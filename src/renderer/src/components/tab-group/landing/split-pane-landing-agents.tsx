@@ -1,3 +1,5 @@
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { Suspense } from 'react'
 import { Bot, ChevronDown } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
@@ -65,7 +67,8 @@ export function LandingDefaultAgentItem({
     readNewAgentTabDefault(state, worktreeId)
   )
   const shortcut = useOptionalShortcutLabel('tab.newAgent')
-  const customDefaultName = useAppStore(
+  const customDefaultName = useAppStoreFields(
+    workspaceOwnerKeys,
     (state) => customAcpDefaultAgentForWorktree(state, worktreeId)?.name ?? null
   )
   const agentLabel = defaultAgent

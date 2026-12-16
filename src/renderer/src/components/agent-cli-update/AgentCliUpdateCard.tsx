@@ -1,7 +1,7 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { AgentCliAutoUpdateOptInCard } from './AgentCliAutoUpdateOptInCard'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
-import { useAppStore } from '@/store'
 import { agentCliManualUpdate } from '../../../../shared/agent-launch/installation/agent-cli-update'
 import { agentCliUpdateStartable } from '../../../../shared/agent-launch/installation/agent-cli-update-runs'
 import {
@@ -44,7 +44,7 @@ export function AgentCliUpdateCard({
   inviteOnly?: boolean
 }): React.JSX.Element | null {
   const groups = useAgentCliUpdateGroups()
-  const hosts = useAppStore((state) => state.agentCliUpdates)
+  const hosts = useAppStoreKey('agentCliUpdates')
   const prefersReducedMotion = usePrefersReducedMotion()
   const rows = useMemo(() => groups.flatMap((group) => group.rows), [groups])
   const offerKeys = useMemo(() => rows.flatMap((row) => agentCliUpdateOfferKey(row) ?? []), [rows])

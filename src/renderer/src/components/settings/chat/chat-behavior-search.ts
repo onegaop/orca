@@ -1,3 +1,4 @@
+import { getSideChatPaneEntry } from './chat-side-pane-search'
 import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import type { Translate } from '@/i18n/use-translate'
@@ -10,14 +11,7 @@ export const getChatBehaviorTitle = (t: Translate = translate): string =>
   t('components.settings.nativeChat.behaviorTitle', 'Behavior')
 
 export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
-  sideChatPane: {
-    targetSectionId: 'chat-side-chat-pane',
-    title: translate(
-      'components.native-chat.currentSideChat.pane',
-      'Group side chats in a separate pane'
-    ),
-    keywords: [translate('components.native-chat.currentSideChat.mark', 'btw')]
-  },
+  sideChatPane: getSideChatPaneEntry(),
   resumeOnRestart: {
     targetSectionId: NATIVE_CHAT_RESUME_SETTING_SECTION_ID,
     title: translate(
@@ -245,6 +239,19 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       ...translateSearchKeyword(
         'components.settings.nativeChat.composerDetailsSearchFolder',
         'folder'
+      )
+    ]
+  },
+  continueInTerminalButton: {
+    targetSectionId: 'chat-continue-in-terminal-button',
+    title: translate(
+      'components.settings.nativeChat.continueInTerminalButtonTitle',
+      'Show Continue in terminal button'
+    ),
+    keywords: [
+      ...translateSearchKeyword(
+        'components.settings.nativeChat.continueInTerminalButtonSearchCli',
+        'CLI'
       )
     ]
   },

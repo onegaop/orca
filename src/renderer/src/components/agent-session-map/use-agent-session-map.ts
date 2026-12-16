@@ -1,6 +1,7 @@
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { useEffect, useMemo } from 'react'
 import { useShallow } from '@/store/shallow'
-import { useAppStore } from '@/store'
 import { buildAgentSessionMap } from '../../../../shared/agent-session-map/build-agent-session-map'
 import type { AgentMap } from '../../../../shared/agent-session-map/agent-session-map-model'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -17,7 +18,14 @@ export function useAgentSessionMap(args: { tabId: string; paneKey: string; isVis
   sessionId: string | null
 } {
   const { tabId, paneKey, isVisible } = args
-  const { sessionId, environmentId } = useAppStore(
+  const { sessionId, environmentId } = useAppStoreFields(
+    [
+      ...workspaceOwnerKeys,
+      'tabsByWorktree',
+      'agentStatusByPaneKey',
+      'sleepingAgentSessionsByPaneKey',
+      'paneForegroundAgentByPaneKey'
+    ],
     useShallow((state) => ({
       sessionId: resolvePaneAgentSessionId(state, paneKey),
       environmentId: selectNativeChatRuntimeEnvironmentId(state, tabId)

@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ExpandableMarkdownImage } from '@/components/comment-markdown/MarkdownImageLightbox'
@@ -12,7 +13,6 @@ import {
 import { chatImageAccess } from '@/lib/files/access/local-file-access'
 import { basename } from '@/lib/path'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
 import type { LinkAction } from '@/components/link-actions/link-action-request'
 import { jiraImageReference } from '../../../../../../shared/jira/jira-attachment-image'
 import { isBotStickerPath } from '../../../../../../shared/bots/bot-stickers'
@@ -100,7 +100,7 @@ export function NativeChatMarkdownImage(props: MarkdownImageProps): React.JSX.El
 
 function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React.JSX.Element {
   const t = useTranslate()
-  const imageSize = useAppStore((state) => state.settings?.nativeChatMarkdownImageSize)
+  const imageSize = useAppStoreKey('settings', (value) => value?.nativeChatMarkdownImageSize)
   const onLinkClick = useNativeChatLinkClick()
   const owner = useContext(NativeChatMarkdownImageOwnerContext)
   const bot = useContext(NativeChatBotKickoffContext)?.bot

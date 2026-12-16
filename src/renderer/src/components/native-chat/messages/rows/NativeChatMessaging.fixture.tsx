@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { useAppStore } from '../../../../store/index'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
@@ -68,7 +69,7 @@ const slots = buildNativeChatTranscriptSlots({
 })
 
 function Conversation({ bot = true, streamingText }: { bot?: boolean; streamingText?: string }) {
-  const appearance = useAppStore((state) => state.settings?.nativeChatAppearance)
+  const appearance = useAppStoreKey('settings', (value) => value?.nativeChatAppearance)
   const shownSlots =
     streamingText === undefined
       ? slots

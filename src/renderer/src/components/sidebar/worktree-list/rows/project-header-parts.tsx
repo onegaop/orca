@@ -1,3 +1,4 @@
+import { useAppStoreFields } from '@/store/use-app-store-keys'
 import React, { useCallback } from 'react'
 import { ChevronRight, GitBranch, MessageSquare, MessageSquarePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,6 @@ import { startProjectChat } from './start-chat'
 import { cn } from '@/lib/class-names'
 import { useNow } from '@/lib/window-activity/use-now'
 import { formatShortTimeAgo } from '../../../../../../shared/time-format/short-time-ago'
-import { useAppStore } from '@/store/index'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useAgentPresentation } from '../../workspace-card/activity/useWorktreeAgentRows'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
@@ -42,7 +42,8 @@ export const ProjectSummary = React.memo(function ProjectSummary({
   /** The header's host section; a project on several hosts summarizes each copy apart. */
   hostId: ExecutionHostId | undefined
 }): React.JSX.Element {
-  const allCopies = useAppStore((s) => selectWorktreesByRepo(s)[repo.id]) ?? []
+  const allCopies =
+    useAppStoreFields(['worktreesByRepo'], (s) => selectWorktreesByRepo(s)[repo.id]) ?? []
   const worktrees = hostId
     ? allCopies.filter((worktree) => (worktree.hostId ?? LOCAL_EXECUTION_HOST_ID) === hostId)
     : allCopies
@@ -85,7 +86,7 @@ export const ProjectChatHeaderButton = React.memo(function ProjectChatHeaderButt
   hostId: ExecutionHostId | undefined
 }): React.JSX.Element | null {
   const t = useTranslate()
-  const main = useAppStore((s) =>
+  const main = useAppStoreFields(['worktreesByRepo'], (s) =>
     mainCheckoutOf(repo, selectWorktreesByRepo(s), headerHostId(hostId, repo))
   )
   if (!main) {

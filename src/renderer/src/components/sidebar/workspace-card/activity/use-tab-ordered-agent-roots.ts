@@ -1,5 +1,5 @@
+import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useMemo } from 'react'
-import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import type { Tab, TabGroup } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { orderByVisibleTabs } from './worktree-agent-visible-tab-order'
 
@@ -22,11 +22,14 @@ export function useTabOrderedAgentRoots(
   worktreeId: string,
   roots: readonly string[]
 ): readonly string[] {
-  const projection = useAppStateValue((s) => s.agentStatusByPaneKey.projection)
-  const tabs = useAppStateValue((s) => s.unifiedTabsByWorktree[worktreeId] ?? NO_TABS)
-  const groups = useAppStateValue((s) => s.groupsByWorktree[worktreeId] ?? NO_GROUPS)
-  const layout = useAppStateValue((s) => s.layoutByWorktree[worktreeId])
-  const legacyOrder = useAppStateValue((s) => s.tabBarOrderByWorktree[worktreeId] ?? NO_ORDER)
+  const projection = useAppStoreKey('agentStatusByPaneKey', (value) => value.projection)
+  const tabs = useAppStoreKey('unifiedTabsByWorktree', (value) => value[worktreeId] ?? NO_TABS)
+  const groups = useAppStoreKey('groupsByWorktree', (value) => value[worktreeId] ?? NO_GROUPS)
+  const layout = useAppStoreEntry('layoutByWorktree', worktreeId)
+  const legacyOrder = useAppStoreKey(
+    'tabBarOrderByWorktree',
+    (value) => value[worktreeId] ?? NO_ORDER
+  )
   return useMemo(
     () =>
       orderByVisibleTabs(roots, (key) => projection.row(key)?.tab.id, {

@@ -5,9 +5,47 @@ import { NativeChatTextAttachments } from '../../media/text/NativeChatTextAttach
 import type { NativeChatStructuredComposerTransport } from '../../composer/submit/native-chat-structured-composer-transport'
 import { NativeChatMcpTray } from '../../mcp/NativeChatMcpTray'
 import { NativeChatSwarmStrip } from '../../swarm/NativeChatSwarmStrip'
+
+import { NativeChatComposerTrayStack } from '../../composer/tray/NativeChatComposerTrayStack'
+import { NativeChatQueuedMessageList } from '../../queue/NativeChatQueuedMessageList'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
-/** The strips on the composer's top edge: the thread goal, swarm bar, then `/mcp`'s tray. */
+type QueuedMessagesProps = Parameters<typeof NativeChatQueuedMessageList>[0]
+
+/** The structured chat's unified composer tray stack: Tasks slot, Goal, MCP, and Queue. */
+export function NativeChatStructuredComposerTrayStack(props: {
+  hideTabStrips: boolean
+  runtimeContext: NativeChatImageRuntimeContext
+  controller: Pick<
+    Parameters<typeof NativeChatStructuredComposerTabStrips>[0],
+    'threadGoal' | 'isWorking' | 'turnId' | 'workingStartedAt'
+  >
+  pane: Pick<Parameters<typeof NativeChatStructuredComposerTabStrips>[0], 'isVisible' | 'target'>
+  transport: NativeChatStructuredComposerTransport
+  focusComposer: () => void
+  queue: QueuedMessagesProps
+}): React.JSX.Element {
+  return (
+    <NativeChatComposerTrayStack>
+      {props.hideTabStrips ? null : (
+        <NativeChatStructuredComposerTabStrips
+          runtimeContext={props.runtimeContext}
+          threadGoal={props.controller.threadGoal}
+          transport={props.transport}
+          isWorking={props.controller.isWorking}
+          isVisible={props.pane.isVisible}
+          turnId={props.controller.turnId}
+          workingStartedAt={props.controller.workingStartedAt}
+          target={props.pane.target}
+          focusComposer={props.focusComposer}
+        />
+      )}
+      <NativeChatQueuedMessageList {...props.queue} />
+    </NativeChatComposerTrayStack>
+  )
+}
+
+/** The strips on the composer's top edge: the thread goal, then `/mcp`'s tray. */
 export function NativeChatStructuredComposerTabStrips(props: {
   target: RuntimeClientTarget
   focusComposer: () => void

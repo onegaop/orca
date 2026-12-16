@@ -17,22 +17,27 @@ import {
   createMobileQueuedCardActionStore,
   useMobileQueuedCardActions
 } from '../../input/queued-messages/mobile-queued-card-actions'
-import { headSteerableQueuedMessageCard } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queued-cards'
+import { headSendableQueuedMessageCard } from '../../../../../../src/shared/agent-session/view/structured-agent-session-queued-cards'
 
 /** The card an empty Cmd/Ctrl+Enter presses, or null where it presses none. */
 function mobileNativeChatChordHeadId(
   {
     cards,
     steerHeld,
-    agentWorking,
+    agentWorking = false,
+    steerInterrupts = false,
     editor
-  }: Pick<MobileNativeChatQueuedMessagesProps, 'cards' | 'steerHeld' | 'agentWorking' | 'editor'>,
+  }: Pick<
+    MobileNativeChatQueuedMessagesProps,
+    'cards' | 'steerHeld' | 'agentWorking' | 'steerInterrupts' | 'editor'
+  >,
   alternateSteers: boolean
 ): string | null {
   // Mid-turn only where the chord's other way is steer, or a second press would steer the card
   // the first one just queued; with no turn running the card's own Send (a paused queue after Stop).
   const steers = !steerHeld && (alternateSteers || !agentWorking)
-  const head = cards && steers ? headSteerableQueuedMessageCard(cards) : null
+  const head =
+    cards && steers ? headSendableQueuedMessageCard(cards, agentWorking, steerInterrupts) : null
   return head && editor?.messageId !== head.messageId ? head.messageId : null
 }
 
@@ -147,7 +152,7 @@ export function useMobileNativeChatComposerTray({
       steerHead: {
         steers: (alternateSteers: boolean) => {
           const head = mobileNativeChatChordHeadId(
-            { cards, steerHeld, agentWorking, editor },
+            { cards, steerHeld, agentWorking, steerInterrupts, editor },
             alternateSteers
           )
           // A card whose own action is on its way would refuse the press, as desktop hides it then.
@@ -155,7 +160,7 @@ export function useMobileNativeChatComposerTray({
         },
         run: (alternateSteers: boolean) => {
           const head = mobileNativeChatChordHeadId(
-            { cards, steerHeld, agentWorking, editor },
+            { cards, steerHeld, agentWorking, steerInterrupts, editor },
             alternateSteers
           )
           return head !== null && actions.run(head, onSend)

@@ -111,7 +111,8 @@ describe('openQuickOpenFile home-relative paths', () => {
       expect.objectContaining({
         filePath: '/Users/demo/.zshrc',
         relativePath: '/Users/demo/.zshrc'
-      })
+      }),
+      { requireSelectionForResult: true }
     )
     expect(scheduleEditorLineRevealMock).toHaveBeenCalledWith(
       expect.any(Function),
@@ -141,7 +142,8 @@ describe('openQuickOpenFile home-relative paths', () => {
       expect.objectContaining({
         filePath: '/Users/demo/notes:12',
         relativePath: '/Users/demo/notes:12'
-      })
+      }),
+      { requireSelectionForResult: false }
     )
     expect(scheduleEditorLineRevealMock).not.toHaveBeenCalled()
   })
@@ -165,7 +167,8 @@ describe('openQuickOpenFile home-relative paths', () => {
       expect.objectContaining({
         filePath: '/Users/demo/code/repo/src/index.ts',
         relativePath: 'src/index.ts'
-      })
+      }),
+      { requireSelectionForResult: false }
     )
   })
 
@@ -233,7 +236,8 @@ describe('openQuickOpenFile home-relative paths', () => {
         filePath: '/home/remote/.zshrc',
         relativePath: '/home/remote/.zshrc',
         terminalArtifactGrantId: 'grant-1'
-      })
+      }),
+      { requireSelectionForResult: false }
     )
   })
 })
