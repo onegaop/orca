@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { Platform, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChevronLeft } from '../components/icons/app-icons'
 import {
@@ -74,17 +74,17 @@ export function SettingsScreen({
 }) {
   const settingsScreenStyles = useThemedStyles(settingsScreenStylesSheet)
   const insets = useSafeAreaInsets()
+  const nativeHeader = NATIVE_SCREEN_HEADER && trailing === undefined
+  const adjustForBars = Platform.OS === 'ios' && nativeHeader
   return (
-    <SafeAreaView
-      style={settingsScreenStyles.container}
-      edges={NATIVE_SCREEN_HEADER && trailing === undefined ? [] : ['top']}
-    >
+    <SafeAreaView style={settingsScreenStyles.container} edges={nativeHeader ? [] : ['top']}>
       <SettingsNavBar title={title} onBack={onBack} trailing={trailing} />
       <ScrollView
+        contentInsetAdjustmentBehavior={adjustForBars ? 'automatic' : undefined}
         contentContainerStyle={[
           settingsScreenStyles.scrollContent,
           fillContent && settingsScreenStyles.fill,
-          { paddingBottom: insets.bottom + spacing.xl }
+          { paddingBottom: (adjustForBars ? 0 : insets.bottom) + spacing.xl }
         ]}
         showsVerticalScrollIndicator={false}
       >

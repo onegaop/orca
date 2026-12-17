@@ -48,9 +48,12 @@ export function MobileHomeTabRoute({ tab }: { tab: HomeTabId }) {
       onAutomationsHostChange={setAutomationsHostId}
     />
   )
-  // Native tabs inset the scroll view on iOS, leaving our custom header outside that inset.
+  // Keep both the list and fixed pairing/search controls inside the native tab's safe area.
   return Platform.OS === 'ios' ? (
-    <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: colors.groupedPage }]}>
+    <SafeAreaView
+      edges={['top', 'bottom']}
+      style={[styles.fill, { backgroundColor: colors.groupedPage }]}
+    >
       {content}
     </SafeAreaView>
   ) : (
