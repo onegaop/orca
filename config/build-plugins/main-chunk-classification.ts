@@ -101,10 +101,7 @@ export function classifyMainBuildModule(
       : `${UNPACKED_CHUNK_PREFIX}session-scanner`
   }
   // The daemon's shared helpers (and backend bootstrap's Zod-free lock deps) stay Zod-free.
-  if (
-    (sets.daemonIds.has(id) && (sets.zodFreeWorkerIds.has(id) || sets.zodLightWorkerIds.has(id))) ||
-    (sets.backendStaticIds.has(id) && sets.zodFreeWorkerIds.has(id))
-  ) {
+  if ((sets.daemonIds.has(id) || sets.backendStaticIds.has(id)) && sets.zodFreeWorkerIds.has(id)) {
     return `${UNPACKED_CHUNK_PREFIX}daemon-zodfree-shared`
   }
   if (sets.zodFreeWorkerIds.has(id) && (sets.cliIds.has(id) || sets.unpackedWorkerIds.has(id))) {

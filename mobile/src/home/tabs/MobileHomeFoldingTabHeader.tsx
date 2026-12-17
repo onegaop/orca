@@ -1,5 +1,13 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import {
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode
+} from 'react'
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native'
+import { MobileHomeContext } from '../native-tabs/mobile-home-context'
 import { NavBar, NavBarTitleButton } from '../../components/nav-bar/NavBar'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { PageTitle, useCollapsingTitle } from '../../components/nav-bar/PageTitle'
@@ -39,6 +47,7 @@ function createFoldStore() {
 
 /** A Home tab's fold, as a computer's page: its list's title slides under the bar and the bar's title fades in. */
 export function useMobileHomeTabTitle(options: { refreshable?: boolean } = {}) {
+  const nativeHome = useContext(MobileHomeContext)
   const scrollRef = useRef<ScrollableListRef | null>(null)
   const titleHeight = useRef(0)
   const [fold] = useState(createFoldStore)
@@ -82,6 +91,10 @@ export function useMobileHomeTabTitle(options: { refreshable?: boolean } = {}) {
     fold,
     onTitleLayout,
     scrollProps: {
+      // Native tabs only adjust the first descendant chain, which ends at our custom header.
+      ...(Platform.OS === 'ios' && nativeHome
+        ? { contentInsetAdjustmentBehavior: 'automatic' as const }
+        : {}),
       ref,
       onScroll: collapsing.onScroll,
       scrollEventThrottle: 16,
