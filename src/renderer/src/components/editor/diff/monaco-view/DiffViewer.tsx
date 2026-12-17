@@ -1,3 +1,4 @@
+import { useTransientDiffModelCleanup } from './use-diff-viewer-option-sync'
 import { appStoreActions } from '@/store/actions'
 import { NO_RESOURCE_EVIDENCE } from '@/lib/workspace/ownership/workspace-copy-owner'
 import {
@@ -54,8 +55,10 @@ export default function DiffViewer({
   onContentChange,
   onSave,
   largeDiffRenderLimit,
-  largeDiffSaveContentAvailable
+  largeDiffSaveContentAvailable,
+  disposeModelsOnUnmount = false
 }: DiffViewerProps): React.JSX.Element {
+  useTransientDiffModelCleanup(modelKey, disposeModelsOnUnmount)
   const diffWordWrap = useAppStoreKey('settings', (settings) => settings?.diffWordWrap)
   const diffShowWhitespace = useAppStoreKey('settings', (settings) => settings?.diffShowWhitespace)
   const diffCollapseUnchangedRegions = useAppStoreKey(

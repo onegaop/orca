@@ -8,6 +8,7 @@ import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending
 import { showsFloatingRightSidebarToggle } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import { scaledSidebarWidthCss } from '../components/sidebar/chrome/sidebar-drawer-left-edge'
 import { RightSidebar } from '@/components/right-sidebar/right-sidebar-preload'
+import { withTerminalWebglPrime } from '@/lib/pane-manager/terminal-rendering/terminal-webgl-chunk-prime'
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
@@ -16,7 +17,7 @@ import { TerminalWorkbenchContainer } from '../components/terminal/workbench/Ter
 import type { VirtualizedScrollAnchor } from '../lib/list-interaction/virtualized-scrolling/useVirtualizedScrollAnchor'
 import {
   BotDialogMounts,
-  RightSidebarLoadingFallback,
+  RightSidebarLazyHost,
   SharedBotPendingPageHost
 } from './AppWorkspaceShellLazyHosts'
 import { TitlebarLeftControls } from './chrome/TitlebarLeftControls'
@@ -50,7 +51,9 @@ const ArtifactsPage = lazy(() => import('../components/artifacts/ArtifactsPage')
 const WorkspaceSpacePage = lazy(() => import('../components/workspace-space/WorkspaceSpacePage'))
 const MobilePage = lazy(() => import('../components/mobile/MobilePage'))
 const PluginsPage = lazy(() => import('../components/plugins/PluginsPage'))
-const Terminal = lazy(() => import('../components/terminal/workbench/Terminal'))
+const Terminal = lazy(
+  withTerminalWebglPrime(() => import('../components/terminal/workbench/Terminal'))
+)
 
 type WorktreeSidebarScrollRefs = {
   scrollOffsetRef: React.MutableRefObject<number>
@@ -316,11 +319,7 @@ export function AppWorkspaceShell(props: {
         </div>
         {/* Retain the shell for stable layout while heavy panels disconnect; tasks can unmount it. */}
         {shouldMountRightSidebar ? (
-          <Suspense
-            fallback={
-              layout.rightSidebarOpen ? <RightSidebarLoadingFallback layout={layout} /> : null
-            }
-          >
+          <RightSidebarLazyHost layout={layout}>
             <RecoverableRenderErrorBoundary
               boundaryId="right-sidebar"
               surface="right-sidebar"
@@ -337,7 +336,7 @@ export function AppWorkspaceShell(props: {
             >
               <RightSidebar />
             </RecoverableRenderErrorBoundary>
-          </Suspense>
+          </RightSidebarLazyHost>
         ) : null}
         {/* Why: outside the content column so the parked launcher stays above the right sidebar too; hide while Settings is shown (unless open) so it never covers Settings switches. */}
         {floatingWorkspace.showToggleButton &&

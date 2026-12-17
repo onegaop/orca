@@ -21,8 +21,6 @@ import {
 
 import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import type { resolveCliCommand } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
-import type { AgentCliVersionReader } from '../../agent-launch/preflight/agent-cli-version-probe'
 import type { StructuredAgentLaunchPartResolver } from '../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type * as contract from './acp-launch-contract'
 import {
@@ -30,11 +28,9 @@ import {
   resolveAcpLaunchCommand,
   resolveAcpLaunchCommandAsync
 } from './acp-launch-command'
-import type { AcpStructuredLaunch } from './acp-structured-launch-contract'
 import { isCustomAcpAgentId } from '../../../shared/agent-launch/custom-acp/custom-acp-agent'
 import { keptRunningProviderRelayPid } from '../../provider-relay/app-provider-relays'
 import { homeBeforeFirstTurn } from './acp-launch-home-before-first-turn'
-import type { SavedProviderTurnReads } from '../../native-chat/agent-session-journal/journal-provider-turn-saved'
 import { resolveAcpLaunchResume } from '../session/start/acp-session-reopen-failure'
 import * as skillRoots from './acp-structured-launch-skill-roots'
 import { linkedSkillsSection } from '../../native-chat/native-chat-skill-roots'
@@ -47,42 +43,35 @@ import {
 import { withAcpToolFreeFolder } from '../session/acp-tool-free-run'
 export type { AcpToolFreeStore } from '../session/acp-tool-free-run'
 export { acpProcessEnvironment } from './acp-launch-invocation'
-export type { AcpStructuredLaunch } from './acp-structured-launch-contract'
-
-export type AcpStructuredLaunchPartDeps = {
-  savedSession: SavedProviderTurnReads
-  resolveCommand?: typeof resolveCliCommand
-  resolveLaunchArgs?: () => Promise<string[]> | string[]
-  homePath?: string
-  inheritedEnv?: NodeJS.ProcessEnv
-  probeVersion?: AgentCliVersionReader
-  dataDirectory: string
-} & Pick<skillRoots.AcpLaunchVisualsDeps, 'logger'>
-
 export type {
   AcpLaunchInvocation,
   AcpLaunchInvocationDeps,
-  AcpLaunchSettings
+  AcpLaunchSettings,
+  AcpStructuredLaunch,
+  AcpStructuredLaunchPartDeps
 } from './acp-launch-invocation'
 import {
+  acpLaunchSettingsKey,
   resolveAcpLaunchUserOverrides,
   type AcpLaunchInvocation,
-  type AcpLaunchInvocationDeps
+  type AcpLaunchInvocationDeps,
+  type AcpStructuredLaunch,
+  type AcpStructuredLaunchPartDeps
 } from './acp-launch-invocation'
 
 /** Resolve chats and probes consistently; optionally refresh once after a missing-program lookup. */
-export function resolveAcpLaunchInvocation(
+const resolveAcpLaunchInvocation = (
   spec: contract.AcpLaunchSpec,
   accountHome: AgentSessionAccountHome,
   deps: AcpLaunchInvocationDeps
-): Promise<AcpLaunchInvocation> {
-  return resolveAgainAfterRefreshOnMissingProgram(
+): Promise<AcpLaunchInvocation> =>
+  resolveAgainAfterRefreshOnMissingProgram(
     () => readAcpLaunchInvocation(spec, accountHome, deps),
     deps.refreshEnvironmentAfterMiss,
     { env: ({ env }) => env, cwd: deps.resolveWorkingDirectory },
     deps.operation
   )
-}
+export { resolveAcpLaunchInvocation }
 
 async function readAcpLaunchInvocation(
   agentSpec: contract.AcpLaunchSpec,
@@ -98,6 +87,11 @@ async function readAcpLaunchInvocation(
     overlayEnvironmentVariables(base, deps.resolveLaunchEnv?.(baseSpec.agent), process.platform)
   )
   const commandSettings = deps.resolveCommandSettings?.()
+  const settingsKey = commandSettings ? acpLaunchSettingsKey(baseSpec.agent, commandSettings) : null
+  const isSettingsCurrent =
+    deps.resolveCommandSettings && settingsKey !== null
+      ? () => acpLaunchSettingsKey(baseSpec.agent, deps.resolveCommandSettings!()) === settingsKey
+      : undefined
   const auth = launchAntigravityChatAuth(baseSpec, commandSettings?.antigravityChatAuth)
   const spec = baseSpec.dialectForAuth
     ? { ...baseSpec, dialect: baseSpec.dialectForAuth(auth) }
@@ -136,7 +130,15 @@ async function readAcpLaunchInvocation(
     }
     invocation = { command: spec.command, prefixArgs: [], kept: 'only' }
   }
-  return { ...invocation, ...resolved, spec, ...(auth ? { antigravityChatAuth: auth } : {}) }
+  const defaultEnv = commandSettings?.agentDefaultEnv?.[spec.agent]
+  const optional = {
+    ...(defaultEnv ? { defaultEnv } : {}),
+    ...(auth ? { antigravityChatAuth: auth } : {}),
+    ...(isSettingsCurrent ? { isSettingsCurrent } : {})
+  }
+  const baseInvocation = { ...invocation, ...resolved, ...optional, spec }
+  const authSnapshot = spec.captureAuthSnapshot?.(baseInvocation)
+  return authSnapshot ? { ...baseInvocation, authSnapshot } : baseInvocation
 }
 
 export function acpStructuredLaunchPart(
@@ -163,7 +165,16 @@ export function acpStructuredLaunchPart(
       ...(deps.inheritedEnv ? { inheritedEnv: deps.inheritedEnv } : {}),
       dataDirectory: deps.dataDirectory
     })
-    const { env, envToDelete, command, prefixArgs, spec, antigravityChatAuth, version } = invocation
+    const {
+      env,
+      envToDelete,
+      command,
+      prefixArgs,
+      defaultEnv,
+      spec,
+      antigravityChatAuth,
+      version
+    } = invocation
     noteManagedServerUse(spec.agent, spec.managedRuntime, version)
     const cwd = await basis.launchDirectory()
     const visuals = canLoadAcpVisuals(spec, basis) ? await basis.visuals() : null
@@ -250,6 +261,14 @@ export function acpStructuredLaunchPart(
         ...(antigravityChatAuth ? { antigravityChatAuth } : {}),
         command,
         prefixArgs,
+        ...(invocation.configuredProgram
+          ? { configuredProgram: invocation.configuredProgram }
+          : {}),
+        ...(defaultEnv ? { defaultEnv } : {}),
+        ...(invocation.authSnapshot ? { authSnapshot: invocation.authSnapshot } : {}),
+        ...(invocation.isSettingsCurrent
+          ? { isSettingsCurrent: invocation.isSettingsCurrent }
+          : {}),
         args: [...prefixArgs, ...args],
         fullAccess,
         ...(allowUserOverrides ? {} : { allowUserOverrides: false }),

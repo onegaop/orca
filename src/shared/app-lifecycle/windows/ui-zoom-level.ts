@@ -20,6 +20,16 @@ export function resolveUIZoomLevels(ui?: { uiZoomLevel?: number; sidebarZoomLeve
 
 export type UIZoomDirection = 'in' | 'out' | 'reset'
 
+export function setUIZoomLevelIfChanged(
+  target: { getZoomLevel(): number; setZoomLevel(level: number): void },
+  level: number
+): void {
+  // Chromium can round-trip a level through its zoom factor with a small error.
+  if (Math.abs(target.getZoomLevel() - level) > 1e-6) {
+    target.setZoomLevel(level)
+  }
+}
+
 export function clampUIZoomLevel(level: number): number {
   if (!Number.isFinite(level)) {
     return 0

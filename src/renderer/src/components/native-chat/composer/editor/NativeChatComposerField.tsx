@@ -17,10 +17,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useLatestHandler } from '@/lib/use-latest-handler'
 import type { NativeChatComposerFieldProps } from '../../native-chat-composer-field-props'
 import { imeComposedSegment } from '@/lib/text-input/ime/ime-composed-segment'
-import {
-  acceptNativeChatPromptSuggestion,
-  insertNativeChatPromptSuggestion
-} from './native-chat-prompt-suggestion-accept'
+import * as promptOps from './native-chat-prompt-suggestion-accept'
 import { NativeChatPromptSuggestionBadge } from './NativeChatPromptSuggestionBadge'
 import { useNativeChatDockJoinedCard } from '../../pane/dock/native-chat-dock-joined-card'
 
@@ -47,6 +44,7 @@ export function NativeChatComposerField({
   imageAttachments,
   numberImages = false,
   attachmentEnvironmentId,
+  terminalHost,
   sendButtonDisabled,
   sendBlockedReason,
   sendPending = false,
@@ -144,7 +142,7 @@ export function NativeChatComposerField({
   const editorKeyDownCapture = useLatestHandler((event: React.KeyboardEvent<HTMLDivElement>) => {
     if (
       !imeEnterGesture.ownsKeyDown(event) &&
-      !acceptNativeChatPromptSuggestion(
+      !promptOps.acceptNativeChatPromptSuggestion(
         event,
         placeholderSuggestion,
         textareaRef.current,
@@ -155,7 +153,7 @@ export function NativeChatComposerField({
     }
   })
   const acceptSuggestion = useLatestHandler(() => {
-    insertNativeChatPromptSuggestion(
+    promptOps.insertNativeChatPromptSuggestion(
       placeholderSuggestion,
       textareaRef.current,
       imeEnterGesture.isComposing
@@ -290,6 +288,7 @@ export function NativeChatComposerField({
                     key={attachment.id}
                     attachment={attachment}
                     hostEnvironmentId={attachmentEnvironmentId}
+                    terminalHost={terminalHost}
                     notesScopeKey={draftScopeKey}
                     number={numberImages ? index + 1 : undefined}
                     onRemove={onRemoveImageAttachment}

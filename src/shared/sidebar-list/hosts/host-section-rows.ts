@@ -20,7 +20,7 @@ import {
   getProjectGroupHeaderDepth
 } from './host-section-header-path'
 import { getProjectGroupExecutionHostIdForRows, getVisibleSidebarHostIds } from './host-filtering'
-import { countWorkspaceRows } from './host-section-workspace-count'
+import { summarizeHostRows } from './host-section-workspace-count'
 import { localizeProjectHeader, localizeRowsToHost } from './project-header-localization'
 
 export type HostHeaderRow = {
@@ -41,6 +41,7 @@ export type HostHeaderRow = {
   connectionStatus?: SshConnectionStatus
   collapsed: boolean
   count: number
+  collapsedHeaderKeys?: readonly string[]
 }
 
 export type HostSectionRow = Row | HostHeaderRow
@@ -287,7 +288,7 @@ export function addHostSectionRows(args: {
       ...(host.vmState ? { vmState: host.vmState } : {}),
       connectionStatus: host.connectionStatus,
       collapsed,
-      count: countWorkspaceRows(hostRows)
+      ...summarizeHostRows(hostRows, collapsed && !args.forceCollapseHosts)
     })
     if (!collapsed) {
       result.push(

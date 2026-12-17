@@ -1,4 +1,3 @@
-import type { WorktreeBotChat } from './worktree-bot-chat'
 // A bot's chats in the left list with the workspaces their workers made: one model the desktop sidebar
 // and the phone's host list both draw, so order, folds, paging and trailing text never diverge.
 import { visibleWithOverflow } from '../list-overflow'
@@ -14,11 +13,13 @@ import {
 import {
   botLiveWorkspaceIds,
   botSidebarLineNotes,
+  createWorkspaceOriginChatResolver,
   groupBotWorkspacesByChat,
   chatLinesLimit,
   EMPTY_LINE_LIVE,
   type BotLineLive,
-  type BotSidebarLineNote
+  type BotSidebarLineNote,
+  type BotSidebarWorkspaceLike
 } from './bot-sidebar-chat-groups'
 
 /** What a chat row's right edge says: a folded chat's live counts, else its time; nothing while it replies. */
@@ -68,7 +69,7 @@ export function botListsUnderRow(row: { folded: boolean; hostDown: boolean }): b
 }
 
 /** A bot's sidebar chats from the host's read: the chats with an open tab, each with its workspaces. */
-export function buildBotSidebarTree<T extends { id: string; botChat?: WorktreeBotChat }>(
+export function buildBotSidebarTree<T extends BotSidebarWorkspaceLike>(
   input: {
     /** In `orderBotChats` order. */
     chats: readonly BotChatTreeChat[]
@@ -76,6 +77,9 @@ export function buildBotSidebarTree<T extends { id: string; botChat?: WorktreeBo
     workspaces: readonly T[]
     botHomeWorkspaceId?: string
     workspaceChats: Readonly<Record<string, string>>
+    workspaceChatsByHost?: Readonly<Record<string, string>>
+    /** Execution host where this bot runs, so its own workspaces match its `local` Dispatch keys. */
+    botHostId?: string
     /** This client's fold per chat id; undefined stays folded, live or not. */
     foldOf: (chatId: string) => BotChatFold | undefined
     /** "Show more" steps taken per chat id. */
@@ -89,14 +93,24 @@ export function buildBotSidebarTree<T extends { id: string; botChat?: WorktreeBo
     input.chats,
     input.workspaces,
     input.workspaceChats,
-    input.botHomeWorkspaceId,
-    lineLive
+    lineLive,
+    input.workspaceChatsByHost,
+    input.botHostId,
+    input.botHomeWorkspaceId
   )
   const liveIds = botLiveWorkspaceIds(input.chats, lineLive)
   // Lines under Home Chat whose own chat is not listed: the viewer's live work from a chat with no tab here.
   const listedChats = new Set(groups.map((group) => group.chat.chatId))
+  const resolveOriginChat = createWorkspaceOriginChatResolver(
+    input.chats,
+    input.workspaces,
+    input.workspaceChats,
+    input.workspaceChatsByHost,
+    input.botHostId,
+    input.botHomeWorkspaceId
+  )
   const moved = (line: T): boolean => {
-    const chatId = input.workspaceChats[line.id]
+    const chatId = resolveOriginChat(line)
     return chatId !== undefined && !listedChats.has(chatId)
   }
   const isActiveLine =

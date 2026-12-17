@@ -1,3 +1,5 @@
+import { subscribeAccountRecoveryFeed } from './account-recovery-turn-feed'
+import { pruneSharedCodexProofs } from '../../../codex/app-server/shared-servers/codex-shared-server-pool'
 // Loaded on first host install: the host, router and every provider adapter stay out of startup.
 
 import { installStructuredAgentTurnDelivery } from './structured-agent-turn-delivery'
@@ -202,15 +204,23 @@ export async function installOnJournal(
     endPooledRunPart: (sessionId, workload) =>
       store.updateRecord(sessionId, { kind: 'pooled-run-part-ended', workload })
   })
+  const stopCodexProofPruning = store.onRecordsChanged(pruneSharedCodexProofs)
   installStructuredAgentTurnDelivery(host, deps)
   let turnAttention:
     | ReturnType<NonNullable<StructuredAgentSessionRuntimeDeps['createTurnAttention']>>
     | undefined
+  let stopAccountRecovery: (() => void) | undefined
   let stopTurnAttention: (() => void) | undefined
   let stopChatFileSweep: (() => void) | undefined
   let stopCommands: (() => void) | undefined
   let detachCatalog: (() => void) | undefined
   try {
+    stopAccountRecovery = subscribeAccountRecoveryFeed(
+      host,
+      store,
+      deps.usageLimitAutoContinue?.noteTurnSucceeded,
+      deps.usageLimitAutoContinue?.subscribeFallbackCooldownUsageRecovery
+    )
     turnAttention = deps.createTurnAttention?.()
     if (turnAttention) {
       const installed = host
@@ -260,6 +270,8 @@ export async function installOnJournal(
     setStructuredAgentSessionHost(host)
     turnAttention?.start()
   } catch (error) {
+    stopAccountRecovery?.()
+    stopCodexProofPruning()
     turnAttention?.stop()
     stopTurnAttention?.()
     detachCatalog?.()
@@ -279,6 +291,8 @@ export async function installOnJournal(
       deps.logger
     ),
     stopBackgroundWork: () => {
+      stopAccountRecovery?.()
+      stopCodexProofPruning()
       turnAttention?.stop()
       stopTurnAttention?.()
       const namingStopped = providerNaming.stop()

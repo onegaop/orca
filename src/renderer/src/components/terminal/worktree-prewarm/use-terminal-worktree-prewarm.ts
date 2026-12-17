@@ -7,7 +7,6 @@ import '../../terminal-pane/parking/output-watchers/terminal-parked-tab-watchers
 import { canWatcherCoverParkedTerminalTab } from '../../terminal-pane/parking/output-watchers/parked-terminal-tab-coverage'
 import { canAdmitTerminalTabsForStartup } from '../workspace-mounting/background-terminal-worktree-mount'
 import {
-  type TerminalPrewarmStage,
   getTerminalPrewarmWorktrees,
   setHeldTerminalPrewarmWorktrees,
   planTerminalPrewarmTabMount,
@@ -19,13 +18,9 @@ import {
 } from './terminal-worktree-prewarm'
 import { TERMINAL_TAB_COLD_PARK_DELAY_MS } from '../../terminal-pane/parking/retention/terminal-hidden-view-parking'
 import type { TerminalColdActivationController } from '../workspace-mounting/terminal-cold-activation'
-import { hasRetainedWorkspaceTerminalFrames } from './terminal-worktree-retained-frames'
-import {
-  resolveReattachPtyIds,
-  scheduleTerminalPrewarmStage,
-  selectRevealTerminalTabIds,
-  selectSleepingTabIds
-} from './terminal-worktree-prewarm-targets'
+import { holdHoveredWebglBacking } from '@/lib/pane-manager/terminal-rendering/hidden-worktree-webgl-budget'
+import { getRetainedWorkspaceTerminalSurfaces } from './terminal-worktree-retained-frames'
+import * as targets from './terminal-worktree-prewarm-targets'
 
 // Lets the parking pass re-park siblings once the cool-down ends, before the narrowing lifts.
 const NARROWING_UNDO_MARGIN_MS = 1000
@@ -34,6 +29,7 @@ type PrewarmLease = {
   cancelNextStage: (() => void) | null
   // Hovered leases stay laid out for the press; neighbor-only leases settle hidden once warm.
   hovered: boolean
+  releaseBacking?: () => void
   /** Set when the lease narrowed a live, unrestricted mount; release hands those panes back. */
   narrowedLiveMount: TerminalPrewarmNarrowing | null
 }
@@ -44,8 +40,12 @@ type PrewarmLease = {
  */
 export function useTerminalWorktreePrewarm(controller: TerminalColdActivationController): void {
   const controllerRef = useRef(controller)
+  const cancelOnActivation = useRef<((worktreeId: string) => void) | null>(null)
   useLayoutEffect(() => {
     controllerRef.current = controller
+    if (controller.renderedActiveWorktreeId) {
+      cancelOnActivation.current?.(controller.renderedActiveWorktreeId)
+    }
   })
 
   useEffect(() => {
@@ -76,9 +76,10 @@ export function useTerminalWorktreePrewarm(controller: TerminalColdActivationCon
           return TERMINAL_TAB_COLD_PARK_DELAY_MS + NARROWING_UNDO_MARGIN_MS
         }
         const cooldownUntilMs = c.terminalWorktreeParkCooldownUntilRef.current.get(worktreeId)
-        return cooldownUntilMs === undefined
-          ? null
-          : cooldownUntilMs + NARROWING_UNDO_MARGIN_MS - Date.now()
+        if (cooldownUntilMs === undefined) {
+          return null
+        }
+        return cooldownUntilMs + NARROWING_UNDO_MARGIN_MS - Date.now()
       }
     })
     const bumpRevision = (worktreeId: string): void => {
@@ -97,39 +98,45 @@ export function useTerminalWorktreePrewarm(controller: TerminalColdActivationCon
       bumpRevision(worktreeId)
     }
 
-    const advance = (
-      worktreeId: string,
-      lease: PrewarmLease,
-      stage: TerminalPrewarmStage
-    ): void => {
-      controllerRef.current.prewarmLeasesRef.current.set(worktreeId, stage)
-      bumpRevision(worktreeId)
-      const next = stage === 'mount' ? 'layout' : stage === 'layout' ? 'warm' : null
-      if (next === null && lease.hovered) {
-        return
-      }
-      lease.cancelNextStage = scheduleTerminalPrewarmStage(() => {
+    cancelOnActivation.current = (worktreeId) => {
+      const lease = leases.get(worktreeId)
+      if (lease?.cancelNextStage) {
+        lease.cancelNextStage()
         lease.cancelNextStage = null
-        if (next) {
-          advance(worktreeId, lease, next)
-        } else {
-          stopMeasuring(worktreeId)
-        }
-      })
+        stopMeasuring(worktreeId)
+      }
     }
 
-    const startMeasuring = (
-      worktreeId: string,
-      lease: PrewarmLease,
-      stage: TerminalPrewarmStage
-    ) => {
+    const startMeasuring = (worktreeId: string, lease: PrewarmLease, stage: 'mount' | 'layout') => {
       lease.cancelNextStage?.()
       controllerRef.current.measurableBackgroundWorktreeIdsRef.current.add(worktreeId)
-      advance(worktreeId, lease, stage)
+      lease.cancelNextStage = targets.scheduleTerminalPrewarm(
+        stage,
+        (next) => {
+          controllerRef.current.prewarmLeasesRef.current.set(worktreeId, next)
+          bumpRevision(worktreeId)
+        },
+        () => {
+          lease.cancelNextStage = null
+          if (!lease.hovered) {
+            stopMeasuring(worktreeId)
+          }
+        }
+      )
+    }
+
+    const warmRetainedOrMeasure = (worktreeId: string, lease: PrewarmLease): void => {
+      const surfaces = getRetainedWorkspaceTerminalSurfaces(worktreeId)
+      if (!surfaces) {
+        startMeasuring(worktreeId, lease, 'layout')
+      } else if (lease.hovered) {
+        lease.releaseBacking = holdHoveredWebglBacking(surfaces)
+      }
     }
 
     const release = (worktreeId: string, lease: PrewarmLease): void => {
       lease.cancelNextStage?.()
+      lease.releaseBacking?.()
       leases.delete(worktreeId)
       if (lease.narrowedLiveMount) {
         narrowingUndo.schedule(worktreeId, lease.narrowedLiveMount)
@@ -181,9 +188,9 @@ export function useTerminalWorktreePrewarm(controller: TerminalColdActivationCon
       const narrowsLiveMount = mounted && !restrictions.has(worktreeId) && !parked && hasNonLiveTab
       let narrowedLiveMount: PrewarmLease['narrowedLiveMount'] = null
       if (needsTabPlan) {
-        const sleepingTabIds = selectSleepingTabIds(state, worktreeId)
+        const sleepingTabIds = targets.selectSleepingTabIds(state, worktreeId)
         const tabs = state.tabsByWorktree[worktreeId] ?? []
-        const revealTabIds = selectRevealTerminalTabIds(state, worktreeId)
+        const revealTabIds = targets.selectRevealTerminalTabIds(state, worktreeId)
         const isTabLive = (tabId: string): boolean =>
           hasRegisteredRuntimeTerminalTab(tabId, worktreeId)
         const isTabRestorable = (tab: TerminalTab): boolean =>
@@ -210,7 +217,7 @@ export function useTerminalWorktreePrewarm(controller: TerminalColdActivationCon
           isTabSleeping: (tabId) => sleepingTabIds.has(tabId),
           isSessionConfirmedLive: (tab) =>
             areTabSessionsConfirmed(
-              resolveReattachPtyIds(tab, state),
+              targets.resolveReattachPtyIds(tab, state),
               confirmedPtyIdsByTabId?.get(tab.id)
             )
         })
@@ -243,10 +250,9 @@ export function useTerminalWorktreePrewarm(controller: TerminalColdActivationCon
       leases.set(worktreeId, next)
       if (needsTabPlan) {
         startMeasuring(worktreeId, next, 'mount')
-      } else if (hovered || !hasRetainedWorkspaceTerminalFrames(worktreeId)) {
-        startMeasuring(worktreeId, next, 'layout')
+        return
       }
-      // A neighbor already holding revealable frames only needs the parking exemption.
+      warmRetainedOrMeasure(worktreeId, next)
     }
 
     const confirmSessionsThenLease = (worktreeId: string, tabs: readonly TerminalTab[]): void => {
@@ -256,7 +262,7 @@ export function useTerminalWorktreePrewarm(controller: TerminalColdActivationCon
       void Promise.all(
         tabs.map(async (tab) => {
           // Mounting reconnects every leaf, so each leaf's session must be live, not just the tab's.
-          const ptyIds = resolveReattachPtyIds(tab, state)
+          const ptyIds = targets.resolveReattachPtyIds(tab, state)
           const answers = await Promise.all(
             ptyIds.map((ptyId) => window.api.pty.hasPty(ptyId).catch(() => null))
           )
@@ -297,9 +303,11 @@ export function useTerminalWorktreePrewarm(controller: TerminalColdActivationCon
         if (!existing) {
           lease(worktreeId, hovered)
         } else if (hovered !== existing.hovered) {
+          existing.releaseBacking?.()
+          existing.releaseBacking = undefined
           existing.hovered = hovered
           if (hovered) {
-            startMeasuring(worktreeId, existing, 'layout')
+            warmRetainedOrMeasure(worktreeId, existing)
           } else if (existing.cancelNextStage === null) {
             stopMeasuring(worktreeId)
           }
@@ -312,6 +320,7 @@ export function useTerminalWorktreePrewarm(controller: TerminalColdActivationCon
     const unsubscribe = subscribeTerminalPrewarmWorktrees(sync)
     return () => {
       unsubscribe()
+      cancelOnActivation.current = null
       livenessChecks.clear()
       for (const [worktreeId, existing] of Array.from(leases)) {
         release(worktreeId, existing)

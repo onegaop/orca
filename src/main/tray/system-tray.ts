@@ -1,3 +1,4 @@
+import { pendingUpdaterSetupRegistration } from '../updater/lifecycle/updater-setup-registration'
 import { Menu, Tray, nativeTheme, type NativeImage } from 'electron'
 import { isLinuxTrayHostRegistered } from './linux-tray-host'
 import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-scene-mutation'
@@ -61,10 +62,8 @@ let nativeThemeUpdatedListener: (() => void) | null = null
 
 // Per-worktree tooltips distinguish concurrent dev instances.
 function baseTooltip(): string {
-  if (!devIndicator) {
-    return 'Orca'
-  }
-  return devIndicator.label ? `Orca DEV (${devIndicator.label})` : 'Orca DEV'
+  const name = devIndicator ? 'Orca DEV' : 'Orca'
+  return devIndicator?.label ? `${name} (${devIndicator.label})` : name
 }
 
 // Downscale the app image for Windows' 16px notification-area slot.
@@ -212,6 +211,7 @@ function createSystemTrayForPlatform(opts: SystemTrayOptions): SystemTray | null
     tray.setToolTip(baseTooltip())
   } else {
     watchMacAppearance()
+    void pendingUpdaterSetupRegistration()?.then(rebuildSystemTrayMenu)
   }
   return tray
 }

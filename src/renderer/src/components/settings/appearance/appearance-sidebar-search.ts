@@ -7,11 +7,11 @@ import { getKeepRightSidebarTabAcrossWorkspacesEntry } from './right-sidebar-tab
 export const getLeftSidebarAppearanceEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
   title: translate(
     'auto.components.settings.appearance.search.leftSidebarAppearance.0a5d3677f0',
-    'Left sidebar appearance'
+    'Sidebar appearance'
   ),
   description: translate(
     'auto.components.settings.appearance.search.leftSidebarAppearance.tintDescription',
-    'Keep the left sidebar default or tint it. To follow the terminal, pick Match Terminal as the Light or Dark theme.'
+    'To follow terminal colors, choose Match Terminal for the light or dark theme.'
   ),
   keywords: [
     ...translateSearchKeyword('auto.components.settings.appearance.search.5bff6a2ef0', 'sidebar'),
@@ -109,11 +109,11 @@ export const getShowPinnedWorktreesInGroupsEntry = createLocalizedCatalog(
   (): SettingsSearchEntry => ({
     title: translate(
       'auto.components.settings.appearance.search.showPinnedWorktreesInGroups.title',
-      'Also show pinned worktrees in their original lists'
+      'Keep pinned worktrees in their lists'
     ),
     description: translate(
       'auto.components.settings.appearance.search.showPinnedWorktreesInGroups.description',
-      'Pinned worktrees stay in Pinned and also appear in All, Project, Status, and PR.'
+      'Show pinned worktrees in All, Project, Status and PR as well as Pinned.'
     ),
     keywords: [
       ...translateSearchKeyword(
@@ -208,7 +208,7 @@ export const getAgentStateAccentsEntry = createLocalizedCatalog((): SettingsSear
 
 export const getSidebarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   {
-    title: translate('auto.components.settings.appearance.search.9bc701a4d1', 'Show tasks button'),
+    title: translate('auto.components.settings.appearance.search.9bc701a4d1', 'Show Tasks button'),
     description: translate(
       'auto.components.settings.appearance.search.9a248333c7',
       'Show the Tasks button at the top of the left sidebar.'
@@ -226,7 +226,7 @@ export const getSidebarEntries = createLocalizedCatalog((): SettingsSearchEntry[
   {
     title: translate(
       'auto.components.settings.appearance.search.7f5d534f81',
-      'Show automations button'
+      'Show Automations button'
     ),
     description: translate(
       'auto.components.settings.appearance.search.ae13a0d340',

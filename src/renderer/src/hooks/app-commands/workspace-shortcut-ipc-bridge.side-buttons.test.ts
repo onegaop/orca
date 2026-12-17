@@ -7,7 +7,13 @@ const store = vi.hoisted(() => {
     activeView: 'terminal',
     activeModal: null
   }
-  return { ...state, goBackWorktree: vi.fn(), goForwardWorktree: vi.fn() }
+  return {
+    ...state,
+    activePendingCreationId: null,
+    pendingWorktreeCreations: {},
+    goBackWorktree: vi.fn(),
+    goForwardWorktree: vi.fn()
+  }
 })
 
 vi.mock('../../store/index', () => ({ useAppStore: { getState: () => store } }))

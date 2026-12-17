@@ -102,7 +102,7 @@ export function nativeChatNotesHandOffErrorText(t: Translate, error: unknown): s
   }
   if (error instanceof NativeChatNotesSupersededError) {
     return t(
-      'components.native-chat.notes.imageChanged',
+      'components.native-chat.notes.imageLeftComposer',
       'This image left the message box. Your notes are still here.'
     )
   }

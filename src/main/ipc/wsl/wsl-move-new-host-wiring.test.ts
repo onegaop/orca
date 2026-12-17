@@ -119,6 +119,8 @@ const store: Parameters<typeof releaseWslMovesForNewHostNow>[0] = {
 describe('Move to host on a replaced distro that runs but is not connected', () => {
   let userDataPath: string
   beforeEach(() => {
+    // Other suites in the same worker can leave desktop rewrite stores registered before seeding.
+    resetWslMoveDesktopRewriteStoresForTests()
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-wsl-move-new-host-'))
     seedOldDistroHost(userDataPath)
     seedWslMoveCutover(userDataPath, wslMoveCutoverFixture('m0', 'retained'))

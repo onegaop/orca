@@ -19,6 +19,7 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { keybindingMatchesAction } from '../../../../shared/keybindings/matching'
 import type {
   KeybindingActionId,
+  KeybindingContext,
   PhysicalModifierToken
 } from '../../../../shared/keybindings/types'
 import {
@@ -27,7 +28,9 @@ import {
   createBareOrShiftOnlyKeybindingMatcher,
   dispatchLazyAppActions
 } from './global-keybinding-fast-path'
-import { ModifierDoubleTapDetector } from '../../../../shared/keybindings/modifier-double-tap-detector'
+import { createKeyboardDoubleTapReader } from './keyboard-double-tap-reader'
+import { createSecondaryWindowShortcutRouter } from './secondary-window-shortcut-routing'
+import { isSecondaryAppWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { shortcutPlatform } from '../../app-shell/chrome/app-window-chrome'
 import {
   createAppCommandHandlers,
@@ -39,8 +42,6 @@ import { useAppShortcutActions } from './use-app-shortcut-actions'
 import type { AppChromeLayout } from '../../app-shell/chrome/use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from '../../components/floating-terminal/workspace/use-floating-workspace-panel'
 import { addAppKeyListener, removeAppKeyListener } from '@/lib/keyboard/app-keyboard-router'
-import { detectAppModifierDoubleTap } from './app-modifier-double-tap'
-import { handleWebZoomShortcut } from './web-zoom-shortcut'
 import { selectFloatingWorkspaceShortcutsActive } from '@/store/slices/keybindings/floating-workspace-shortcuts-selector'
 import { isAgentTerminalPreviewTarget } from '../../components/dashboard/terminal-preview/agent-terminal-preview-target'
 import { isModalBackdropShown } from '@/lib/overlay-interaction/visible-overlay'
@@ -81,8 +82,28 @@ export function useGlobalKeybindings(args: {
   })
 
   useEffect(() => {
-    const doubleTapDetector = new ModifierDoubleTapDetector()
+    const doubleTapReader = createKeyboardDoubleTapReader()
     const canSkipPlainKeystroke = createBareOrShiftOnlyKeybindingMatcher(shortcutPlatform)
+    const notifyTerminalCapture = (
+      actionId: KeybindingActionId,
+      context: KeybindingContext,
+      {
+        keybindings,
+        terminalShortcutPolicy
+      }: Pick<AppShortcutState, 'keybindings' | 'terminalShortcutPolicy'>
+    ): void => {
+      if (context !== 'terminal' || (terminalShortcutPolicy ?? 'orca-first') !== 'orca-first') {
+        return
+      }
+      showTerminalShortcutCaptureNotification({
+        actionId,
+        platform: shortcutPlatform,
+        keybindings
+      })
+    }
+    const routeSecondaryWindowShortcut = isSecondaryAppWindow()
+      ? createSecondaryWindowShortcutRouter(notifyTerminalCapture)
+      : null
 
     // The active worktree is read at dispatch: App deliberately does not re-render on workspace switches.
     const readShortcutState = (): AppShortcutState => ({
@@ -142,16 +163,8 @@ export function useGlobalKeybindings(args: {
           context,
           terminalShortcutPolicy
         })
-      const notifyTerminalCapture = (actionId: KeybindingActionId): void => {
-        if (context !== 'terminal' || (terminalShortcutPolicy ?? 'orca-first') !== 'orca-first') {
-          return
-        }
-        showTerminalShortcutCaptureNotification({
-          actionId,
-          platform: shortcutPlatform,
-          keybindings
-        })
-      }
+      const notifyCapture = (actionId: KeybindingActionId): void =>
+        notifyTerminalCapture(actionId, context, state)
 
       const rightSidebarRevealable = canRevealRightSidebar({ activeView, creationLayoutActive })
 
@@ -160,7 +173,7 @@ export function useGlobalKeybindings(args: {
         const includePattern = selectedExplorerFolderIncludeGlob(document.activeElement)
         if (includePattern !== null && activeWorktreeId) {
           input.preventDefault()
-          notifyTerminalCapture('sidebar.search.toggle')
+          notifyCapture('sidebar.search.toggle')
           runBuiltInOrReplacement('sidebar.search.toggle', () =>
             actions.showRightSidebarSearch({ includePattern })
           )
@@ -170,7 +183,7 @@ export function useGlobalKeybindings(args: {
         const selectedText = getSelectedTextForFileSearch()
         if (selectedText) {
           input.preventDefault()
-          notifyTerminalCapture('sidebar.search.toggle')
+          notifyCapture('sidebar.search.toggle')
           runBuiltInOrReplacement('sidebar.search.toggle', () =>
             actions.showRightSidebarSearch({ query: selectedText })
           )
@@ -255,22 +268,15 @@ export function useGlobalKeybindings(args: {
       if (rightSidebarRevealable && matchAppShortcut('sourceControl.sendReviewNotes')) {
         if (actions.openDiffNotesSendMenuForActiveWorktree()) {
           input.preventDefault()
-          notifyTerminalCapture('sourceControl.sendReviewNotes')
+          notifyCapture('sourceControl.sendReviewNotes')
         }
       }
     }
 
+    const onSecondaryWindowKeyDown = (e: KeyboardEvent): void =>
+      routeSecondaryWindowShortcut?.(e, doubleTapReader.readKeyDown(e), shortcutStateRef.current)
     const onKeyDown = (e: KeyboardEvent & { doubleTapModifier?: PhysicalModifierToken }): void => {
-      const detected = detectAppModifierDoubleTap(doubleTapDetector, e, 'keyDown')
-      if (
-        handleWebZoomShortcut(
-          e,
-          detected?.modifier ?? e.doubleTapModifier,
-          shortcutStateRef.current
-        )
-      ) {
-        return
-      }
+      const detected = doubleTapReader.readKeyDown(e)
       if (e.repeat) {
         return
       }
@@ -301,20 +307,20 @@ export function useGlobalKeybindings(args: {
       })
     }
 
-    const onKeyUp = (e: KeyboardEvent): void => {
-      detectAppModifierDoubleTap(doubleTapDetector, e, 'keyUp')
-    }
-
     // Blur must disarm an unfinished gesture.
-    const onBlur = (): void => doubleTapDetector.reset()
+    const onBlur = (): void => doubleTapReader.reset()
 
+    if (routeSecondaryWindowShortcut) {
+      addAppKeyListener('keydown', onSecondaryWindowKeyDown, { first: true })
+    }
     addAppKeyListener('keydown', onKeyDown)
-    addAppKeyListener('keyup', onKeyUp)
+    addAppKeyListener('keyup', doubleTapReader.readKeyUp)
     window.addEventListener('blur', onBlur)
     return () => {
       unregisterAppCommandDispatcher()
+      removeAppKeyListener('keydown', onSecondaryWindowKeyDown)
       removeAppKeyListener('keydown', onKeyDown)
-      removeAppKeyListener('keyup', onKeyUp)
+      removeAppKeyListener('keyup', doubleTapReader.readKeyUp)
       window.removeEventListener('blur', onBlur)
     }
   }, [])

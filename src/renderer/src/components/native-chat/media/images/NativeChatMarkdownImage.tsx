@@ -1,11 +1,12 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ExpandableMarkdownImage } from '@/components/comment-markdown/MarkdownImageLightbox'
 import {
   GitHubUserAttachmentImage,
   isGitHubUserAttachmentUrl
 } from '@/components/comment-markdown/comment-markdown-github-attachment-media'
+import { holdLocalImageUrl } from '@/components/editor/document-images/local-image-cache-pinning'
 import {
   getLocalImageCacheKey,
   useLocalImageSrcResult
@@ -30,6 +31,7 @@ import {
   nativeChatImageFileLinkContext
 } from './native-chat-markdown-image-owner'
 import { nativeChatLinkActions } from '../../links/actions/native-chat-link-target-actions'
+import { useNativeChatImageOriginal } from './native-chat-image-original'
 import { NativeChatImageActionsMenu } from './NativeChatImageActionsMenu'
 import {
   NativeChatGalleryMessageContext,
@@ -109,7 +111,7 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
   const [near, setNear] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
   const [footprint, setFootprint] = useState<{ width: number; aspectRatio: string }>()
-  const [loadedImageSrc, setLoadedImageSrc] = useState<string>()
+  const [decoded, setDecoded] = useState<{ cacheKey: string; src: string }>()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [failedSrc, setFailedSrc] = useState<string>()
@@ -154,7 +156,11 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
     localSrc &&
     target &&
     isBotStickerPath(target.absolutePath, bot ? runtimeContext?.worktreePath : undefined)
-  const { src: loadedSrc, status: localImageStatus } = useLocalImageSrcResult(
+  const {
+    src: loadedSrc,
+    status: localImageStatus,
+    cacheKey
+  } = useLocalImageSrcResult(
     leaseActive ? localSrc : undefined,
     target?.absolutePath ?? '',
     runtimeContext?.connectionId,
@@ -180,12 +186,25 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
       setNear(nextNear)
     })
   }, [visible])
-  const imageSrc = external || attachment ? src : leaseActive ? loadedSrc : undefined
-  const displaySrc = imageSrc === failedSrc ? undefined : imageSrc
-  if (footprint && leaseActive && localSrc && localImageStatus === 'failed') {
+  // Keep the decoded blob available for byte comparison even if a reread outlasts revocation grace.
+  const decodedSrc = decoded?.cacheKey === cacheKey ? decoded.src : undefined
+  const previewSrc = loadedSrc ?? (localImageStatus === 'loading' ? decodedSrc : undefined)
+  const imageSrc = external || attachment ? src : previewSrc
+  const candidateSrc = imageSrc === failedSrc ? undefined : imageSrc
+  const { src: displaySrc, blocked } = useNativeChatImageOriginal(candidateSrc, decodedSrc)
+  if (decoded && (!decodedSrc || decodedSrc !== displaySrc)) {
+    setDecoded(undefined)
+  }
+  useLayoutEffect(() => {
+    if (decodedSrc) {
+      return holdLocalImageUrl(decodedSrc)
+    }
+    return undefined
+  }, [decodedSrc])
+  if (footprint && leaseActive && localSrc && (blocked || localImageStatus === 'failed')) {
     setFootprint(undefined)
   }
-  const holdFootprint = Boolean(footprint && localSrc && !imageSrc)
+  const holdFootprint = Boolean(footprint && localSrc && (!displaySrc || displaySrc !== decodedSrc))
   const onFileLinkClick = useNativeChatFileLinkClick(fileLinkContext)
   // The image's own name, when it has one; a failure in the image set names it.
   const name = alt?.trim() || (target ? basename(target.absolutePath) : '') || undefined
@@ -221,6 +240,7 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
             title,
             label: name,
             source: gallerySource,
+            validatedSrc: displaySrc,
             actions: canOfferActions ? { href: imageHref, isFile: Boolean(target) } : undefined
           }
         }
@@ -235,12 +255,19 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
     void action.run()
   }
   const fallback = (
-    <span role="status" className="text-sm text-muted-foreground">
+    <span
+      role="status"
+      className="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground"
+    >
       {t('components.native-chat.composer.imageUnavailable', 'Preview unavailable')}
     </span>
   )
+  const copySrc =
+    external || attachment || (localImageStatus === 'ready' && decodedSrc === displaySrc)
+      ? displaySrc
+      : undefined
   const copyAttributes = {
-    'data-native-chat-copy-image-src': copyableNativeChatImageSrc(displaySrc)
+    'data-native-chat-copy-image-src': copyableNativeChatImageSrc(copySrc)
   }
 
   return (
@@ -273,7 +300,9 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
         if (bounds && bounds.width > 0 && bounds.height > 0) {
           setFootprint({ width: bounds.width, aspectRatio: `${bounds.width} / ${bounds.height}` })
         }
-        setLoadedImageSrc(displaySrc)
+        if (cacheKey && displaySrc?.startsWith('blob:')) {
+          setDecoded({ cacheKey, src: displaySrc })
+        }
       }}
       triggerAttributes={{
         ...copyAttributes,
@@ -281,20 +310,14 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
       }}
       triggerRef={triggerRef}
       triggerStyle={
-        !holdFootprint && (!displaySrc || displaySrc === loadedImageSrc)
-          ? undefined
-          : columnWidth && footprint
-            ? { aspectRatio: footprint.aspectRatio }
-            : footprint
+        holdFootprint && columnWidth && footprint
+          ? { aspectRatio: footprint.aspectRatio }
+          : holdFootprint
+            ? footprint
+            : undefined
       }
-      triggerClassName={
-        [
-          !isBotSticker && columnWidth ? 'native-chat-column-image w-full' : '',
-          holdFootprint ? '[contain:size] overflow-clip' : ''
-        ]
-          .filter(Boolean)
-          .join(' ') || undefined
-      }
+      // Wrapping fallback text must not grow the measured box and bring it back into view.
+      triggerClassName={holdFootprint ? '[contain:size] overflow-clip' : undefined}
       onClick={(event) => {
         const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
         if (!modified && gallery?.tryOpen(event.currentTarget)) {
@@ -329,6 +352,7 @@ function NativeChatMarkdownImagePreview({ src, alt }: MarkdownImageProps): React
       }}
       dialogProps={{
         fallback,
+        canCopy: Boolean(copySrc),
         onCloseAutoFocus: (event) => {
           if (handingOff.current) {
             event.preventDefault()

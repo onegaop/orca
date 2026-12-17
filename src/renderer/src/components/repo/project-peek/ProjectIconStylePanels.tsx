@@ -85,10 +85,10 @@ function useTakenMonograms(repo: Repo): string[] {
   }, [repos, defaultStyle, key])
 }
 
-export function useSuggestedMonogram(repo: Repo): string {
+export function useSuggestedMonogram(repo: Repo): string | null {
   const taken = useTakenMonograms(repo)
   return React.useMemo(
-    () => suggestRepoMonogram(repo.displayName, taken),
+    () => sanitizeRepoMonogramText(suggestRepoMonogram(repo.displayName, taken)),
     [repo.displayName, taken]
   )
 }
@@ -114,7 +114,8 @@ export function LettersPanel({
     const picks: string[] = []
     for (let index = 0; index < 4; index++) {
       const next = suggestRepoMonogram(repo.displayName, [...taken, ...picks])
-      if (picks.includes(next)) {
+      // A letterless name (e.g. `~`) suggests `?`, which can't be saved as letters.
+      if (picks.includes(next) || !sanitizeRepoMonogramText(next)) {
         break
       }
       picks.push(next)

@@ -1,3 +1,4 @@
+import { nativeChatOwnsFontZoom } from '@/components/native-chat/appearance/native-chat-font-size'
 import { writeNativeChatFontSize } from '@/components/native-chat/appearance/native-chat-font-size-write'
 import { changeRegionZoom } from '@/app-shell/chrome/region-zoom'
 import { shortcutPlatform } from '@/app-shell/chrome/app-window-chrome'
@@ -42,7 +43,7 @@ export function registerZoomIpcBridge(unsubs: (() => void)[]): void {
         activeTabType,
         activeElement: document.activeElement
       })
-      if (target === 'chat') {
+      if (target === 'chat' && nativeChatOwnsFontZoom(settings?.nativeChatAppearance)) {
         void writeNativeChatFontSize(
           direction === 'in' ? 'increase' : direction === 'out' ? 'decrease' : 'reset'
         )
@@ -79,7 +80,7 @@ export function registerZoomIpcBridge(unsubs: (() => void)[]): void {
         return
       }
 
-      changeRegionZoom(target, direction)
+      changeRegionZoom(target === 'chat' ? 'panel' : target, direction)
     })
   )
 

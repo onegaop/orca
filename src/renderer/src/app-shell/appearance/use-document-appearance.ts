@@ -6,6 +6,7 @@ import { applyMarkdownCodeFontFamily } from '@/lib/editor/appearance/markdown-co
 import { useSplitDividerSetting } from '@/hooks/theme/use-split-divider-setting'
 import { rebuildAllTerminalWebglRenderers } from '@/lib/pane-manager/pane-manager-registry'
 import { applyThemeBackground } from './theme-background'
+import { syncRootCssNumber } from './root-css-number'
 import { syncThemeBackgroundVideo } from './theme-background-video'
 import { syncThemeGlass } from './theme-glass'
 import { usePrefersReducedMotion } from '../../hooks/theme/usePrefersReducedMotion'
@@ -69,10 +70,7 @@ export function useDocumentAppearance(): void {
   )
   useSmoothSpinners(useAppStoreKey('settings', (s) => s?.smoothSpinners))
   useEffect(() => {
-    document.documentElement.style.setProperty(
-      '--orca-window-surface-opacity',
-      String(surfaceOpacity)
-    )
+    syncRootCssNumber('--orca-window-surface-opacity', surfaceOpacity, 1)
   }, [surfaceOpacity])
   // Why re-parse: the theme list keeps the registration as received, and a newer host may send
   // a background this build cannot paint; it must drop to no image, never reach CSS.

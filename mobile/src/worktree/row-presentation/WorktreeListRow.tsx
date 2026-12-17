@@ -1,3 +1,4 @@
+import type { WorktreeListRowProps as Props } from './worktree-list-row-props'
 import { memo } from 'react'
 import {
   Bell,
@@ -10,23 +11,15 @@ import {
   PinOff
 } from '../../components/icons/app-icons'
 import { Pressable, Text, View } from 'react-native'
-import type { MobileRenderableRepoIcon } from '../../host-screen/host-screen-reply-schema'
 import { triggerMediumImpact } from '../../platform/haptics/haptics'
 import { spacing } from '../../theme/mobile-theme'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { useMobileColors } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import type {
-  WorkspaceListItem,
-  Worktree,
-  WorktreeRowView
-} from '../workspace-list/workspace-list-types'
-import type { WorktreeCardDetails } from '../../../../src/shared/worktree/row-display/card-properties'
 import { isRemoteExecutionHostId } from '../../../../src/shared/execution-host/execution-host'
-import type { AgentActivityDisplayMode } from '../../../../src/shared/ui-chrome/ui-chrome-types'
-import type { WorktreeStatus } from '../../../../src/shared/worktree/row-display/worktree-status-rollup'
 import { areStructurallyEqual } from '../catalog/structural-equality'
 import { projectGroupRowIndent } from '../project-sections/project-group-indent'
+import { isWorktreeActive } from '../workspace-list/workspace-row-filtering'
 import { getWorktreeMetaGlyphPresence } from './worktree-meta-glyph-presence'
 import { MobileBotHomeRow } from '../../bots/MobileBotHomeRow'
 import { MobileBotWorkerLine } from '../../bots/MobileBotChatRows'
@@ -46,36 +39,6 @@ import { worktreeListRowStylesSheet } from './worktree-list-row-styles'
 import { PrStateIcon } from '../../source-control/review/status/PrStateIcon'
 import { WorktreeUnsavedName } from './WorktreeUnsavedName'
 import { SwipeRowActions } from '../../components/list/SwipeRowActions'
-
-type Props = {
-  item: Worktree
-  view: WorktreeRowView
-  isReadOnly: boolean
-  repoColor: string
-  repoIcon?: MobileRenderableRepoIcon | null
-  // Grouped repo header already identifies project; omit duplicate icon/name on each row.
-  hideRepo?: boolean
-  /** What the desktop's shared Card layout and properties show, and where identity goes. */
-  cardDetails: WorktreeCardDetails
-  agentActivityDisplayMode: AgentActivityDisplayMode
-  /** Null until a live read says (rows from the phone's store carry no agent state). */
-  status: WorktreeStatus | null
-  onPress: (item: Worktree) => void
-  onAgentPress?: (item: Worktree, paneKey: string) => void
-  statusLive?: boolean
-  onLongPress?: (item: Worktree) => void
-  onToggleLineage?: (item: WorkspaceListItem) => void
-  /** A bot row's "2 new": opens the bot's new threads. */
-  /** A rename the desktop hasn't taken yet; the row keeps its real name and points to this one. */
-  unsavedName?: string
-  /** The paired computer, for a bot row's usage-limit stops. */
-  pairedHostId?: string | null
-  /** Swipe right marks it read or unread; absent where that can't be written. */
-  onToggleRead?: (item: Worktree) => void
-  /** Swipe left pins or unpins it. */
-  pinned?: boolean
-  onTogglePin?: (item: Worktree) => void
-}
 
 function WorktreeListRowComponent({
   item,
@@ -105,6 +68,7 @@ function WorktreeListRowComponent({
   const now = useNow(30_000, Boolean(view.botWorkspace))
   // A bot worker line shows its own agents' state.
   const status = view.botFacts?.status ?? rowStatus
+  const isSleeping = status !== null && !isWorktreeActive(item)
   const isFolderWorkspace = item.workspaceKind === 'folder-workspace'
   const folderMeta =
     item.comment?.trim() || item.path || t('components.worktreeListRow.folder', 'Folder')
@@ -161,6 +125,7 @@ function WorktreeListRowComponent({
         view={view}
         facts={view.botChatLine}
         status={status}
+        sleeping={isSleeping}
         isReadOnly={isReadOnly}
         onPress={onPress}
         onLongPress={onLongPress}
@@ -245,7 +210,7 @@ function WorktreeListRowComponent({
           delayLongPress={400}
         >
           <View style={styles.indicatorCol}>
-            <AgentSpinner status={status} workingMode={item.workingMode} />
+            <AgentSpinner status={status} workingMode={item.workingMode} sleeping={isSleeping} />
             {item.unread && (
               <Bell
                 size={10}
@@ -295,6 +260,7 @@ function WorktreeListRowComponent({
               <Text
                 style={[
                   styles.worktreeName,
+                  isSleeping && !view.dimmed && styles.worktreeNameSleeping,
                   item.unread && styles.worktreeNameUnread,
                   isReadOnly && styles.textReadOnly
                 ]}
@@ -306,7 +272,9 @@ function WorktreeListRowComponent({
               {!view.botWorkspace && cardDetails.pr && item.linkedPR && (
                 <View style={styles.prBadge}>
                   <PrStateIcon state={prState} size={10} color={prColor} />
-                  <Text style={[styles.prNumber, { color: prColor }]}>#{item.linkedPR.number}</Text>
+                  <Text style={[styles.prNumber, !isSleeping && { color: prColor }]}>
+                    #{item.linkedPR.number}
+                  </Text>
                 </View>
               )}
               {isFolderWorkspace && !view.botFacts && (

@@ -75,7 +75,7 @@ export function AppearanceWindowSidebarSection({
   const statusBarTitle = t('auto.components.settings.AppearancePane.3a5d06686d', 'Status bar')
   const statusBarDescription = t(
     'auto.components.settings.AppearancePane.statusBarDescription',
-    'Choose which indicators appear in the status bar.'
+    'Choose which indicators to show.'
   )
   const statusBarKeywords = ['status bar', 'indicators']
   const statusBarSectionMatches = matchesSettingsSearch(searchQuery, {

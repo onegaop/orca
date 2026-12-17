@@ -1,3 +1,4 @@
+// @orca-isolated-worker -- The session refs cache remembers evicted slots and the oracle reads process-wide fallback counters.
 // Invariant + full-recompute oracle tests for incremental single-worktree additions, deletions,
 // multi-partition slot insertion, mixed replace+add, twin-repo listing diffs, and scoped metadata/repo writes.
 

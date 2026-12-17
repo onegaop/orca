@@ -120,6 +120,7 @@ export type RuntimeWorktreePsSummary = {
   createdAt?: number
   botChat?: Worktree['botChat']
   creatorProvenance?: Worktree['creatorProvenance']
+  botOwner?: Worktree['botOwner']
   linkedIssue: number | null
   /** The cached PR the desktop's PR lanes read, else a linked number with state UNCACHED_LINKED_PR_STATE. Old hosts omit title/url/checks. */
   linkedPR: {

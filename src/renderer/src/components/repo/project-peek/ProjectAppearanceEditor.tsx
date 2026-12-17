@@ -94,7 +94,11 @@ export function ProjectAppearanceEditor({
     setStyle(next)
     const current = intendedIcon()
     // Letters need no further input, so switching to them previews the smart pick right away.
-    if (next === 'letters' && iconStyleOf(current, defaultStyle) !== 'letters') {
+    if (
+      next === 'letters' &&
+      suggestedLetters &&
+      iconStyleOf(current, defaultStyle) !== 'letters'
+    ) {
       setIcon({ type: 'letters', text: suggestedLetters })
       previewedFromRef.current = { icon: current, epoch: appearanceEpoch }
       return

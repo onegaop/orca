@@ -106,7 +106,7 @@ export const DEVELOPER_PERMISSION_DEFINITIONS: DeveloperPermissionDefinition[] =
     get description() {
       return translate(
         'auto.components.settings.DeveloperPermissionsPane.7ca17b62c8',
-        "macOS names Orca when the agents it runs read other apps' data, because Orca is the responsible process for terminal commands. Grant this to Orca to reduce those prompts. Then quit and reopen Orca."
+        'macOS attributes agent and terminal access to Orca. Grant access and restart Orca to reduce prompts when reading other apps’ data.'
       )
     },
     get actionLabel() {
@@ -147,7 +147,7 @@ export const DEVELOPER_PERMISSION_DEFINITIONS: DeveloperPermissionDefinition[] =
     get description() {
       return translate(
         'auto.components.settings.DeveloperPermissionsPane.f903bf20b5',
-        "Allows terminals and development tools to connect to services on your local network. macOS does not report this permission's current status to Orca."
+        'Let terminals and tools connect to services on your local network. macOS doesn’t report this permission’s status.'
       )
     },
     get actionLabel() {

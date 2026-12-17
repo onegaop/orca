@@ -19,6 +19,11 @@ import {
 
 const load = vi.hoisted(() => ({ loadLocalImageSrc: vi.fn() }))
 vi.mock('@/components/editor/document-images/useLocalImageSrc', () => ({
+  useLocalImageSrcResult: () => ({
+    src: 'data:image/png;base64,iVBORw0KGgo=',
+    status: 'ready',
+    cacheKey: 'marked'
+  }),
   useLocalImageSrc: () => undefined,
   loadLocalImageSrc: load.loadLocalImageSrc
 }))

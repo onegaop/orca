@@ -1,4 +1,8 @@
-import { uiZoomFactorFromLevel } from '../../../../shared/app-lifecycle/windows/ui-zoom-level'
+import { syncRootCssNumber } from '../appearance/root-css-number'
+import {
+  setUIZoomLevelIfChanged,
+  uiZoomFactorFromLevel
+} from '../../../../shared/app-lifecycle/windows/ui-zoom-level'
 import { isPairedWebClientWindow } from './desktop-window-chrome'
 
 /** Mirror UI zoom for fixed-DIP CSS compensation, including main.css traffic-light padding. */
@@ -18,10 +22,8 @@ export function applyPanelZoom(level: number): void {
   const factor = uiZoomFactorFromLevel(level)
   const root = document.documentElement
   const isWeb = isPairedWebClientWindow()
-  if (window.api.ui.getZoomLevel() !== level) {
-    window.api.ui.setZoomLevel(level)
-  }
-  root.style.setProperty(UI_ZOOM_FACTOR_CSS_VAR, String(factor))
+  setUIZoomLevelIfChanged(window.api.ui, level)
+  syncRootCssNumber(UI_ZOOM_FACTOR_CSS_VAR, factor, 1)
   if (isWeb) {
     root.style.zoom = String(factor)
     root.style.setProperty('--web-panel-zoom', String(factor))
@@ -36,7 +38,7 @@ export function applyUIZoom(level: number): void {
   applyPanelZoom(level)
 }
 
-/** Sync renderer and native chrome after restoring a persisted zoom level. */
+/** Main already aligns native chrome on restore. */
 export function syncZoomCSSVar(): void {
-  applyPanelZoom(window.api.ui.getZoomLevel())
+  syncRootCssNumber(UI_ZOOM_FACTOR_CSS_VAR, getUIZoomFactor(), 1)
 }

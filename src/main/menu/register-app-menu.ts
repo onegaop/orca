@@ -7,6 +7,7 @@ import type {
 } from '../../shared/app-lifecycle/windows/ui-zoom-level'
 import type { UpdateCheckOptions } from '../../shared/updater/update-status-types'
 import { translateMain } from '../i18n/main-i18n'
+import { pendingUpdaterSetupRegistration } from '../updater/lifecycle/updater-setup-registration'
 import { createAppMenuSelectionItem, resolveNativeEditTarget } from './app-menu-selection-item'
 import { createAppMenuQuitItems, type AppMenuQuitHandlers } from './app-menu-quit-item'
 import { createAppMenuReloadAndDevToolsItems } from './app-menu-reload-devtools-items'
@@ -22,31 +23,30 @@ export {
   type AppearanceMenuKey
 } from './app-menu-appearance'
 
-type AppMenuReloadAndDevToolsOptions = Parameters<typeof createAppMenuReloadAndDevToolsItems>[0]
+const CHECK_FOR_UPDATES_ID = 'check-for-updates'
 
-type RegisterAppMenuOptions = AppMenuQuitHandlers & {
-  onOpenSettings: () => void
-  onOpenWorktreePalette: (window?: Electron.BaseWindow | null) => void
-  onOpenSetupGuide: (window?: Electron.BaseWindow | null) => void
-  onOpenFeatureTour: (window?: Electron.BaseWindow | null) => void
-  onOpenCrashReport: (window?: Electron.BaseWindow | null) => void
-  onCheckForUpdates: (options: UpdateCheckOptions) => void
-  onBeforeReload?: AppMenuReloadAndDevToolsOptions['onBeforeReload']
-  onZoom: (
-    direction: UIZoomDirection,
-    region?: UIZoomRegion,
-    window?: Electron.BaseWindow | null
-  ) => void
-  onToggleLeftSidebar: () => void
-  onToggleRightSidebar: () => void
-  onToggleAppearance: (key: AppearanceMenuKey) => void
-  getAppearanceState: () => AppearanceMenuState
-  getWindowMenuState?: () => AppWindowMenuState
-  getKeybindings?: () => KeybindingOverrides | undefined
-  toggleFocusedPageDevTools?: AppMenuReloadAndDevToolsOptions['toggleFocusedPageDevTools']
-  // app.name stays stable for Keychain; menus use the per-branch development label.
-  appMenuLabel?: string
-}
+type RegisterAppMenuOptions = AppMenuQuitHandlers &
+  Omit<Parameters<typeof createAppMenuReloadAndDevToolsItems>[0], 'forceReloadBindings'> & {
+    onOpenSettings: () => void
+    onOpenWorktreePalette: (window?: Electron.BaseWindow | null) => void
+    onOpenSetupGuide: (window?: Electron.BaseWindow | null) => void
+    onOpenFeatureTour: (window?: Electron.BaseWindow | null) => void
+    onOpenCrashReport: (window?: Electron.BaseWindow | null) => void
+    onCheckForUpdates: (options: UpdateCheckOptions) => void
+    onZoom: (
+      direction: UIZoomDirection,
+      region?: UIZoomRegion,
+      window?: Electron.BaseWindow | null
+    ) => void
+    onToggleLeftSidebar: () => void
+    onToggleRightSidebar: () => void
+    onToggleAppearance: (key: AppearanceMenuKey) => void
+    getAppearanceState: () => AppearanceMenuState
+    getWindowMenuState?: () => AppWindowMenuState
+    getKeybindings?: () => KeybindingOverrides | undefined
+    // app.name stays stable for Keychain; menus use the per-branch development label.
+    appMenuLabel?: string
+  }
 
 function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const {
@@ -55,7 +55,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     onOpenSetupGuide,
     onOpenFeatureTour,
     onOpenCrashReport,
-    onCheckForUpdates,
     onBeforeReload,
     onZoom,
     onToggleLeftSidebar,
@@ -73,26 +72,22 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     appMenuShortcutHint(label, actionBindings(actionId), process.platform)
 
   // Share modifier-click release-channel routing across platform-specific update menu locations.
-  const checkForUpdatesClick: Electron.MenuItemConstructorOptions['click'] = (
-    _menuItem,
-    _window,
-    event
-  ) => {
-    const modifierClick = !event.triggeredByAccelerator
-    const localBuild = isMac && modifierClick && event.altKey === true
-    const includePerfPrerelease =
-      !localBuild && modifierClick && (isMac ? event.metaKey === true : event.ctrlKey === true)
-    const includePrerelease = !localBuild && modifierClick && event.shiftKey === true
-    onCheckForUpdates({
-      includePrerelease,
-      includePerfPrerelease,
-      ...(localBuild ? { localBuild: true } : {})
-    })
-  }
-
   const checkForUpdatesItem: Electron.MenuItemConstructorOptions = {
+    id: CHECK_FOR_UPDATES_ID,
+    enabled: !pendingUpdaterSetupRegistration(),
     label: translateMain('menu.checkForUpdates', 'Check for Updates...'),
-    click: checkForUpdatesClick
+    click: (_menuItem, _window, event) => {
+      const modifierClick = !event.triggeredByAccelerator
+      const localBuild = isMac && modifierClick && event.altKey === true
+      const includePerfPrerelease =
+        !localBuild && modifierClick && (isMac ? event.metaKey === true : event.ctrlKey === true)
+      const includePrerelease = !localBuild && modifierClick && event.shiftKey === true
+      options.onCheckForUpdates({
+        includePrerelease,
+        includePerfPrerelease,
+        ...(localBuild ? { localBuild: true } : {})
+      })
+    }
   }
 
   const settingsItem: Electron.MenuItemConstructorOptions = {
@@ -322,6 +317,12 @@ let lastRegisterOptions: RegisterAppMenuOptions | null = null
 export function registerAppMenu(options: RegisterAppMenuOptions): void {
   lastRegisterOptions = options
   buildAndApplyMenu(options)
+  void pendingUpdaterSetupRegistration()?.then(() => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById(CHECK_FOR_UPDATES_ID)
+    if (item) {
+      item.enabled = true
+    }
+  })
 }
 
 /** Rebuild from the latest options because Electron does not reactively update checked state. */

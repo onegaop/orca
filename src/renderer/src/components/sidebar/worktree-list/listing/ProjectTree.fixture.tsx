@@ -183,7 +183,9 @@ function seed(tree: boolean): void {
 function ProjectWorkspaces(): React.JSX.Element {
   const scrollOffsetRef = useRef(0)
   const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
-  return <WorktreeList scrollOffsetRef={scrollOffsetRef} scrollAnchorRef={scrollAnchorRef} />
+  return (
+    <WorktreeList visible scrollOffsetRef={scrollOffsetRef} scrollAnchorRef={scrollAnchorRef} />
+  )
 }
 
 function Sidebar(): React.JSX.Element {

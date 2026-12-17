@@ -1,3 +1,5 @@
+import { isNativeChatPastedImagePath } from '../../../../../../shared/native-chat/attachments/native-chat-image-label'
+import { basename, dirname } from '@/lib/path'
 import {
   ImageNumberBadge,
   numberedLabel,
@@ -9,7 +11,7 @@ import { readNativeChatComposerDraft } from '../../drafts/native-chat-composer-d
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FileText, Image as ImageIcon } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useLocalImageSrc } from '@/components/editor/document-images/useLocalImageSrc'
+import { useLocalImageSrcResult } from '@/components/editor/document-images/useLocalImageSrc'
 import { NativeChatMediaViewer } from '../../media/notes/NativeChatMediaViewer'
 import { useNativeChatAttachmentNotes } from '../../media/notes/native-chat-attachment-notes'
 import {
@@ -35,6 +37,10 @@ import {
   useNativeChatHeldNotesCount
 } from '../../media/notes/native-chat-held-notes'
 import { localImagePathToSrc } from '@/components/editor/document-images/local-image-src-path'
+import type { NativeChatImageRuntimeContext } from '../../media/images/native-chat-image-runtime-context'
+import { useNativeChatImageExport } from '../../media/images/native-chat-image-drag'
+import { useNativeChatImageOriginal } from '../../media/images/native-chat-image-original'
+import { useNativeChatImageThumbnail } from '../../media/images/native-chat-image-thumbnail'
 import { observeTranscriptVisibility } from '../../media/images/native-chat-image-visibility'
 import {
   NativeChatUploadFailedAlert,
@@ -60,7 +66,11 @@ import { listedRuntimeEnvironmentRevision } from '@/runtime/rpc/environment-revi
 import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 
+// Named annotations keep their filename and put the paste ID on the parent folder.
+const NAMED_PASTE_FOLDER = /^orca-paste-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
 type Props = {
+  terminalHost?: NativeChatImageRuntimeContext
   attachment: NativeChatComposerImageAttachment
   /** Structured-chat image position, shared by prompt chips and send markers. */
   number?: number
@@ -76,6 +86,7 @@ type Props = {
 export function NativeChatImageAttachmentPreview({
   attachment,
   hostEnvironmentId,
+  terminalHost,
   notesScopeKey,
   number,
   onRemove
@@ -94,6 +105,7 @@ export function NativeChatImageAttachmentPreview({
     <NativeChatImageThumbnail
       attachment={attachment}
       hostEnvironmentId={hostEnvironmentId}
+      terminalHost={terminalHost}
       notesScopeKey={notesScopeKey}
       number={number}
       onRemove={onRemove}
@@ -104,6 +116,7 @@ export function NativeChatImageAttachmentPreview({
 function NativeChatImageThumbnail({
   attachment,
   hostEnvironmentId,
+  terminalHost,
   notesScopeKey,
   number,
   onRemove
@@ -164,16 +177,35 @@ function NativeChatImageThumbnail({
         : undefined,
     [expectedEnvironmentPairingRevision, readEnvironmentId]
   )
-  const localSrc = useLocalImageSrc(
+  // A terminal paste lives in its host's temp directory, outside the structured chat store.
+  const terminalPaste =
+    terminalHost !== undefined &&
+    !attachment.connectionId &&
+    (attachment.previewUrl !== undefined ||
+      isNativeChatPastedImagePath(attachment.path) ||
+      NAMED_PASTE_FOLDER.test(basename(dirname(attachment.path))))
+  const local = useLocalImageSrcResult(
     !isPending && (isNearViewport || isOpen) ? localImagePathToSrc(attachment.path) : undefined,
     attachment.path,
     attachment.connectionId,
-    hostReadContext,
+    terminalPaste ? terminalHost : hostReadContext,
     // Why chat-image: a draft handed off from the host queue may carry paths a paired client chose.
     chatImageAccess()
   )
   // Use the immediate clipboard preview for thumbnails and prefer the stored file for full-size viewing.
-  const thumbnailSrc = attachment.previewUrl ?? localSrc
+  const preview = useNativeChatImageOriginal(attachment.previewUrl)
+  const file = useNativeChatImageThumbnail(
+    local.src,
+    !isPending && local.status !== 'failed',
+    { targetWidth: 192, targetHeight: 192, crop: 'cover-center' },
+    local.cacheKey
+  )
+  const fileSrc = local.status === 'ready' && !file.previousSrc ? local.src : undefined
+  const localSrc = fileSrc
+  const thumbnailSrc = preview.src ?? file.src ?? localSrc
+  const imageExport = useNativeChatImageExport(thumbnailSrc, fileSrc)
+  const canRetryRead = !isPending && local.status === 'failed' && local.cacheKey !== null
+  const canRetryUpload = uploadFailedState && uploadCtx === null
   const fullSizeSrc = localSrc ?? attachment.previewUrl
   // Reopened, a marked image is edited on its clean original; the viewer waits until that is read.
   const original = useNativeChatNotesOriginal(notes, isOpen, hostReadContext)
@@ -275,6 +307,7 @@ function NativeChatImageThumbnail({
             t
           )}
           aria-busy={isPending}
+          disabled={!canRetryUpload && !thumbnailSrc && !canRetryRead}
           title={
             uploadFailedState && uploadCtx === null
               ? uploadFailedState.reason
@@ -285,11 +318,9 @@ function NativeChatImageThumbnail({
           data-native-chat-copy-image-src={copySrc}
           data-native-chat-attachment-id={attachment.id}
           onClick={() =>
-            uploadFailedState && uploadCtx === null && uploadFailedState.retryable !== false
-              ? retryNativeChatStagedUpload(attachment.path)
-              : setIsOpen(true)
+            canRetryUpload ? retryNativeChatStagedUpload(attachment.path) : setIsOpen(true)
           }
-          className={`flex size-full items-center justify-center overflow-hidden rounded-md border bg-chat-canvas transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring${uploadFailed ? ' border-destructive/70' : ' border-border'}`}
+          className={`relative flex size-full items-center justify-center overflow-hidden rounded-md border bg-chat-canvas transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring${uploadFailed ? ' border-destructive/70' : ' border-border'}`}
         >
           {thumbnailSrc ? (
             <img
@@ -302,6 +333,7 @@ function NativeChatImageThumbnail({
           ) : (
             <KindIcon className="size-5 text-muted-foreground" />
           )}
+          {imageExport.dragSource}
         </button>
         {isPending && thumbnailSrc ? (
           <NativeChatUploadPendingDisc className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
@@ -364,7 +396,7 @@ function NativeChatImageThumbnail({
             : undefined
         }
         onInteractOutside={keepPreviewOpenForChatMenu}
-        copySrc={copySrc}
+        copySrc={copyableNativeChatImageSrc(fileSrc)}
         fallback={
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             {isPending ? (

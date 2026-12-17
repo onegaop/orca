@@ -18,6 +18,7 @@ import { getLiveDiffSectionRenderLimit } from './diff-section-live-render-limit'
 import { useDiffSectionFallbackCleanup } from './useDiffSectionFallbackCleanup'
 import { submitDiffSectionComment } from './diff-section-comment-submit'
 import { isEditableDiffSection } from './diff-section-types'
+import { isEditorContentAtBaseline } from '../../model-lifetime/buffer-text/editor-content-dirty-state'
 import { appStoreActions } from '@/store/actions'
 import type { DiffSectionItemProps } from './diff-section-item-props'
 import { PierreDiffSurface } from '@/components/editor/pierre-diff/PierreDiffSurface'
@@ -163,9 +164,14 @@ export const DiffSectionItem = memo(function DiffSectionItem({
           if (i !== index) {
             return s
           }
-          const savedModifiedContent =
-            s.diffResult?.kind === 'text' ? s.diffResult.modifiedContent : s.modifiedContent
-          const dirty = current !== savedModifiedContent
+          const dirty = !isEditorContentAtBaseline(
+            current,
+            s.diffResult?.kind === 'text'
+              ? s.diffResult
+              : { content: s.modifiedContent, isBinary: false },
+            false
+          )
+
           if (s.modifiedContent === current && s.dirty === dirty) {
             return s
           }

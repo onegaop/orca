@@ -1,10 +1,10 @@
+import { MobileNativeChatInlineImage } from './MobileNativeChatInlineImage'
 import { useNativeChatMarkdownImageSize } from '../../preferences/native-chat-markdown-image-size'
 import { useNativeChatProseText } from '../../preferences/native-chat-text-settings'
 import { mobileNativeChatImageLabel } from './mobile-native-chat-image-label'
 import { mobileNativeChatMarkdownImageBlock } from './mobile-native-chat-markdown-image-block'
-import { useCallback, useContext, useEffect, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
-import { MobileNativeChatInlineImage } from './MobileNativeChatInlineImage'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Pressable, Text, View, type HostInstance } from 'react-native'
 import { INLINE_TEXT_SELECTION } from '../../../../platform/text-selection/inline-text-selection'
 import { MobileNativeChatMarkdown } from './MobileNativeChatMarkdown'
 import { isBotStickerPath } from '../../../../../../src/shared/bots/bot-stickers'
@@ -24,7 +24,11 @@ import { isAgentSessionHostStatusPresentation } from '../../../../../../src/shar
 import { nativeChatMarkdownImageFrame } from '../../../../../../src/shared/native-chat/settings/native-chat-markdown-image-size'
 import { withoutPendingNativeChatVisualDirectiveTail } from '../../../../../../src/shared/native-chat/visuals/native-chat-visual-directive'
 import { stripNativeChatAttachmentTokens } from '../../../../../../src/shared/native-chat/attachments/native-chat-text-attachment-references'
-import { MobileNativeChatRowOverlaysContext } from '../message-actions/mobile-native-chat-row-overlays'
+import {
+  MobileNativeChatImageRowContext,
+  MobileNativeChatRowOverlaysContext,
+  type MobileNativeChatViewedImage
+} from '../message-actions/mobile-native-chat-row-overlays'
 import { MobileNativeChatMarkdownRowKeyContext } from '../viewport/mobile-native-chat-disclosure-store'
 import {
   isRenderableImageUri,
@@ -165,7 +169,8 @@ export function Prose({
           streaming={growing || revealing}
           renderVisual={renderVisual}
           tone="reply"
-          rangeSelectable
+          // Where text selection is inline, long-press opens the message's menu instead, so it can't select.
+          rangeSelectable={!(INLINE_TEXT_SELECTION && onLongPress)}
           {...prose}
           onLongPress={onLongPress}
           renderImage={renderImage}
@@ -224,7 +229,8 @@ function ImageAttachmentContent({
 }): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const { openImage, imageSource } = useContext(MobileNativeChatRowOverlaysContext)
+  const { openImage, registerImage, imageSource } = useContext(MobileNativeChatRowOverlaysContext)
+  const thumb = useRef<HostInstance>(null)
   const direct = block.url ?? block.path
   const renderable = isRenderableImageUri(direct) ? direct : null
   const hostPath = !renderable && imageSource && block.path ? block.path : null
@@ -260,15 +266,28 @@ function ImageAttachmentContent({
   }, [imageSource, hostPath])
   const read =
     hostPath && hostRead?.path === hostPath && hostRead.source === imageSource ? hostRead : null
-  const uri = renderable ?? read?.uri
+  const uri = renderable ?? read?.uri ?? null
   const label = block.alt ?? t('chat.nativeChatProse.attachedImage', 'Attached image')
+  const source = renderable ?? hostPath
+  const failed = read !== null && !read.uri
+  const row = useContext(MobileNativeChatImageRowContext)
+  const slot = useMemo(() => (source ? { row, source } : null), [source, row])
+  const viewed = useMemo<MobileNativeChatViewedImage | null>(
+    () => (slot ? { uri, label, slot, ...(failed ? { failed: true } : {}) } : null),
+    [slot, uri, label, failed]
+  )
+  // Joins before it loads, so the viewer can step to it and show it once it arrives.
+  useEffect(
+    () => (viewed ? registerImage?.(viewed, () => thumb.current) : undefined),
+    [viewed, registerImage]
+  )
   if (hostPath && !read) {
     return <View style={[styles.imageChrome, frame]} accessibilityLabel={label} />
   }
-  if (!uri) {
+  if (!viewed || !uri) {
     // Never the host's path (another person's folders on a shared agent): the desktop's label.
     return (
-      <Text style={[styles.imageRef, { fontSize: TEXT_SIZE * fontScale }]}>
+      <Text ref={thumb} style={[styles.imageRef, { fontSize: TEXT_SIZE * fontScale }]}>
         🖼 {mobileNativeChatImageLabel(block, t)}
       </Text>
     )

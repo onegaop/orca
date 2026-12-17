@@ -129,7 +129,7 @@ export function DeveloperPermissionsPane(): React.JSX.Element {
         }
         description={t(
           'auto.components.settings.DeveloperPermissionsPane.6326a4c5cc',
-          'Use these controls when a CLI, local app, or automation tool needs macOS privacy access. Orca does not ask at startup.'
+          'Grant macOS privacy permissions as needed for commands, apps or automations.'
         )}
         action={
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void refresh()}>
@@ -189,7 +189,7 @@ export function DeveloperPermissionsPane(): React.JSX.Element {
                             {' '}
                             {t(
                               'auto.components.settings.DeveloperPermissionsPane.terminalHostRecovery',
-                              'If a terminal cannot read protected files, save its work and close it in Terminal → Manage Sessions. Restart the daemon if new terminals are also affected; restarting closes its current terminals.'
+                              'Save work and close affected terminals in Terminal → Manage Sessions. If new terminals still fail, restart the daemon. This closes its terminals.'
                             )}
                           </>
                         )}

@@ -1,10 +1,7 @@
 import { createNativeChatFileHref, routeNativeChatHref } from './native-chat-href-routing'
 import { formatFileLinkLocation, parseFileLinkLocation } from '../../file-links/file-link-location'
-import {
-  extractTerminalFileLinkReadings,
-  extractTerminalFileLinks,
-  type ParsedTerminalFileLink
-} from '../../terminal/links/terminal-links'
+import type { ParsedTerminalFileLink } from '../../terminal/links/terminal-links'
+import { extractTerminalFileLinkReadings } from '../../terminal/links/terminal-links'
 import { ROOTED_PATH_START_PATTERN } from '../../terminal/links/terminal-file-link-detection-ranges'
 import { preferLongestNonOverlappingMatches } from '../../text/longest-non-overlapping-matches'
 import { retainNativeChatAuthoredLinkUrl } from './native-chat-file-link-origin'
@@ -174,9 +171,10 @@ function appendUnquotedText(
 function exactFileLink(
   value: string,
   find: FindFileLink,
-  windowsHost: boolean
+  windowsHost: boolean,
+  readings = extractTerminalFileLinkReadings(value, windowsHost)
 ): ParsedTerminalFileLink | null {
-  const { links, guesses } = extractTerminalFileLinkReadings(value, windowsHost)
+  const { links, guesses } = readings
   // Literal paths with an unmatched `)` are returned as guesses so host verification decides.
   const exactLink = [...links, ...guesses].find(
     (link) => link.startIndex === 0 && link.endIndex === value.length
@@ -249,15 +247,16 @@ function inlineCodeFileLink(
   if (!value) {
     return null
   }
+  const readings = extractTerminalFileLinkReadings(value, windowsHost)
   // Dotted bare words still need separators, keeping versions/model names plain.
-  const bare = extractTerminalFileLinks(value, windowsHost).find(
+  const bare = [...readings.links, ...readings.guesses].find(
     (candidate) =>
       candidate.startIndex === 0 &&
       candidate.endIndex === value.length &&
       !/[\\/]/.test(candidate.pathText) &&
       (!candidate.pathText.includes('.') || looksLikeFilePath(candidate, false))
   )
-  const link = bare ? find(bare) : exactFileLink(value, find, windowsHost)
+  const link = bare ? find(bare) : exactFileLink(value, find, windowsHost, readings)
   return link ? createFileLinkNode(link, node) : null
 }
 

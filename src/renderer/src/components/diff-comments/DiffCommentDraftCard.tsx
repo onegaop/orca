@@ -12,6 +12,7 @@ import {
   hasBoundedCommentBodyText
 } from '@/lib/source-control/review/comments/comment-body-submit-state'
 import { toast } from 'sonner'
+import { FAILED_DRAFT_TOAST_ACTION_CLASS } from './diff-comment-draft-submit'
 import { installOpenDraftAddReviewNoteGuard } from '../editor/commands/editor-shortcuts'
 import { useRetainedDiffCommentField } from './retained-diff-comment-drafts'
 
@@ -170,15 +171,19 @@ export function DiffCommentDraftCard({
       if (!card || (target instanceof Node && card.contains(target))) {
         return
       }
-      // Keep a non-empty draft alive when the user clicks another line's add button.
-      if (/\S/u.test(bodyRef.current)) {
+      // Canceling an empty successor would promote the failed draft before the toast click.
+      if (target instanceof Element && target.closest(`.${FAILED_DRAFT_TOAST_ACTION_CLASS}`)) {
+        return
+      }
+      // Pending image markers aren't part of the draft body yet.
+      if (imagePending.pendingRef.current || /\S/u.test(bodyRef.current)) {
         return
       }
       cancel()
     }
     document.addEventListener('mousedown', onDocumentMouseDown)
     return () => document.removeEventListener('mousedown', onDocumentMouseDown)
-  }, [cancel])
+  }, [cancel, imagePending.pendingRef])
 
   const handleSubmit = async (): Promise<void> => {
     if (submitting || imagePending.pendingRef.current) {
@@ -260,6 +265,7 @@ export function DiffCommentDraftCard({
         {/* Textarea */}
         <ImeTextarea
           ref={setTextareaRef}
+          readOnly={submitting}
           className="orca-diff-comment-popover-textarea"
           placeholder={
             placeholder ??

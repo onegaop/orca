@@ -5,6 +5,7 @@ import { withSupportedCodexCli } from '../../../codex/structured/launch/codex-cl
 import { codexStructuredLaunchPart } from '../../../codex/structured/launch/codex-structured-launch-resolution'
 import { claudeStructuredLaunchPart } from '../../../claude/structured/launch/claude-structured-launch-resolution'
 import { withClaudeWorkspaceTrust } from '../../../claude/structured/launch/claude-structured-workspace-trust'
+import { withCursorAcpWorkspaceTrust } from '../../../cursor/cursor-acp-workspace-trust'
 import { claudeNamingInvocation } from '../../../claude/conversation-naming/claude-naming-invocation'
 import { createClaudeCommandCatalogProbe } from '../../../claude/command-catalog/claude-command-catalog-probe'
 import { CodexStructuredSessionAdapter } from '../../../codex/structured/session-lifecycle/codex-structured-session-adapter'
@@ -46,7 +47,7 @@ import {
 import type {
   StructuredAgentAdapterContext,
   StructuredAgentRuntimeAdapter,
-  StructuredAgentRuntimeRegistration
+  StructuredAgentRuntimeRegistration as Registration
 } from './structured-agent-runtime-registration-types'
 
 function savedProviderTurns(context: StructuredAgentAdapterContext): SavedProviderTurnReads {
@@ -184,22 +185,22 @@ function createClaudeAdapter(
   })
 }
 
-function createAcpAdapter(
-  spec: AcpLaunchSpec
-): StructuredAgentRuntimeRegistration['createAdapter'] {
+function createAcpAdapter(spec: AcpLaunchSpec): Registration['createAdapter'] {
   registerAcpRelayAgent(spec)
   return (context) => {
     const { deps, followUps } = context
     const savedSession = savedProviderTurns(context)
     const definition = acpStructuredAgentDefinition(spec)
     const sources = structuredAgentLaunchSources(context)
-    const part = acpStructuredLaunchPart(spec, {
+    const rawPart = acpStructuredLaunchPart(spec, {
       savedSession,
       ...deps.acpLaunchCommand,
       resolveLaunchArgs: () => deps.resolveLaunchArgs(spec.agent),
       dataDirectory: deps.stateDirectory,
       logger: deps.logger
     })
+    const part =
+      spec.agent === 'cursor' ? withCursorAcpWorkspaceTrust(rawPart, deps.workspaceTrust) : rawPart
     return new AcpStructuredSessionAdapter({
       spec,
       textTaskLaunch: {
@@ -257,6 +258,7 @@ function createAcpAdapter(
         }
       },
       ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
+      hasActiveWorkerDispatch: deps.hasActiveWorkerDispatch,
       onDispatchSettledLate: followUps.onDispatchSettledLate,
       persistResumePoint: async ({ sessionId, fence, handle }) => {
         await context.store.updateRecord(sessionId, {
@@ -276,9 +278,7 @@ function createAcpAdapter(
   }
 }
 
-function registrationWithAdapter(
-  entry: StructuredAgentRuntimeCatalogEntry
-): StructuredAgentRuntimeRegistration {
+function registrationWithAdapter(entry: StructuredAgentRuntimeCatalogEntry): Registration {
   // Keep overrides visible through both the metadata and full-registration views.
   switch (entry.kind) {
     case 'pi':
@@ -292,21 +292,17 @@ function registrationWithAdapter(
   }
 }
 
-export const STRUCTURED_AGENT_RUNTIME_REGISTRATIONS: readonly StructuredAgentRuntimeRegistration[] =
+export const STRUCTURED_AGENT_RUNTIME_REGISTRATIONS: readonly Registration[] =
   STRUCTURED_AGENT_RUNTIME_CATALOG.map(registrationWithAdapter)
 
 /** A custom ACP agent's registration while the host's settings define it; null otherwise. */
-export function customAcpRuntimeRegistration(
-  agent: string
-): StructuredAgentRuntimeRegistration | null {
+export function customAcpRuntimeRegistration(agent: string): Registration | null {
   const entry = customAcpRuntimeCatalogEntry(agent)
   return entry ? { ...entry.metadata, createAdapter: createAcpAdapter(entry.spec) } : null
 }
 
 /** The registration of `agent`; null for an agent this runtime does not drive. */
-export function structuredAgentRuntimeRegistration(
-  agent: string
-): StructuredAgentRuntimeRegistration | null {
+export function structuredAgentRuntimeRegistration(agent: string): Registration | null {
   return (
     STRUCTURED_AGENT_RUNTIME_REGISTRATIONS.find(({ definition }) => definition.agent === agent) ??
     customAcpRuntimeRegistration(agent)

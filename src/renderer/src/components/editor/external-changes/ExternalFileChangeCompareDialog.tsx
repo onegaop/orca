@@ -175,6 +175,7 @@ export function ExternalFileChangeCompareDialog({
                   language={language}
                   relativePath={file.relativePath}
                   sideBySide
+                  disposeModelsOnUnmount
                 />
               </div>
             </Suspense>
