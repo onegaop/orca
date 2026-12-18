@@ -38,8 +38,10 @@ export function MobileHomeAgentsBottomBar({
   onQueryChange,
   onCoveredHeightChange,
   onNewWorkspace,
+  inList,
   ...filters
 }: FilterProps & {
+  inList?: boolean
   query: string
   onQueryChange: (query: string) => void
   onCoveredHeightChange: (height: number) => void
@@ -57,6 +59,7 @@ export function MobileHomeAgentsBottomBar({
         placeholder={t('agents.search.placeholder', 'Search agents')}
         // The tab bar under it already keeps clear of the home indicator.
         bottomInset={0}
+        inList={inList}
         leading={{
           icon: SlidersHorizontal,
           accessibilityLabel:

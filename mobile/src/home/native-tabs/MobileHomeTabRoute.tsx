@@ -44,6 +44,8 @@ export function MobileHomeTabRoute({ tab }: { tab: HomeTabId }) {
       home={home}
       active={focused}
       bottomInset={spacing.xl}
+      // Liquid Glass overlays fixed bottom controls; keep search and filters in the list.
+      searchInList={Platform.OS === 'ios'}
       createAction={headerCreateAction(home.createAction(tab, automationsHostId))}
       onAutomationsHostChange={setAutomationsHostId}
     />

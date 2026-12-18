@@ -44,6 +44,7 @@ export function filterHomeBotRows(
 
 /** The Bots tab's bar above the tabs, as the Agents tab's: filter and search. */
 export function MobileHomeBotsBottomBar(props: {
+  inList?: boolean
   query: string
   onQueryChange: (query: string) => void
   filter: HomeBotsFilter
@@ -61,6 +62,7 @@ export function MobileHomeBotsBottomBar(props: {
         placeholder={t('home.bots.search', 'Search bots')}
         // The tab bar under it already keeps clear of the home indicator.
         bottomInset={0}
+        inList={props.inList}
         leading={{
           icon: SlidersHorizontal,
           accessibilityLabel:

@@ -75,6 +75,8 @@ type BottomSearchBarProps = {
   accessibilityLabel?: string
   /** Pinned under a sheet's page: the sheet insets its sides and rides the keyboard, and the fade is the sheet's colour. */
   inSheet?: boolean
+  /** Render in scroll content when the native tab bar overlays the bottom edge. */
+  inList?: boolean
   /** Over a grouped page (grey under white groups): the fade is the page's grey. */
   grouped?: boolean
   /** True while kept mounted inside a display:none container (e.g. collapsed embedded sidebar). */
@@ -98,6 +100,7 @@ export function BottomSearchBar({
   editable,
   accessibilityLabel,
   inSheet = false,
+  inList = false,
   grouped = false,
   hidden = false
 }: BottomSearchBarProps) {
@@ -112,7 +115,7 @@ export function BottomSearchBar({
   const searchInputRef = useRef<TextInputInstance>(null)
   const [focused, setFocused] = useState(false)
   const [barHeight, setBarHeight] = useState(0)
-  const coveredHeight = barHeight + (inSheet ? 0 : keyboardHeight)
+  const coveredHeight = (inList ? 0 : barHeight) + (inSheet ? 0 : keyboardHeight)
   useEffect(() => {
     onCoveredHeightChange?.(coveredHeight)
   }, [coveredHeight, onCoveredHeightChange])
@@ -139,12 +142,16 @@ export function BottomSearchBar({
   return (
     <View
       style={[
-        styles.bar,
-        inSheet
-          ? styles.barInSheet
-          : keyboardUp
-            ? { bottom: keyboardHeight, paddingBottom: spacing.sm }
-            : { paddingBottom: Math.max(bottomInset, spacing.lg) }
+        inList
+          ? styles.listBar
+          : [
+              styles.bar,
+              inSheet
+                ? styles.barInSheet
+                : keyboardUp
+                  ? { bottom: keyboardHeight, paddingBottom: spacing.sm }
+                  : { paddingBottom: Math.max(bottomInset, spacing.lg) }
+            ]
       ]}
       onLayout={(event) => {
         const nextHeight = event.nativeEvent.layout.height
@@ -154,7 +161,7 @@ export function BottomSearchBar({
       }}
     >
       {/* Solid fill starts at FADE_TOP_HEIGHT; web uses CSS gradient to avoid WebView SVG url(#id) collisions. */}
-      {Platform.OS === 'web' ? (
+      {inList ? null : Platform.OS === 'web' ? (
         <View
           pointerEvents="none"
           style={[
@@ -300,6 +307,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     marginTop: -1
   },
   barInSheet: { paddingHorizontal: 0, paddingBottom: 0 },
+  listBar: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

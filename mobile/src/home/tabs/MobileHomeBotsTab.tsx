@@ -3,8 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Animated as ScrollAnimated, View } from 'react-native'
 import type { HostInstance } from 'react-native'
 import { MobileBotsListEnd } from '../../bots/MobileBotsSectionHeader'
-import { pairedHostIdOfBotsKey } from '../../bots/host-bots-read'
-import { ListGroup } from '../../components/list/ListGroup'
 import { HostUpdateNotice } from '../../host-update-notice/HostUpdateNotice'
 import { MobileNoMatchState } from '../../components/feedback/MobileStateView'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
@@ -31,6 +29,7 @@ import {
   homeBotsFilterCount,
   MobileHomeBotsBottomBar
 } from './MobileHomeBotsBottomBar'
+import { homeBotsUpdateTarget, HomeBotsUpdateRows } from './HomeBotsUpdateRows'
 import { MobileHomeTabEmpty } from './MobileHomeTabEmpty'
 import {
   MobileHomeTabHeader,
@@ -45,6 +44,7 @@ export function MobileHomeBotsTab(props: {
   bottomInset: number
   /** The tab is showing; a hidden tab keeps its list but drops its bar. */
   active: boolean
+  searchInList?: boolean
   /** What the bar and keyboard cover, for Home's toasts. */
   onBarHeightChange: (height: number) => void
   /** Absent when no connected computer takes a new bot. */
@@ -184,8 +184,28 @@ export function MobileHomeBotsTab(props: {
     )
   }
   const narrowed = query.trim() !== '' || homeBotsFilterCount(filter) > 0
+  const searchBar = searchable ? (
+    <MobileHomeBotsBottomBar
+      inList={props.searchInList}
+      query={query}
+      onQueryChange={setQuery}
+      filter={filter}
+      onFilterChange={setFilter}
+      onCoveredHeightChange={onBarHeight}
+    />
+  ) : null
+  const listHeader = (
+    <>
+      {pageTitle}
+      {props.searchInList ? searchBar : null}
+    </>
+  )
   const listStyle = [
-    { paddingBottom: searchable ? barHeight + spacing.sm : props.bottomInset },
+    {
+      paddingBottom: searchable
+        ? barHeight + (props.searchInList ? props.bottomInset : spacing.sm)
+        : props.bottomInset
+    },
     isWideLayout && {
       maxWidth: contentMaxWidth,
       width: '100%' as const,
@@ -197,12 +217,12 @@ export function MobileHomeBotsTab(props: {
       {header}
       {notice.kind === 'empty' ? (
         <>
-          {pageTitle}
+          {listHeader}
           <MobileHomeTabEmpty icon={Bot} title={notice.title} message={notice.message} />
         </>
       ) : notice.kind === 'update' && notice.entries.length === 1 && notice.entries[0] ? (
         <>
-          {pageTitle}
+          {listHeader}
           <HostUpdateNotice
             variant="screen"
             feature={t('home.bots.needsNewerOrca', 'Bots need a newer version.')}
@@ -212,7 +232,7 @@ export function MobileHomeBotsTab(props: {
         </>
       ) : notice.kind === 'update' ? (
         <ScrollAnimated.ScrollView {...tabTitle.scrollProps} contentContainerStyle={listStyle}>
-          {pageTitle}
+          {listHeader}
           <View style={styles.content}>
             <HomeBotsUpdateRows entries={notice.entries} />
           </View>
@@ -224,7 +244,7 @@ export function MobileHomeBotsTab(props: {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
-          {pageTitle}
+          {listHeader}
           <View style={styles.content}>
             <MobileSharedAgentRequestRows requests={requests} />
             {shown.length === 0 && narrowed ? (
@@ -272,15 +292,7 @@ export function MobileHomeBotsTab(props: {
           </View>
         </ScrollAnimated.ScrollView>
       )}
-      {searchable ? (
-        <MobileHomeBotsBottomBar
-          query={query}
-          onQueryChange={setQuery}
-          filter={filter}
-          onFilterChange={setFilter}
-          onCoveredHeightChange={onBarHeight}
-        />
-      ) : null}
+      {!props.searchInList ? searchBar : null}
       {chrome}
     </>
   )
@@ -343,30 +355,6 @@ export function homeBotsNotice(
 function distinct(entries: readonly HomeBotsUnavailable[]): HomeBotsUnavailable[] {
   const seen = new Set<string>()
   return entries.filter((entry) => !seen.has(entry.key) && Boolean(seen.add(entry.key)))
-}
-
-/** The paired computer, with its Update; a server is named and its computer updates it. */
-function homeBotsUpdateTarget(entry: HomeBotsUnavailable) {
-  const hostId = pairedHostIdOfBotsKey(entry.key)
-  return entry.desktopLabel === undefined && hostId
-    ? { hostId, hostName: entry.label }
-    : { serverName: entry.label }
-}
-
-function HomeBotsUpdateRows(props: { entries: readonly HomeBotsUnavailable[] }) {
-  const t = useMobileTranslation()
-  return (
-    <ListGroup>
-      {props.entries.map((entry) => (
-        <HostUpdateNotice
-          key={entry.key}
-          variant="row"
-          feature={t('home.bots.needsNewerOrca', 'Bots need a newer version.')}
-          {...homeBotsUpdateTarget(entry)}
-        />
-      ))}
-    </ListGroup>
-  )
 }
 
 type QuietReason = HomeBotsUnavailable & { reason: 'off' | 'unreachable' }

@@ -13,6 +13,7 @@ export function MobileHomeTabContent(props: {
   home: MobileHomeController
   bottomInset: number
   active?: boolean
+  searchInList?: boolean
   /** The tab's creating action, when the header carries it instead of a floating button. */
   createAction?: ScreenHeaderAction
   onAutomationsHostChange: (hostId: string | null) => void
@@ -44,6 +45,7 @@ export function MobileHomeTabContent(props: {
           data={home.data}
           bottomInset={bottomInset}
           active={props.active ?? true}
+          searchInList={props.searchInList}
           onBarHeightChange={home.setAgentsBarHeight}
           onNewBot={home.onNewBot}
           onOpenBot={home.openBot}
@@ -52,9 +54,11 @@ export function MobileHomeTabContent(props: {
     case 'agents':
       return (
         <MobileHomeAgentsTab
+          bottomInset={bottomInset}
           data={home.data}
           handlers={home.agentHandlers}
           active={props.active ?? true}
+          searchInList={props.searchInList}
           onBarHeightChange={home.setAgentsBarHeight}
           onNewWorkspace={home.data.connectedHosts.length > 0 ? home.newWorkspace : undefined}
         />

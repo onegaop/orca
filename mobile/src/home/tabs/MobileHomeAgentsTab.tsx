@@ -58,6 +58,8 @@ export function MobileHomeAgentsTab(props: {
   handlers: AgentListRowHandlers
   /** The tab is showing; a hidden tab keeps its list but drops its bar. */
   active: boolean
+  searchInList?: boolean
+  bottomInset?: number
   /** What the bar and keyboard cover, for Home's toasts. */
   onBarHeightChange: (height: number) => void
   /** Absent while no computer is connected to start one on. */
@@ -288,6 +290,18 @@ export function MobileHomeAgentsTab(props: {
   })
   // One computer has nothing to choose between, and its agents need no name.
   const shownComputer = hosts.length > 1 ? computer : null
+  const searchBar = props.active ? (
+    <MobileHomeAgentsBottomBar
+      inList={props.searchInList}
+      query={query}
+      onQueryChange={onQueryChange}
+      onCoveredHeightChange={onBarHeight}
+      onNewWorkspace={props.onNewWorkspace}
+      hosts={hosts}
+      view={view}
+      onViewChange={setView}
+    />
+  ) : null
 
   return (
     <>
@@ -314,10 +328,18 @@ export function MobileHomeAgentsTab(props: {
         actions={sectionActions}
         onClearDone={clearDone}
         tabTitle={tabTitle}
-        header={<MobileHomeTabTitle title={title} tabTitle={tabTitle} computer={shownComputer} />}
+        header={
+          <>
+            <MobileHomeTabTitle title={title} tabTitle={tabTitle} computer={shownComputer} />
+            {props.searchInList ? searchBar : null}
+          </>
+        }
         empty={data.hostCatalogLoaded ? <View style={styles.content}>{emptyState()}</View> : null}
         contentContainerStyle={[
-          { paddingBottom: barHeight + spacing.sm },
+          {
+            paddingBottom:
+              barHeight + (props.searchInList ? (props.bottomInset ?? spacing.xl) : spacing.sm)
+          },
           isWideLayout && { maxWidth: contentMaxWidth, width: '100%', alignSelf: 'center' }
         ]}
         refreshControl={
@@ -329,17 +351,7 @@ export function MobileHomeAgentsTab(props: {
           />
         }
       />
-      {props.active ? (
-        <MobileHomeAgentsBottomBar
-          query={query}
-          onQueryChange={onQueryChange}
-          onCoveredHeightChange={onBarHeight}
-          onNewWorkspace={props.onNewWorkspace}
-          hosts={hosts}
-          view={view}
-          onViewChange={setView}
-        />
-      ) : null}
+      {!props.searchInList ? searchBar : null}
       <PullDownMenu
         visible={menuOpen}
         anchorRef={moreRef}
